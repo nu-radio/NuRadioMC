@@ -52,6 +52,7 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
+- Declare plotly and flask as runtime dependencies, since they are imported directly by browser applications.
 - NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
   earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
   was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
