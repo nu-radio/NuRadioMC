@@ -1,4 +1,5 @@
 from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.utilities.logging import deprecated
 import ROOT
 import random
 from NuRadioReco.utilities import units
@@ -20,6 +21,7 @@ class noiseImporter:
     if run several times.
     """
 
+    @deprecated("The ARIANNA module noiseImporterROOT is deprecated and will be removed in a future NuRadioReco release.")
     def begin(self, noise_files):
 
         self.nt = ROOT.TChain("CalibTree")

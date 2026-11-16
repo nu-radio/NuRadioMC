@@ -1,4 +1,5 @@
 from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.utilities.logging import deprecated
 import NuRadioReco.framework.event
 import NuRadioReco.framework.station
 import NuRadioReco.framework.channel
@@ -25,6 +26,7 @@ class readARIANNAData:
     def __init__(self):
         self.logger = logging.getLogger("NuRadioReco.ARIANNA.readARIANNAData")
 
+    @deprecated("The ARIANNA module readARIANNADataCalib is deprecated and will be removed in a future NuRadioReco release.")
     def begin(self, input_files, trigger_types=None, time_interval=None,
               tree='AmpOutData', run_number=None, event_ids=None,
               random_iterator=False):

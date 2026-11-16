@@ -1,4 +1,5 @@
 from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.utilities.logging import deprecated
 import NuRadioReco.framework.event
 import NuRadioReco.framework.station
 import NuRadioReco.framework.channel
@@ -13,6 +14,7 @@ class readARIANNAData:
     Assumes a tree with calibrated data, shifted by the stop. Very basic module for now.
     """
 
+    @deprecated("The ARIANNA module readARIANNAData is deprecated and will be removed in a future NuRadioReco release.")
     def begin(self, input_file, station_id):
         self.data_tree = ROOT.TChain("CalibTree")
         self.data_tree.Add(input_file)
