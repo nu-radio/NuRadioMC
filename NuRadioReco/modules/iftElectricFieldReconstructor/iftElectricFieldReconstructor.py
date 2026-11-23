@@ -2,7 +2,6 @@ import numpy as np
 from NuRadioReco.utilities import units, fft, trace_utilities, signal_processing
 import NuRadioReco.detector.antennapattern
 import NuRadioReco.detector.RNO_G.analog_components
-import NuRadioReco.detector.ARIANNA.analog_components
 from NuRadioReco.framework.parameters import electricFieldParameters as efp
 from NuRadioReco.framework.parameters import channelParameters as chp
 import NuRadioReco.modules.iftElectricFieldReconstructor.operators
