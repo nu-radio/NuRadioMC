@@ -29,7 +29,7 @@ Please refer to the modules for more details.
 Input parameters (all with a default provided)
 ---------------------
 Command line input:
-    python sim_cr_single_station.py --det_file ../example_data/arianna_station_32.json --input_file ../example_data/example_data.hdf5
+    python sim_cr_single_station.py --det_file ../../detector/RNO_G/RNO_single_station.json --input_file ../example_data/greenland_starshape_32obs.hdf5
 
 detector_file: str
             path to json detector file
