@@ -103,6 +103,7 @@ jobs:
       if: always()
       run: |
         python NuRadioMC/test/SingleEvents/T06validate_efield_reuse.py
+        python NuRadioMC/test/SingleEvents/T07compare_cached_sim_efield.py
 
     - name: Upload coverage data
       if: always()

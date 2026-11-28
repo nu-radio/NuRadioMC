@@ -103,6 +103,31 @@ def merge_config(user, default):
     return user
 
 
+def _get_n_samples_sim(det, station_id, channel_id, config):
+    """
+    Number of samples of the simulated electric fields of a channel.
+
+    The readout length of the channel rescaled to the internal sampling rate of the simulation
+    (``config['sampling_rate']``) and rounded up to an even number.
+
+    Parameters
+    ----------
+    det : Detector object
+        the detector description
+    station_id, channel_id : int
+        the channel
+    config : dict
+        the NuRadioMC configuration dictionary
+
+    Returns
+    -------
+    n_samples : int
+    """
+    dt = 1. / config['sampling_rate']
+    n_samples = det.get_number_of_samples(station_id, channel_id) / det.get_sampling_frequency(station_id, channel_id) / dt
+    return int(np.ceil(n_samples / 2.) * 2)  # round to nearest even integer
+
+
 def calculate_sim_efield(
         showers, station_id, channel_id,
         det, propagator, medium, config,
@@ -160,8 +185,7 @@ def calculate_sim_efield(
     x2 = det.get_relative_position(station_id, channel_id) + det.get_absolute_position(station_id)
     dt = 1. / config['sampling_rate']
     # rescale the number of samples to the internal (higher) sampling rate used in the simulation
-    n_samples = det.get_number_of_samples(station_id, channel_id) / det.get_sampling_frequency(station_id, channel_id) / dt
-    n_samples = int(np.ceil(n_samples / 2.) * 2)  # round to nearest even integer
+    n_samples = _get_n_samples_sim(det, station_id, channel_id, config)
 
     for iSh, shower in enumerate(showers):
         x1 = shower.get_parameter(shp.vertex)
@@ -329,8 +353,9 @@ def _calculate_sim_efield_cached(
     are applied later). Hence, for a channel at the same position and with the same trace length as a
     channel that was already simulated for the same showers, copies of the cached electric fields
     are returned instead of recalculating them. As the speedup cut ``min_efield_amplitude`` is channel
-    dependent, the candidate flag is determined again for every channel. The result is identical to
-    calling `calculate_sim_efield`.
+    dependent, the candidate flag is determined again for every channel (fields calculated with and
+    without a threshold are not shared, as the candidate check converts them to the time domain).
+    The result is identical to calling `calculate_sim_efield`.
 
     Parameters
     ----------
@@ -354,30 +379,32 @@ def _calculate_sim_efield_cached(
     if efield_cache is None:
         return calculate_sim_efield(**sim_efield_kwargs)
 
-    # the same number of samples as in calculate_sim_efield
-    dt = 1. / config['sampling_rate']
-    n_samples = det.get_number_of_samples(station_id, channel_id) / det.get_sampling_frequency(station_id, channel_id) / dt
-    n_samples = int(np.ceil(n_samples / 2.) * 2)
-    key = (station_id, tuple(det.get_relative_position(station_id, channel_id)), n_samples)
+    # calculate_sim_efield depends on the channel only through its position and number of samples (all other
+    # inputs are the same for all channels of a station and event group). Whether a candidate threshold is
+    # given matters as well: the candidate check converts the electric fields to the time domain.
+    key = (station_id, tuple(det.get_relative_position(station_id, channel_id)),
+           _get_n_samples_sim(det, station_id, channel_id, config), min_efield_amplitude is None)
 
     if key not in efield_cache:
         sim_station = calculate_sim_efield(**sim_efield_kwargs)
         # Store copies: the returned electric fields are passed on to the (user-defined) detector
         # simulation, which could modify them.
         electric_fields = [copy.deepcopy(efield) for efield in sim_station.get_electric_fields()]
-        # Determine the maximum on further copies: get_trace() may change the internal representation
-        # (time or frequency domain), which then would differ from a recalculated electric field.
-        max_amplitude = max([np.max(np.abs(copy.deepcopy(efield).get_trace())) for efield in electric_fields],
-                            default=0)
-        efield_cache[key] = (electric_fields, max_amplitude)
+        # The maximum amplitude of each electric field for the candidate check. Determined on further copies:
+        # get_trace() may change the internal representation (time or frequency domain), which then would
+        # differ from a recalculated electric field.
+        max_amplitudes = [np.max(np.abs(copy.deepcopy(efield).get_trace())) for efield in electric_fields]
+        efield_cache[key] = (electric_fields, max_amplitudes)
         return sim_station
 
     time_logger.start_time('efield reuse')
-    electric_fields, max_amplitude = efield_cache[key]
+    electric_fields, max_amplitudes = efield_cache[key]
     sim_station = NuRadioReco.framework.sim_station.SimStation(station_id)
     sim_station.set_is_neutrino()  # see calculate_sim_efield
-    # identical to the candidate check in calculate_sim_efield, i.e., "any efield above the threshold"
-    sim_station.set_candidate(bool(min_efield_amplitude is None or max_amplitude > min_efield_amplitude))
+    # the same comparison as the candidate check in calculate_sim_efield (any efield above the threshold;
+    # no efield: not a candidate unless there is no threshold)
+    sim_station.set_candidate(bool(
+        min_efield_amplitude is None or any(max_amplitude > min_efield_amplitude for max_amplitude in max_amplitudes)))
 
     for efield in electric_fields:
         efield = copy.deepcopy(efield)
