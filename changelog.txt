@@ -64,6 +64,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   selected by filters on the columns, tables of station rows joined with the event rows; `eventReader.get_header`
   returns them). Needs polars >= 2.0 (`pip install -e .[analysis]`). Command line tool `nuradio-analyse`: `columns`,
   `hist` and `convert` (`.nur` files to parquet).
+- Added `NuRadioReco.utilities.logging.enable_log_deduplication` (opt-in): repeated log messages (WARNING and above) are emitted once
+  and summarized per station and run (with events and channels, passed via `extra`) at exit or on `emit_summary()`.
 - The antenna response interpolation collapses the two angular axes before the frequency axis and only over the frequency
   nodes that are actually requested. Theta and phi have a single pair of bracketing nodes while every requested frequency
   has its own, so this interpolates a few hundred grid points instead of 8 per frequency bin. The frequency axis is then
@@ -152,6 +154,9 @@ bugfixes:
   the receiver turn in the air; their solutions were returned with the travel time of a direct ray (e.g. 21009 ns instead
   of 46704 ns at 13.9 km distance, 1 m height). These rays are not supported (nor is a curved atmosphere): their
   solutions are dropped with a warning.
+- `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
+  too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
+  were not affected.
 - NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
   earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
   was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
@@ -194,6 +199,8 @@ bugfixes:
 - The AntennaPatternProvider buffer is no longer emptied every time the (singleton) provider is instantiated. Antenna models
   were reloaded from disk whenever another module created its own provider.
 - Antenna responses for directions outside the tabulated range return one value per frequency instead of a single value.
+- `geometryUtilities.fresnel_factors_and_signal_zenith` raised a TypeError for antennas above the surface and signals
+  from below (wrong keyword names in the call to `get_fresnel_angle`, since v3.0.0).
 - Fix bug in the readRNOGDataMattak where the trigger dependend readout delays were applied with the
   the wrong sign to the trace_start_time
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.

@@ -293,6 +293,11 @@ jobs:
       run: |
         python NuRadioReco/test/framework/test_trigger_parameters.py
 
+    - name: "Test bandlimited noise from spectrum"
+      if: always()
+      run: |
+        python NuRadioReco/test/channelGenericNoiseAdder/test_bandlimited_noise_from_spectrum.py
+
     - name: "Test neutrino flux models"
       if: always()
       run: |
@@ -317,6 +322,16 @@ jobs:
       if: always()
       run: |
         python NuRadioReco/test/utilities/test_coding_helper.py
+
+    - name: "Test log deduplication"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_logging.py
+
+    - name: "Test Fresnel refraction for signals from below"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_fresnel_factors.py
 
     - name: "Test light utilities import without heavy dependencies"
       if: always()
