@@ -353,7 +353,8 @@ Developer rules
 - **No pickling.** New framework classes and attributes need columns: extend the groups in
   :mod:`eventWriter <NuRadioReco.modules.io.eventWriter>` and restore them in
   :mod:`eventReader <NuRadioReco.modules.io.eventReader>` through public API of the framework classes (constructors,
-  getters, setters), not through ``serialize`` / ``deserialize``.
+  getters, setters), not through the deprecated ``.nur`` encoding
+  (:mod:`nur_legacy <NuRadioReco.modules.io.nur_legacy>`, ``serialize`` / ``deserialize``).
 - **Extend the round-trip test.** ``NuRadioReco/test/io/test_parquet_roundtrip.py`` writes events, reads them back
   and compares them object by object. Add new objects or attributes to ``_synthetic_events`` and to the comparison
   (``_Comparison``). Differences are failures unless listed in ``KNOWN_DIFFERENCES`` (input file, regular
