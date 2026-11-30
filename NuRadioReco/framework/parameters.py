@@ -105,6 +105,9 @@ class OneOf:
 
         return None
 
+    def __repr__(self):
+        return "OneOf({})".format(", ".join(f"{name}={dtype!r}" for name, dtype in self.alternatives.items()))
+
 
 def _kind(dtype):
     """Container kind of a declared type: "dict of dict", "dict", "sequence" or "scalar"."""
@@ -129,9 +132,6 @@ def _kind_of_value(value):
         return "sequence"
 
     return "scalar"
-
-    def __repr__(self):
-        return "OneOf({})".format(", ".join(f"{name}={dtype!r}" for name, dtype in self.alternatives.items()))
 
 
 class stationParameters(TypedEnum):
