@@ -4,6 +4,16 @@ please update the categories "new features" and "bugfixes" before a pull request
 
 version 3.2.0-dev
 new features:
+- New `trace_utilities.get_power_widths` (widths of a signal from the power excess of the impulsivity), stored by
+  stationCoherentlySummedWaveforms as `coherent_power_widths`. `get_impulsivity` accepts a precomputed envelope;
+  its CDF orders samples at equal distance to the maximum from high to low (changes the impulsivity slightly).
+- stationCoherentlySummedWaveforms stores the time lags (`coherent_time_lags`) and correlations
+  (`coherent_correlations`) of the channels and the reference channel (`coherent_ref_channel_id`). `ref_ch_id` of
+  `run` can also be "max_snr" (channel with the highest SNR, chosen per event). New options in `begin`: lag-only
+  channels (`lag_channel_ids`, not summed), `lag_template`, `ref_time_window` and `crop_to_overlap`. A summed channel
+  with a constant trace raises a ValueError, a lag-only one gets NaN lag and correlation.
+  New `trace_utilities.get_coherent_lags`; `get_coherent_sum` has the options `ref_window`, `crop_to_overlap` and
+  can return the lags and correlations.
 - Added `NuRadioReco.utilities.coding_helper.get_rng` and replaced the remaining uses of numpy's global random state
   in library code by dedicated generators. efieldToVoltageConverter, channelIceThermalNoiseAdder,
   efieldRadioInterferometricReconstruction, beamformingDirectionFitter_LOFAR (`begin`), channelBlockOffsets and
@@ -139,6 +149,15 @@ bugfixes:
   the receiver turn in the air; their solutions were returned with the travel time of a direct ray (e.g. 21009 ns instead
   of 46704 ns at 13.9 km distance, 1 m height). These rays are not supported (nor is a curved atmosphere): their
   solutions are dropped with a warning.
+- NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
+  earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
+  was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
+- NuRadioMC HDF5 output: trigger datasets when the trigger names differ between event groups. A trigger first seen in a
+  later event group no longer adds its values element-wise to the stored rows (invented trigger hits/times) or crashes
+  the writer; the stored rows of `multiple_triggers`, `trigger_times`, `multiple_triggers_per_event` and
+  `trigger_times_per_event` are extended with False/NaN. `trigger_names` keeps its order across event groups (an event
+  group whose triggers were set in a different order reordered the names, mislabelling the columns of earlier rows), and a trigger missing in a later group no
+  longer drops its name or crashes the writer.
 - The trigger times of the phased array triggers (`beamformedPowerIntegrationTrigger`, `phasedArrayTrigger`,
   `digitalBeamformedEnvelopeTrigger`) were shifted by the smallest phased channel id in ns (a minimum over the
   channel ids instead of the delays). No effect for phased arrays that include channel 0 (e.g. RNO-G channels 0-3).

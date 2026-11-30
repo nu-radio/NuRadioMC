@@ -31,8 +31,9 @@ class stationCoherentlySummedWaveforms:
         """(Unused)"""
         pass
 
-    def begin(self, coincidence_window_size=6 * units.ns, pad_length=500, channel_ids=[0, 1, 2, 3], time_lag_range=None,
-              ref_time_window=None, crop_to_overlap=False, power_width_fractions=(0.1, 0.3, 0.5)):
+    def begin(self, coincidence_window_size=6 * units.ns, pad_length=500, channel_ids=[0, 1, 2, 3],
+              ref_time_window=None, crop_to_overlap=False, lag_channel_ids=None, lag_template="sum",
+              power_width_fractions=(0.1, 0.3, 0.5)):
         """
         Parameters
         ----------
@@ -43,14 +44,8 @@ class stationCoherentlySummedWaveforms:
             Padding length used for calculating the coherent sum
 
         channel_ids: array of int (default: [0, 1, 2, 3])
-            Channels for which to calculate the variables
-
-        time_lag_range: tuple of (float, float), dict or None (default: None)
-            ``(min, max)`` of the allowed time lags for the cross correlation, in units of time
-            (e.g. ``(-50 * units.ns, 50 * units.ns)``), for all channels, or a dict
-            ``{channel_id: (min, max)}`` per channel (channels not listed: all lags). If None,
-            the full trace is used. A time lag is the shift of a channel onto the reference
-            channel (``coherent_time_lags``).
+            Channels which are summed (and for which time lags are calculated). A channel with a constant
+            trace (e.g. not read out) raises a ValueError in ``run``.
 
         ref_time_window: tuple of (float, float) or None (default: None)
             ``(start, stop)`` time window of the reference channel used for the cross correlation,
@@ -64,58 +59,95 @@ class stationCoherentlySummedWaveforms:
             If True, traces are shifted with zero filling and the coherent sum is cropped to the
             samples covered by all channels. See `NuRadioReco.utilities.trace_utilities.get_coherent_sum`.
 
+        lag_channel_ids: array of int or None (default: None)
+            Additional channels for which only the time lags (and correlations) are calculated:
+            they are not part of the coherent sum, i.e., do not change its SNR, impulsivity, etc.
+            Must not overlap with ``channel_ids``.
+
+        lag_template: str (default: "sum")
+            Template onto which the channels of ``lag_channel_ids`` are correlated: "sum" (the coherently-summed
+            waveform, aligned with the reference channel) or "ref_channel" (the trace of the reference channel).
+
         power_width_fractions: list of floats (default: (0.1, 0.3, 0.5))
             Fractions of the power excess for the widths of the coherently summed waveform
             (``coherent_power_widths``), see `NuRadioReco.utilities.trace_utilities.get_power_widths`.
         """
+        if lag_template not in ("sum", "ref_channel"):
+            raise ValueError(f"lag_template must be 'sum' or 'ref_channel', not {lag_template!r}.")
+        overlap = sorted(set(lag_channel_ids or []) & set(channel_ids))
+        if overlap:
+            raise ValueError(f"Channels {overlap} are in both channel_ids and lag_channel_ids.")
+
         self.__coincidence_window_size = coincidence_window_size
         self.__pad_length = pad_length
         self.__channel_ids = channel_ids
-        self.__time_lag_range = time_lag_range
         self.__ref_time_window = ref_time_window
         self.__crop_to_overlap = crop_to_overlap
+        self.__lag_channel_ids = list(lag_channel_ids or [])
+        self.__lag_template = lag_template
         self.__power_width_fractions = power_width_fractions
+        # Channels with a constant trace already logged (once per channel)
+        self.__logged_constant = set()
 
+    def __get_snr(self, channel):
+        """
+        SNR of a single channel, as for the coherent sum (peak to peak amplitude in ``coincidence_window_size``
+        over the split noise RMS)
+        """
+        trace = channel.get_trace()
+        window = int(round(self.__coincidence_window_size * channel.get_sampling_rate()))
+        rms = trace_utilities.get_split_trace_noise_RMS(trace, segments=4, lowest=2)
+        return trace_utilities.get_signal_to_noise_ratio(trace, rms, window_size=window)
 
     @register_run()
     def run(self, evt, station, det, ref_ch_id=0, use_envelope=True):
         """
         Calculate the SNR of the coherently-summed waveform and add to the station object.
 
+        Stores ``coherent_time_lags`` {channel id: T_ref - T_i}, the time by which channel i is shifted onto the
+        reference channel (0 for the reference channel), ``coherent_correlations`` {channel id: correlation with
+        the reference channel or template} (not for the reference channel) and ``coherent_ref_channel_id``.
+
+        A channel of ``channel_ids`` with a constant trace (e.g. not read out) raises a ValueError. A channel of
+        ``lag_channel_ids`` with a constant trace has no defined lag: its time lag and correlation are NaN.
+
         Parameters
         ----------
         evt, station, det
             Event, Station, Detector
-        ref_ch_id: int (default: 0)
-            Reference channel for the coherent sum
+        ref_ch_id: int or str (default: 0)
+            Reference channel of the coherent sum and the time lags: a channel id, or "max_snr" for the channel
+            of ``channel_ids`` with the highest SNR, chosen per event (peak to peak amplitude in
+            ``coincidence_window_size`` over the split noise RMS, as for the coherent sum).
         use_envelope: bool (default: True)
             If use Hilbert envelopes to find the cross correlation or not
         """
+        sum_channels = list(station.iter_channels(use_channels=self.__channel_ids))
+        lag_channels = list(station.iter_channels(use_channels=self.__lag_channel_ids))
+        constant = [ch.get_id() for ch in sum_channels if np.ptp(ch.get_trace()) == 0]
+        if constant:
+            raise ValueError(f"Summed channels {constant} have a constant trace (not read out?).")
 
-        ref_ch = station.get_channel(ref_ch_id)
+        if ref_ch_id == "max_snr":
+            ref_ch = max(sum_channels, key=self.__get_snr)
+        elif isinstance(ref_ch_id, (int, np.integer)):
+            ref_ch = station.get_channel(ref_ch_id)
+        else:
+            raise ValueError(f"ref_ch_id must be a channel id or 'max_snr', not {ref_ch_id!r}.")
+
+        ref_id = ref_ch.get_id()
         ref_trace = ref_ch.get_trace()
-        channels = [ch for ch in station.iter_channels(use_channels = self.__channel_ids) if ch.get_id() != ref_ch.get_id()]
-        trace_set = [ch.get_trace() for ch in channels]
         sampling_rate = ref_ch.get_sampling_rate()
+        channels = [ch for ch in sum_channels if ch.get_id() != ref_id]
 
         coincidence_window_size_bins_ref = int(round(self.__coincidence_window_size * sampling_rate))
         if coincidence_window_size_bins_ref < 2:
-            logger.warning(f"Coincidence window size of {coincidence_window_size_bins_ref} samples is too small for channel {ref_ch.get_id()}.")
+            logger.warning(f"Coincidence window size of {coincidence_window_size_bins_ref} samples is too small for channel {ref_id}.")
 
-        # One (min, max) or None per channel of `channels`
-        if isinstance(self.__time_lag_range, dict):
-            unknown = set(self.__time_lag_range) - {ch.get_id() for ch in channels}
-            if unknown:
-                raise ValueError(f"time_lag_range has channels {sorted(unknown)} which are not summed "
-                                 f"onto the reference channel {ref_ch.get_id()}.")
-            time_lag_ranges = [self.__time_lag_range.get(ch.get_id()) for ch in channels]
-        else:
-            time_lag_ranges = [self.__time_lag_range] * len(channels)
-
-        lag_range_samples = [
-            None if time_range is None
-            else (int(round(time_range[0] * sampling_rate)), int(round(time_range[1] * sampling_rate)))
-            for time_range in time_lag_ranges]
+        for ch in lag_channels:
+            if ch.get_sampling_rate() != sampling_rate or ch.get_number_of_samples() != len(ref_trace):
+                raise ValueError(f"Channel {ch.get_id()} has another sampling rate or number of samples "
+                                 f"than the reference channel {ref_id}.")
 
         ref_window_samples = None
         if self.__ref_time_window is not None:
@@ -124,16 +156,48 @@ class stationCoherentlySummedWaveforms:
             if not len(idxs):
                 raise ValueError(
                     f"ref_time_window {self.__ref_time_window} does not overlap with the trace of "
-                    f"channel {ref_ch.get_id()} ({ref_times[0]:.1f} - {ref_times[-1]:.1f} ns).")
+                    f"channel {ref_id} ({ref_times[0]:.1f} - {ref_times[-1]:.1f} ns).")
             ref_window_samples = (idxs[0], idxs[-1] + 1)
 
         sum_trace, lags_samples, correlations = trace_utilities.get_coherent_sum(
-            trace_set, ref_trace, use_envelope, lag_range=lag_range_samples, ref_window=ref_window_samples,
-            crop_to_overlap=self.__crop_to_overlap, return_lags=True, return_correlations=True)
+            [ch.get_trace() for ch in channels], ref_trace, use_envelope, ref_window=ref_window_samples, crop_to_overlap=self.__crop_to_overlap,
+            return_lags=True, return_correlations=True)
 
-        time_lags = {ref_ch.get_id(): 0.}
-        time_lags.update({ch.get_id(): lag / sampling_rate for ch, lag in zip(channels, lags_samples)})
-        coherent_correlations = {ch.get_id(): float(corr) for ch, corr in zip(channels, correlations)}
+        lag_lags_samples, lag_correlations = np.zeros(0, dtype=int), np.zeros(0)
+        if lag_channels:
+            # The template's sample 0 is the reference channel's sample start
+            if self.__lag_template == "sum":
+                template = sum_trace
+                start = lags_samples.max(initial=0) if self.__crop_to_overlap else 0
+            else:
+                template, start = ref_trace, 0
+            template_window = None
+            if ref_window_samples is not None:
+                template_window = tuple(int(np.clip(i - start, 0, len(template))) for i in ref_window_samples)
+            if template_window is not None and template_window[0] >= template_window[1]:
+                logger.warning(f"ref_time_window {self.__ref_time_window} is outside the cropped coherent sum: "
+                               f"the time lags and correlations of the lag-only channels are NaN.")
+                lag_lags_samples = lag_correlations = np.full(len(lag_channels), np.nan)
+            else:
+                lag_lags_samples, lag_correlations = trace_utilities.get_coherent_lags(
+                    [ch.get_trace() for ch in lag_channels], template, use_envelope, ref_window=template_window)
+            lag_lags_samples = lag_lags_samples + start
+
+        time_lags = {ref_id: 0.}
+        time_lags.update({ch.get_id(): lag / sampling_rate for ch, lag in
+                          zip(channels + lag_channels, np.concatenate([lags_samples, lag_lags_samples]))})
+        coherent_correlations = {ch.get_id(): float(corr) for ch, corr in
+                                 zip(channels + lag_channels, np.concatenate([correlations, lag_correlations]))}
+
+        # Lag-only channels with a constant trace: no lag (see get_coherent_lags)
+        constant = {ch.get_id() for ch in lag_channels if np.ptp(ch.get_trace()) == 0}
+        for ch_id in sorted(constant - self.__logged_constant):
+            logger.warning(f"Channel {ch_id} has a constant trace: its time lag and correlation are NaN "
+                           f"(logged once per channel).")
+        self.__logged_constant |= constant
+        for ch_id in constant:
+            time_lags[ch_id] = coherent_correlations[ch_id] = np.nan
+
         rms = trace_utilities.get_split_trace_noise_RMS(sum_trace, segments=4, lowest=2)
         snr = trace_utilities.get_signal_to_noise_ratio(sum_trace, rms, window_size=coincidence_window_size_bins_ref)
         envelope = trace_utilities.get_hilbert_envelope(sum_trace)
@@ -142,7 +206,7 @@ class stationCoherentlySummedWaveforms:
             sum_trace, sampling_rate, self.__power_width_fractions, envelope=envelope)
         entropy = trace_utilities.get_entropy(sum_trace)
         kurtosis = trace_utilities.get_kurtosis(sum_trace)
-        
+
         station.set_parameter(stpRNOG.coherent_snr, snr)
         station.set_parameter(stpRNOG.coherent_impulsivity, impulsivity)
         station.set_parameter(stpRNOG.coherent_power_widths, {q: float(w) for q, w in power_widths.items()})
@@ -150,6 +214,7 @@ class stationCoherentlySummedWaveforms:
         station.set_parameter(stpRNOG.coherent_kurtosis, kurtosis)
         station.set_parameter(stpRNOG.coherent_time_lags, time_lags)
         station.set_parameter(stpRNOG.coherent_correlations, coherent_correlations)
+        station.set_parameter(stpRNOG.coherent_ref_channel_id, ref_id)
 
     def end(self):
         """(Unused)"""

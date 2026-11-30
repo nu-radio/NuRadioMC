@@ -275,9 +275,10 @@ class stationParametersRNOG(TypedEnum):
     coherent_impulsivity = 2, float  #: impulsivity of the coherently summed waveform
     coherent_entropy = 3, float  #: Shannon entropy of the coherently summed waveform
     coherent_kurtosis = 4, float  #: kurtosis of the coherently summed waveform
-    coherent_time_lags = 5, Dict[int, float]  #: time lags (in units of time, not samples) by which each channel was shifted (rolled) to align with the reference channel for the coherent sum, dict with channel id as key
-    coherent_correlations = 6, Dict[int, float]  #: correlation coefficients (in [-1, 1]) between each channel and the reference channel at the selected time lag, dict with channel id as key
+    coherent_time_lags = 5, Dict[int, float]  #: time lags T_ref - T_i (in units of time, not samples) by which each channel was shifted (rolled) to align with the reference channel (coherent_ref_channel_id, lag 0) for the coherent sum, dict with channel id as key
+    coherent_correlations = 6, Dict[int, float]  #: correlation coefficients (in [-1, 1]) at the selected time lag between each channel and its template: the reference channel of the coherent sum (coherent_ref_channel_id, which has no entry) or, for channels which are not summed, the template set by ``lag_template`` of ``stationCoherentlySummedWaveforms.begin``. Dict with channel id as key
     coherent_power_widths = 7, Dict[float, float]  #: widths (in units of time) of the coherently summed waveform around its envelope maximum, dict with the fraction of the power excess as key (see `NuRadioReco.utilities.trace_utilities.get_power_widths`)
+    coherent_ref_channel_id = 8, int  #: channel onto which the other channels are aligned for the coherent sum and to which coherent_time_lags refer (``ref_ch_id`` of ``stationCoherentlySummedWaveforms.run``: a channel id or "max_snr", chosen per event)
 
     trigger_beam_mask = 50, int  #: bit mask (int) of the phased-array beams which were over the trigger threshold (DiDAQ only)
     trigger_channel_mask = 51, int  #: bit mask (int) of the channels which contributed to the trigger (DiDAQ only)

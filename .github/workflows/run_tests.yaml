@@ -197,6 +197,11 @@ jobs:
       run: |
         python NuRadioReco/detector/test/test_rnog_detector.py
 
+    - name: "RNO-G coherently summed waveforms"
+      if: always()
+      run: |
+        python NuRadioReco/test/RNO_G/test_stationCoherentlySummedWaveforms.py
+
     - name: "RNO-G data reader"
       if: always()
       run: |
@@ -297,6 +302,11 @@ jobs:
       if: always()
       run: |
         python NuRadioMC/test/utilities/test_medium_site_defaults.py
+
+    - name: "Test trigger datasets of the HDF5 output writer"
+      if: always()
+      run: |
+        python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
 
     - name: "Test limit plot"
       if: always()
