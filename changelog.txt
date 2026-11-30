@@ -28,6 +28,29 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - Likelihood-based reconstruction modules, including minimization and matched filter classes. Specialized reconstruction modules for electric fields and
   in-ice neutrino showers are implemeted. See https://arxiv.org/abs/2510.21925 and documentation for details.
 - Improve time_logger functionality - yielding significant reduction in simulation time (25-40%). Smaller improvements to logging.
+- The members of the parameter enums declare the type of their values (`name = id, dtype`, `parameters.TypedEnum`;
+  dicts with fixed keys: `TypedDict` classes; values of one of several types: `parameters.OneOf`, e.g. a threshold for
+  all channels or per channel id). Triggers store integers as float where the type is float. NuRadioMC stores values of
+  the declared type: the particle weight as float, generator attributes read from HDF5 as lists, the reflection
+  coefficients as complex and the focusing factor as float.
+- Parquet is the default event format (replaces `.nur`): `eventWriter` writes a station file (one row per event and
+  station: parameters, traces, triggers, sim station, electric fields) and an event file (event level information),
+  split by `max_file_size` / `events_per_file`; `eventReader` reads them back into `Event` objects. The schema is
+  derived from the parameter types (`OneOf` values are stored as a struct). Requires pyarrow. New framework accessors
+  used by them: `ParameterStorage.get_parameter_types`, `get_parameter_covariances`, `get_parameters(copy=False)`,
+  `BaseStation.get_particle_type`, `set_triggered_flag`, `Event.has_event_time`, `get_module_registry`,
+  `trigger.create_trigger`. `modules.io.nur_to_parquet.convert_nur` converts `.nur` files to parquet.
+  The `.nur` writer is removed; `eventWriter` accepts its call forms: a `.nur` file name writes `.parquet` instead and
+  the `det` argument is ignored (both with a FutureWarning; the detector description is not stored). The output is
+  written to temporary files and moved into place on `close` / `end`: existing files are replaced only with
+  `overwrite=True` (new keyword; also needed to rewrite the input files in place), and a script that dies with an
+  exception leaves them untouched. The RNO-G station / channel parameters are stored by default.
+  `eventReader` reads `.nur` files with a FutureWarning via `eventReaderNur` (the previous `eventReader`).
+  NuRadioMC writes its event output (`outputfilenameNuRadioReco`) as parquet; `write_detector` is deprecated and ignored.
+- `utilities.analysis_reader.AnalysisReader` reads the parquet event files with polars for analyses (stations and runs
+  selected by filters on the columns, tables of station rows joined with the event rows; `eventReader.get_header`
+  returns them). Needs polars >= 2.0 (`pip install -e .[analysis]`). Command line tool `nuradio-analyse`: `columns`,
+  `hist` and `convert` (`.nur` files to parquet).
 - The antenna response interpolation collapses the two angular axes before the frequency axis and only over the frequency
   nodes that are actually requested. Theta and phi have a single pair of bracketing nodes while every requested frequency
   has its own, so this interpolates a few hundred grid points instead of 8 per frequency bin. The frequency axis is then
@@ -50,6 +73,16 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   (target/reference band energy ratio, median frequency, spectral centroid).
 - The channelResampler resamples all channels with the same number of samples and sampling rate together as one 2D array (faster).
 - Added `impulsiveSignalReconstructor` module to reconstruct 'generic' impulsive signals
+- The eventbrowser opens parquet files (random access per row group via `eventReader.get_event_i`;
+  files are chosen by their ending unless `--rnog_file` is given).
+- Triggers store their values as `triggerParameters` (`Trigger` is a `ParameterStorage`), e.g.
+  `trigger[triggerParameters.threshold]`; only name and type remain attributes. Constructors and getters/setters are
+  unchanged; `.nur` files written before are read into the new parameters. API changes: the keys of
+  `get_trigger_settings()` follow the parameter names (`triggered`, `trigger_time`, `triggered_channels` unchanged; the
+  old keys `primary_trigger`, `order`, `primary_angles`, `Vbias`, `primary_channels`, `trigger_channels`, `step_side`
+  still work, deprecated); the private attributes (`_threshold`, ...) are gone. `.nur` files written with this version
+  are not read correctly by older NuRadioReco versions: their triggers come back with default values (e.g. not
+  triggered), without an error.
 - New module `NuRadioMC.utilities.neutrino_fluxes` with neutrino flux models (IceCube fits, cosmogenic models of van Vliet,
   Heinze and TA, source populations, AGN, GRB afterglows, blazars) as all-flavour dN/dE. The event generator uses it for its
   GZK spectra instead of importing them from an example script.
@@ -112,6 +145,12 @@ bugfixes:
 - The trigger times of the phased array triggers (`beamformedPowerIntegrationTrigger`, `phasedArrayTrigger`,
   `digitalBeamformedEnvelopeTrigger`) were shifted by the smallest phased channel id in ns (a minimum over the
   channel ids instead of the delays). No effect for phased arrays that include channel 0 (e.g. RNO-G channels 0-3).
+- Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
+  `powerIntegration` stored its channels, coincidence window and number of coincidences in the wrong trigger attributes;
+  `digitalBeamformedEnvelopeTrigger` failed with a TypeError when creating its trigger object and, for triggered events,
+  when calculating the trigger times;
+  `Trigger.get_trigger_times` failed when no trigger time was set (now returns None);
+  `SimplePhasedTrigger` stored the step size as `_step_side` (now `triggerParameters.step_size`, also when reading old files).
 - The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
   (failed e.g. when calling an environment's interpreter directly without activating it).
 - `NuRadioReco.utilities` light modules (units, fft, trace_utilities, ...; listed in the package docstring) can now be imported

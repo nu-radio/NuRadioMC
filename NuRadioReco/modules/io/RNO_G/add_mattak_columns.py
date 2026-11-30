@@ -46,12 +46,16 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from NuRadioReco.utilities.parquet_utilities import _FILE_PATTERN
 
 logger = logging.getLogger("NuRadioReco.add_mattak_columns")
 
 _KEYS = ["station_id", "run", "event_id"]
 _HEADER_KEYS = {"station_id": "station_number", "run": "run_number", "event_id": "event_number"}
+
+# File names of eventWriterParquet: station<id>_run<run>[-<last run>][_<suffix>][_efield|_simchannel].parquet
+# (groups: station, first run, last run, kind). The suffix is matched lazily so that a trailing
+# _efield / _simchannel is not swallowed by it.
+_FILE_PATTERN = re.compile(r"^station(\d+)_run(\d+)(?:-(\d+))?(?:_.*?)??(?:_(efield|simchannel))?\.parquet$")
 
 # Tree names of the header in headers.root, as tried by mattak
 _HEADER_TREES = ["hdr", "header", "hd", "hds", "headers"]
