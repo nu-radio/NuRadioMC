@@ -89,9 +89,26 @@ def test_trace_utilities():
         check_nested(f"{n_samples} samples", compute_trace_values(n_samples), reference)
 
 
+def test_root_power_ratio_window():
+    # The default window is 25 ns; a window shorter than half a sample is an error
+    times, trace = make_trace(2048, 2048)
+    rms = trace_utilities.get_split_trace_noise_RMS(trace)
+    check("root_power_ratio, 25 ns", trace_utilities.get_root_power_ratio(trace, times, rms, window=25 * units.ns),
+          TRACE_REFERENCE[2048]["root_power_ratio"])
+    assert trace_utilities.get_root_power_ratio(trace, times, rms, window=5 * units.ns) > \
+        trace_utilities.get_root_power_ratio(trace, times, rms)
+    try:
+        trace_utilities.get_root_power_ratio(trace, times, rms, window=0.1 * units.ns)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("no ValueError for a window shorter than half a sample")
+
+
 if __name__ == "__main__":
     if "--generate" in sys.argv:
         print(f"TRACE_REFERENCE = {pprint.pformat({n: compute_trace_values(n) for n in (2048, 2047)}, sort_dicts=False)}")
     else:
         test_trace_utilities()
+        test_root_power_ratio_window()
         print("OK")

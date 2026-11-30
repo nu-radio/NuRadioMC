@@ -53,7 +53,7 @@ def run(begin_kwargs=None, run_kwargs=None, constant=None, station=None):
     module.begin(**{"channel_ids": SUM_IDS, **(begin_kwargs or {})})
     module.run(Event(0, 0), station, None, use_envelope=False, **(run_kwargs or {}))
     keys = ["coherent_snr", "coherent_impulsivity", "coherent_entropy", "coherent_kurtosis",
-            "coherent_time_lags", "coherent_correlations", "coherent_ref_channel_id"]
+            "coherent_time_lags", "coherent_correlations", "coherent_ref_channel_id", "coherent_root_power_ratio"]
     return {key: station.get_parameter(getattr(stpRNOG, key)) for key in keys}
 
 
@@ -77,7 +77,8 @@ def test_lag_channels_do_not_change_sum():
     reference = run()
     for template in ["sum", "ref_channel"]:
         result = run(dict(lag_channel_ids=LAG_IDS, lag_template=template))
-        for key in ["coherent_snr", "coherent_impulsivity", "coherent_entropy", "coherent_kurtosis"]:
+        for key in ["coherent_snr", "coherent_impulsivity", "coherent_entropy", "coherent_kurtosis",
+                    "coherent_root_power_ratio"]:
             assert result[key] == reference[key], key
         assert set(result["coherent_time_lags"]) == set(SUM_IDS + LAG_IDS)
         check_lags(result, SUM_IDS + LAG_IDS)
@@ -142,6 +143,15 @@ def test_single_summed_channel():
         result = run(dict(channel_ids=[0], lag_channel_ids=LAG_IDS, lag_template=template))
         assert result["coherent_snr"] == reference["coherent_snr"]
         check_lags(result, LAG_IDS)
+
+
+def test_root_power_ratio_windows():
+    # The pulse is much shorter than the windows: averaging its power over a longer window lowers the ratio
+    windows = [10 * units.ns, 25 * units.ns, 50 * units.ns]
+    rpr = run(dict(root_power_ratio_windows=windows))["coherent_root_power_ratio"]
+    assert list(rpr) == windows
+    assert rpr[windows[0]] > rpr[windows[1]] > rpr[windows[2]] > 1
+    assert run()["coherent_root_power_ratio"] == {25 * units.ns: rpr[25 * units.ns]}
 
 
 def test_lag_channel_in_sum_channels():

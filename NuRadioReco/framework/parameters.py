@@ -279,6 +279,7 @@ class stationParametersRNOG(TypedEnum):
     coherent_correlations = 6, Dict[int, float]  #: correlation coefficients (in [-1, 1]) at the selected time lag between each channel and its template: the reference channel of the coherent sum (coherent_ref_channel_id, which has no entry) or, for channels which are not summed, the template set by ``lag_template`` of ``stationCoherentlySummedWaveforms.begin``. Dict with channel id as key
     coherent_power_widths = 7, Dict[float, float]  #: widths (in units of time) of the coherently summed waveform around its envelope maximum, dict with the fraction of the power excess as key (see `NuRadioReco.utilities.trace_utilities.get_power_widths`)
     coherent_ref_channel_id = 8, int  #: channel onto which the other channels are aligned for the coherent sum and to which coherent_time_lags refer (``ref_ch_id`` of ``stationCoherentlySummedWaveforms.run``: a channel id or "max_snr", chosen per event)
+    coherent_root_power_ratio = 9, Dict[float, float]  #: root power ratio of the coherently summed waveform (noise RMS from ``get_split_trace_noise_RMS``), dict with the window length (in units of time) as key (``root_power_ratio_windows`` of ``stationCoherentlySummedWaveforms.begin``, see `NuRadioReco.utilities.trace_utilities.get_root_power_ratio`)
 
     trigger_beam_mask = 50, int  #: bit mask (int) of the phased-array beams which were over the trigger threshold (DiDAQ only)
     trigger_channel_mask = 51, int  #: bit mask (int) of the channels which contributed to the trigger (DiDAQ only)
