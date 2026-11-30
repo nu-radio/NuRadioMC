@@ -71,6 +71,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - The `.nur` (pickle) encoding of the framework objects moved to `modules.io.nur_legacy`. Removed: the `serialize` /
   `deserialize` methods of the framework classes and `framework.trigger.deserialize` (use the `nur_legacy` functions,
   e.g. `nur_legacy.serialize_event(evt, mode)`, or the parquet `eventWriter` / `eventReader`).
+- `eventWriter.begin` can leave out column groups (`skip_groups`, e.g. `"sim"`: sim station, sim channels, sim
+  electric fields, sim showers, sim emitters, particles and generator attributes) and all trace columns
+  (`traces=False`); both are recorded in the file metadata. Default: all columns, as before.
 - Triggers store their values as `triggerParameters` (`Trigger` is a `ParameterStorage`), e.g.
   `trigger[triggerParameters.threshold]`; only name and type remain attributes. Constructors and getters/setters are
   unchanged; `.nur` files written before are read into the new parameters. API changes: the keys of
