@@ -212,7 +212,8 @@ has the columns ``<kind>.parameter_types`` (names of its parameter enums), ``<ki
 ``<kind>.none_parameters`` (see below). The attributes of the event itself have no prefix in the event file
 (``modules``, ``parameter_types``, ``covariances``, ``none_parameters``); like all event columns, they get the prefix
 ``event.`` in the station rows (single file layout, ``AnalysisReader``), e.g. ``event.modules``. Further station columns: ``station_time_jd1/_jd2/_scale`` (and
-``sim_station.station_time_*``), ``trigger`` (name of the earliest fired trigger, null if none fired),
+``sim_station.station_time_*``), ``trigger`` (name of the fired trigger with the earliest trigger time; triggers without a finite time are
+skipped; null if none is left),
 ``station.modules``, ``station.particle_type``, ``station.triggered``, ``station.reference_reconstruction``,
 ``sim_station.magnetic_field_vector``, ``sim_station.simulation_weight``, ``<kind>.group_id`` of channels.
 

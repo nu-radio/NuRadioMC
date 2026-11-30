@@ -1038,7 +1038,7 @@ class eventWriter:
             _time_fields("station_time")
             + _time_fields("sim_station.station_time")
             + [
-                pa.field("trigger", pa.string()),  # name of the first (earliest) trigger, null if none fired
+                pa.field("trigger", pa.string()),  # earliest fired trigger with a finite time, else null
                 pa.field("station.modules", pa.string()),
                 pa.field("channel_ids", pa.list_(pa.int64())),
             ]
@@ -1113,7 +1113,9 @@ class eventWriter:
         fired = [
             trigger
             for trigger in station.get_triggers().values()
-            if trigger.has_triggered() and trigger.get_trigger_time() is not None
+            if trigger.has_triggered()
+            and trigger.get_trigger_time() is not None
+            and np.isfinite(trigger.get_trigger_time())  # min() is order dependent with NaN
         ]
         row["trigger"] = min(fired, key=lambda trigger: trigger.get_trigger_time()).get_name() if fired else None
         row["station.modules"] = io_utilities._to_json(
