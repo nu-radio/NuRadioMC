@@ -41,6 +41,10 @@ The triggers of a station are stored with name, type and `triggerParameters` (``
 ``trigger.triggerParameters.threshold``, ...); the column ``trigger`` holds the name of the earliest fired trigger.
 Triggers of sim stations are not stored.
 
+`eventWriter.begin` can leave out groups of columns (``skip_groups``: e.g. all simulation columns with ``"sim"``) and
+all trace columns (``traces=False``: ``<kind>.trace``, ``<kind>.sampling_rate``, ``<kind>.trace_start_time``); the
+readers restore the objects without them (e.g. no sim station, channels without trace).
+
 The keyword arguments of the registered modules are stored as JSON
 (see ``NuRadioReco.utilities.io_utilities._to_json``).
 
@@ -49,7 +53,9 @@ Metadata
 The file metadata (``pyarrow.parquet.read_schema(file).metadata``) contains ``nuradio_version``,
 ``nuradio_commit``, ``comment``, ``layout`` (``dual`` / ``single``), ``kind`` (``station`` / ``event``),
 ``sim_config`` (JSON, from the first event of the file), ``parameter_enums`` (JSON: the names of the
-``station_enums`` and ``channel_enums`` passed to `eventWriter.begin`) and the keys passed with ``metadata``.
+``station_enums`` and ``channel_enums`` passed to `eventWriter.begin` and of the event enums),
+``skipped_groups`` (JSON list of the groups left out), ``traces`` (``true`` / ``false``) and the keys passed with
+``metadata``.
 """
 
 import glob
@@ -88,7 +94,27 @@ _EXCLUDED_PARAMETERS = ["stationParameters.station_time", "eventParameters.sim_c
 # Prefix of the event level columns in the station files with ``event_file=False``
 EVENT_PREFIX = pu.EVENT_PREFIX
 
-_TRACE_KINDS = ("Channels", "ElectricFields", "SimChannels", "SimElectricFields")  # keys of `run`'s mode
+# Column groups `begin` can leave out (``skip_groups``); the station and event groups are always written
+SKIPPABLE_GROUPS = (
+    "sim_station",
+    "channel",
+    "trigger_channel",
+    "sim_channel",
+    "trigger",
+    "efield",
+    "sim_efield",
+    "shower",
+    "sim_shower",
+    "hybrid_shower",
+    "particle",
+    "sim_emitter",
+)
+# Shortcut ``"sim"`` of ``skip_groups``: these groups and the event parameters `generatorAttributes`
+SIM_GROUPS = ("sim_station", "sim_channel", "sim_efield", "sim_shower", "sim_emitter", "particle")
+# Groups stored as part of another group: skipped with it
+_DEPENDENT_GROUPS = {"sim_station": ("sim_channel", "sim_efield"), "channel": ("trigger_channel",)}
+
+_TRACE_KINDS = ("Channels","ElectricFields", "SimChannels", "SimElectricFields")  # keys of `run`'s mode
 
 # "values": covariance of array valued parameters (e.g. set_parameter_error with an array), flattened
 _COVARIANCE_TYPE = pa.list_(
@@ -157,6 +183,27 @@ def _trace_mode(mode):
         )
 
     return {kind: bool(mode.get(kind, False)) for kind in _TRACE_KINDS}
+
+
+def _skipped_groups(skip_groups):
+    """
+    The group names of `skip_groups` (of `eventWriter.begin`), with ``"sim"`` expanded and dependent groups
+    added (sorted list), and whether the `generatorAttributes` are left out.
+    """
+    names = [skip_groups] if isinstance(skip_groups, str) else list(skip_groups)
+    unknown = set(names) - set(SKIPPABLE_GROUPS) - {"sim"}
+    if unknown:
+        raise ValueError(
+            f"Unknown column groups {sorted(unknown)} in skip_groups, valid: {['sim', *SKIPPABLE_GROUPS]}."
+        )
+
+    skip_generator = "sim" in names
+    skipped = set(SIM_GROUPS) if skip_generator else set()
+    skipped |= set(names) - {"sim"}
+    for name in list(skipped):
+        skipped.update(_DEPENDENT_GROUPS.get(name, ()))
+
+    return sorted(skipped), skip_generator
 
 
 def _time_fields(name):
@@ -261,7 +308,17 @@ class _Group:
     With ``aligned`` every column is a list with one entry per object, else one object per row.
     """
 
-    def __init__(self, name, parameter_prefix, enums, attributes, trace_dims=0, aligned=True, attribute_prefix=None):
+    def __init__(
+        self,
+        name,
+        parameter_prefix,
+        enums,
+        attributes,
+        trace_dims=0,
+        aligned=True,
+        attribute_prefix=None,
+        ignored_enums=(),
+    ):
         """
         Parameters
         ----------
@@ -279,6 +336,8 @@ class _Group:
             One list entry per object (True) or one object per row (False).
         attribute_prefix : str, optional
             Prefix of the attribute columns (see `column`). Default: ``<name>.``.
+        ignored_enums : sequence of TypedEnum, optional
+            Enums left out on purpose: their parameters are dropped without warning.
         """
         # Layout of the group
         self.name = name
@@ -290,6 +349,7 @@ class _Group:
         self.parameter_columns = pu.column_schema(enums, prefix=parameter_prefix, exclude=_EXCLUDED_PARAMETERS)
         self.parameter_prefix = parameter_prefix
         self.__members = {member for member, _ in self.parameter_columns.values()}
+        self.__ignored_enums = tuple(ignored_enums)
 
         # Attribute columns (covariances, parameter bookkeeping, trace metadata)
         self.attributes = list(attributes) + [
@@ -389,7 +449,12 @@ class _Group:
                 continue
 
             for member, value in record["parameters"].items():
-                if value is not None and member not in self.__members and str(member) not in _EXCLUDED_PARAMETERS:
+                if (
+                    value is not None
+                    and member not in self.__members
+                    and str(member) not in _EXCLUDED_PARAMETERS
+                    and not isinstance(member, self.__ignored_enums)
+                ):
                     _warn_once(
                         warned,
                         f"{self.name}:{member}",
@@ -428,8 +493,12 @@ def _group_id(channel):
     return None if group_id == channel.get_id() else group_id
 
 
-def _station_groups(station_enums, channel_enums):
-    """The groups of the station files (station, sim station, channels, sim channels, triggers, electric fields)."""
+def _station_groups(station_enums, channel_enums, traces=True):
+    """
+    The groups of the station files (station, sim station, channels, sim channels, triggers, electric fields),
+    without trace columns if not `traces`.
+    """
+    channel_dims, efield_dims = (1, 2) if traces else (0, 0)
     efield_enums = [parameters.electricFieldParameters]
     channel_attributes = [("channel.group_id", pa.int64(), lambda r: _group_id(r["object"]))]
     efield_attributes = lambda name: [  # noqa: E731
@@ -476,7 +545,7 @@ def _station_groups(station_enums, channel_enums):
             ],
             aligned=False,
         ),
-        "channel": _Group("channel", "", channel_enums, channel_attributes, trace_dims=1),
+        "channel": _Group("channel", "", channel_enums, channel_attributes, trace_dims=channel_dims),
         "trigger_channel": _Group(
             "trigger_channel",
             "trigger_channel.",
@@ -485,7 +554,7 @@ def _station_groups(station_enums, channel_enums):
                 ("trigger_channel.id", pa.int64(), lambda r: _id(r["object"].get_id(), "trigger channel id", True)),
                 ("trigger_channel.group_id", pa.int64(), lambda r: _group_id(r["object"])),
             ],
-            trace_dims=1,
+            trace_dims=channel_dims,
         ),
         "sim_channel": _Group(
             "sim_channel",
@@ -501,7 +570,7 @@ def _station_groups(station_enums, channel_enums):
                 ),
                 ("sim_channel.group_id", pa.int64(), lambda r: _group_id(r["object"])),
             ],
-            trace_dims=1,
+            trace_dims=channel_dims,
         ),
         "trigger": _Group(
             "trigger",
@@ -512,13 +581,17 @@ def _station_groups(station_enums, channel_enums):
                 ("trigger.type", pa.string(), lambda r: r["object"].get_type()),
             ],
         ),
-        "efield": _Group("efield", "efield.", efield_enums, efield_attributes("efield"), trace_dims=2),
-        "sim_efield": _Group("sim_efield", "sim_efield.", efield_enums, efield_attributes("sim_efield"), trace_dims=2),
+        "efield": _Group("efield", "efield.", efield_enums, efield_attributes("efield"), trace_dims=efield_dims),
+        "sim_efield": _Group(
+            "sim_efield", "sim_efield.", efield_enums, efield_attributes("sim_efield"), trace_dims=efield_dims
+        ),
     }
 
 
-def _event_groups():
-    """The groups of the event level information."""
+def _event_groups(event_enums=None):
+    """The groups of the event level information (`event_enums`: those of the event, default `EVENT_ENUMS`)."""
+    event_enums = EVENT_ENUMS if event_enums is None else event_enums
+    ignored_enums = [enum for enum in EVENT_ENUMS if enum not in event_enums]
     shower_enums = [parameters.showerParameters]
     shower_attributes = lambda name: [  # noqa: E731
         (f"{name}.id", pa.int64(), lambda r: _id(r["object"].get_id(), f"{name} id")),
@@ -527,7 +600,9 @@ def _event_groups():
 
     return {
         # Without prefix: the event file holds only events, the station rows add ``event.`` (see `EVENT_PREFIX`)
-        "event": _Group("event", "", EVENT_ENUMS, [], aligned=False, attribute_prefix=""),
+        "event": _Group(
+            "event", "", event_enums, [], aligned=False, attribute_prefix="", ignored_enums=ignored_enums
+        ),
         "shower": _Group("shower", "shower.", shower_enums, shower_attributes("shower")),
         "sim_shower": _Group("sim_shower", "sim_shower.", shower_enums, shower_attributes("sim_shower")),
         "hybrid_shower": _Group(
@@ -729,6 +804,7 @@ class eventWriter:
         # Column groups and schemas (built in `begin`)
         self.__station_groups = {}
         self.__event_groups = {}
+        self.__traces = True
         self.__station_schema = None
         self.__event_schema = None
         self.__trace_columns = set()
@@ -751,6 +827,8 @@ class eventWriter:
         overwrite=False,
         comment="",
         metadata=None,
+        skip_groups=(),
+        traces=True,
     ):
         """
         Parameters
@@ -795,6 +873,17 @@ class eventWriter:
             Free text stored in the file metadata (key ``comment``).
         metadata : dict of str, optional
             Additional key-value pairs (strings) stored in the file metadata.
+        skip_groups : str or sequence of str, default=()
+            Column groups not written: ``sim_station``, ``channel``, ``trigger_channel``,
+            ``sim_channel``, ``trigger``, ``efield``, ``sim_efield`` (station file) and ``shower``, ``sim_shower``,
+            ``hybrid_shower``, ``particle``, ``sim_emitter`` (event file). ``"sim"`` leaves out all simulated
+            quantities: ``sim_station``, ``sim_channel``, ``sim_efield``, ``sim_shower``,
+            ``sim_emitter``, ``particle`` and the event parameters `generatorAttributes`. ``sim_station``
+            also leaves out ``sim_channel`` and ``sim_efield``, ``channel`` also ``trigger_channel`` and the column
+            ``channel_ids``. The station and event parameters are always written.
+        traces : bool, default=True
+            If False, no trace columns are written (``<kind>.trace``, ``<kind>.sampling_rate`` and
+            ``<kind>.trace_start_time`` of all groups), whatever ``mode`` of `run` requests.
         """
         logger.setLevel(log_level)
         self.close()  # a previous output of this instance
@@ -849,14 +938,27 @@ class eventWriter:
         # `is None` (not `or`) so that an empty list can be passed to store no parameters of that kind
         station_enums = DEFAULT_STATION_ENUMS if station_enums is None else station_enums
         channel_enums = DEFAULT_CHANNEL_ENUMS if channel_enums is None else channel_enums
-        self.__station_groups = _station_groups(station_enums, channel_enums)
-        self.__event_groups = _event_groups()
+        skipped, skip_generator = _skipped_groups(skip_groups)
+        event_enums = [enum for enum in EVENT_ENUMS if not (skip_generator and enum is parameters.generatorAttributes)]
+        self.__traces = bool(traces)
+        self.__station_groups = {
+            name: group
+            for name, group in _station_groups(station_enums, channel_enums, self.__traces).items()
+            if name not in skipped
+        }
+        self.__event_groups = {name: group for name, group in _event_groups(event_enums).items() if name not in skipped}
 
         # The reader rebuilds the column groups from these
-        parameter_enums = json.dumps(
-            {"station": [enum.__name__ for enum in station_enums], "channel": [enum.__name__ for enum in channel_enums]}
-        )
-        self.__build_schemas(comment, metadata or {}, parameter_enums)
+        parameter_enums = {
+            kind: [enum.__name__ for enum in enums]
+            for kind, enums in (("station", station_enums), ("channel", channel_enums), ("event", event_enums))
+        }
+        layout = {
+            "parameter_enums": json.dumps(parameter_enums),
+            "skipped_groups": json.dumps(skipped),
+            "traces": json.dumps(self.__traces),
+        }
+        self.__build_schemas(comment, metadata or {}, layout)
 
     @register_run()
     def run(self, evt, station=None, mode=None, det=None):
@@ -887,7 +989,13 @@ class eventWriter:
                 stacklevel=4,
             )
 
+        requested = mode
         mode = _trace_mode(mode)
+        if not self.__traces:
+            if requested is not None and any(mode.values()):
+                _warn_once(self.__warned, "traces", "traces=False was passed to begin: the traces are not written")
+            mode = dict.fromkeys(_TRACE_KINDS, False)
+
         event_key = (evt.get_run_number(), evt.get_id())
         sim_config = evt.get_parameters(copy=False).get(parameters.eventParameters.sim_config)
         sim_config = None if sim_config is None else io_utilities._to_json(sim_config)
@@ -1038,7 +1146,7 @@ class eventWriter:
 
             written = written | {station.get_id()}
 
-    def __build_schemas(self, comment, extra_metadata, parameter_enums):
+    def __build_schemas(self, comment, extra_metadata, layout):
         """Derive the (fixed) arrow schemas of the station and event files."""
         event_fields = (
             [pa.field("run", pa.int64()), pa.field("event_id", pa.int64())]
@@ -1050,15 +1158,15 @@ class eventWriter:
             event_fields += group.fields()
 
         station_fields = [pa.field("run", pa.int64()), pa.field("event_id", pa.int64()), pa.field("station_id", pa.int64())]
-        station_fields += (
-            _time_fields("station_time")
-            + _time_fields("sim_station.station_time")
-            + [
-                pa.field("trigger", pa.string()),  # earliest fired trigger with a finite time, else null
-                pa.field("station.modules", pa.string()),
-                pa.field("channel_ids", pa.list_(pa.int64())),
-            ]
-        )
+        station_fields += _time_fields("station_time")
+        if "sim_station" in self.__station_groups:
+            station_fields += _time_fields("sim_station.station_time")
+        station_fields += [
+            pa.field("trigger", pa.string()),  # earliest fired trigger with a finite time, else null
+            pa.field("station.modules", pa.string()),
+        ]
+        if "channel" in self.__station_groups:
+            station_fields.append(pa.field("channel_ids", pa.list_(pa.int64())))
 
         for group in self.__station_groups.values():
             station_fields += group.fields()
@@ -1083,7 +1191,7 @@ class eventWriter:
             "nuradio_commit": version.get_NuRadioMC_commit_hash(),
             "comment": comment,
             "layout": "dual" if self.__event_file else "single",
-            "parameter_enums": parameter_enums,
+            **layout,
         }
         reserved = (set(metadata) | {"kind", "sim_config"}) & set(extra_metadata)
         if reserved:
@@ -1103,21 +1211,24 @@ class eventWriter:
         row["modules"] = io_utilities._to_json([[name, None, kwargs] for name, _, kwargs in evt.get_module_registry()])
 
         hybrid_showers = list(evt.get_hybrid_information().get_hybrid_showers())
-        if any(shower.get_hybrid_detector() is not None for shower in hybrid_showers):
+        if "hybrid_shower" in self.__event_groups and any(
+            shower.get_hybrid_detector() is not None for shower in hybrid_showers
+        ):
             _warn_once(self.__warned, "hybrid_shower.detector", "the hybrid detector of a hybrid shower is not stored")
 
+        # Records only of the groups written (see `begin`'s skip_groups)
         records = {
-            "event": _record(evt),
-            "shower": [_record(shower) for shower in evt.get_showers()],
-            "sim_shower": [_record(shower) for shower in evt.get_sim_showers()],
-            "hybrid_shower": [_record(shower) for shower in hybrid_showers],
-            "particle": [_record(particle) for particle in evt.get_particles()],
-            "sim_emitter": [_record(emitter) for emitter in evt.get_sim_emitters()],
+            "event": lambda: _record(evt),
+            "shower": lambda: [_record(shower) for shower in evt.get_showers()],
+            "sim_shower": lambda: [_record(shower) for shower in evt.get_sim_showers()],
+            "hybrid_shower": lambda: [_record(shower) for shower in hybrid_showers],
+            "particle": lambda: [_record(particle) for particle in evt.get_particles()],
+            "sim_emitter": lambda: [_record(emitter) for emitter in evt.get_sim_emitters()],
         }
         n_bytes = 0
 
         for name, group in self.__event_groups.items():
-            values, group_bytes = group.values(records[name], self.__warned)
+            values, group_bytes = group.values(records[name](), self.__warned)
             row.update(values)
             n_bytes += group_bytes
 
@@ -1146,23 +1257,32 @@ class eventWriter:
         )
 
         channels = list(station.iter_channels(sorted=True))
-        row["channel_ids"] = [_id(channel.get_id(), "channel id", True) for channel in channels]
-        trigger_channels = [
-            _record(channel.get_trigger_channel(), mode["Channels"]) if channel.has_extra_trigger_channel() else None
-            for channel in channels
-        ]
+        if "channel" in self.__station_groups:
+            row["channel_ids"] = [_id(channel.get_id(), "channel id", True) for channel in channels]
 
         sim_station = station.get_sim_station()
-        if sim_station is not None and sim_station.get_triggers():
-            _warn_once(self.__warned, "sim_station.triggers", "triggers of the sim station are not stored")
-        row.update(_time_values("sim_station.station_time", None if sim_station is None else sim_station.get_station_time()))
+        if "sim_station" in self.__station_groups:
+            if sim_station is not None and sim_station.get_triggers():
+                _warn_once(self.__warned, "sim_station.triggers", "triggers of the sim station are not stored")
+            time = None if sim_station is None else sim_station.get_station_time()
+            row.update(_time_values("sim_station.station_time", time))
 
+        def trigger_channels():
+            records = [
+                _record(channel.get_trigger_channel(), mode["Channels"])
+                if channel.has_extra_trigger_channel()
+                else None
+                for channel in channels
+            ]
+            return None if all(record is None for record in records) else records
+
+        # Records only of the groups written (see `begin`'s skip_groups)
         records = {
-            "station": _record(station),
-            "sim_station": None if sim_station is None else _record(sim_station),
-            "channel": [_record(channel, mode["Channels"]) for channel in channels],
-            "trigger_channel": None if all(record is None for record in trigger_channels) else trigger_channels,
-            "sim_channel": (
+            "station": lambda: _record(station),
+            "sim_station": lambda: None if sim_station is None else _record(sim_station),
+            "channel": lambda: [_record(channel, mode["Channels"]) for channel in channels],
+            "trigger_channel": trigger_channels,
+            "sim_channel": lambda: (
                 []
                 if sim_station is None
                 else sorted(
@@ -1170,9 +1290,9 @@ class eventWriter:
                     key=_sim_channel_sort_key,
                 )
             ),
-            "trigger": [_record(trigger) for trigger in station.get_triggers().values()],
-            "efield": [_record(efield, mode["ElectricFields"]) for efield in station.get_electric_fields()],
-            "sim_efield": (
+            "trigger": lambda: [_record(trigger) for trigger in station.get_triggers().values()],
+            "efield": lambda: [_record(efield, mode["ElectricFields"]) for efield in station.get_electric_fields()],
+            "sim_efield": lambda: (
                 []
                 if sim_station is None
                 else [_record(efield, mode["SimElectricFields"]) for efield in sim_station.get_electric_fields()]
@@ -1182,7 +1302,7 @@ class eventWriter:
         n_bytes = 0
 
         for name, group in self.__station_groups.items():
-            values, group_bytes = group.values(records[name], self.__warned)
+            values, group_bytes = group.values(records[name](), self.__warned)
             row.update(values)
             n_bytes += group_bytes
 

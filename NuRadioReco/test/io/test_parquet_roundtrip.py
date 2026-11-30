@@ -13,7 +13,8 @@ as float arrays. Everything else is a difference, unless listed in `KNOWN_DIFFER
 
 `test_roundtrip_synthetic` covers the objects the input files lack (trigger channels, station electric fields,
 covariances, showers, emitters, hybrid showers, phased / per-channel triggers, several stations, an event without
-stations).
+stations). `test_roundtrip_skip_groups` writes them without the simulated quantities and traces (``skip_groups``,
+``traces`` of `eventWriter.begin`).
 Usage: ``python test_parquet_roundtrip.py [more.nur or .parquet ...]``
 """
 
@@ -323,9 +324,11 @@ def _read_nur(path):
     return events
 
 
-def roundtrip(originals, output_dir, event_file):
+def roundtrip(originals, output_dir, event_file, expect=None, **writer_kwargs):
     """
-    Write the events to parquet (`event_file`: dual / single layout), read them back and compare.
+    Write the events to parquet (`event_file`: dual / single layout, `writer_kwargs`: further arguments of
+    `eventWriter.begin`), read them back and compare with the originals (``expect(event)`` of each original if given:
+the event as expected after the round trip; called after writing, which registers the writer on the original).
 
     Returns the differences (list of str, prefixed with run and event id) and the timings.
     """
@@ -336,6 +339,7 @@ def roundtrip(originals, output_dir, event_file):
         event_file=event_file,
         station_enums=[parameters.stationParameters, parameters.stationParametersRNOG],
         channel_enums=[parameters.channelParameters, parameters.channelParametersRNOG],
+        **writer_kwargs,
     )
     t0 = timer()
 
@@ -352,11 +356,12 @@ def roundtrip(originals, output_dir, event_file):
     times["read parquet"] = timer() - t0
     reader.end()
 
+    expected = originals if expect is None else [expect(evt) for evt in originals]
     differences = []  # the reader returns the events in the order they were written
-    if len(originals) != len(restored):
-        differences.append(f"number of events: {len(originals)} != {len(restored)}")
+    if len(expected) != len(restored):
+        differences.append(f"number of events: {len(expected)} != {len(restored)}")
 
-    for a, b in zip(originals, restored):
+    for a, b in zip(expected, restored):
         comparison = _Comparison()
         comparison.event(a, b)
         differences += [f"run {a.get_run_number()} event {a.get_id()}: {d}" for d in comparison.differences]
@@ -561,6 +566,41 @@ def test_roundtrip_synthetic(tmp_path):
 
         differences, _ = roundtrip(events, tmp_path / str(event_file), event_file)
         print(f"synthetic events ({'dual' if event_file else 'single'}): {len(differences)} differences")
+        _check("synthetic", differences)
+
+
+def _without_sim_and_traces(evt):
+    """`evt` as written with ``skip_groups="sim", traces=False``: a copy without traces and simulated quantities."""
+    stripped = Event(0, 0)
+    nur_legacy.deserialize_event(stripped, nur_legacy.serialize_event(evt, {}))  # {}: no traces
+
+    for station in stripped.get_stations():
+        station.set_sim_station(None)
+    for name in ["sim_showers", "particles", "sim_emitters"]:
+        getattr(stripped, f"_Event__{name}").clear()
+    for key in list(stripped.get_parameters(copy=False)):
+        if isinstance(key, genattrs):
+            stripped.remove_parameter(key)
+
+    return stripped
+
+
+def test_roundtrip_skip_groups(tmp_path):
+    for event_file in [True, False]:
+        events = _synthetic_events()
+        if not event_file:
+            events = [evt for evt in events if evt.get_station_ids()]
+
+        differences, _ = roundtrip(
+            events,
+            tmp_path / str(event_file),
+            event_file,
+            expect=_without_sim_and_traces,
+            skip_groups="sim",
+            traces=False,
+        )
+        layout = "dual" if event_file else "single"
+        print(f"synthetic events without sim and traces ({layout}): {len(differences)} differences")
         _check("synthetic", differences)
 
 
