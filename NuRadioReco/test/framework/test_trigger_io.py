@@ -12,6 +12,7 @@ import numpy as np
 from NuRadioReco.framework.event import Event
 from NuRadioReco.framework.station import Station
 from NuRadioReco.framework import trigger as trg
+from NuRadioReco.modules.io import nur_legacy
 from NuRadioReco.modules.io.eventReader import eventReader
 from NuRadioReco.modules.io.eventWriter import eventWriter
 from NuRadioReco.utilities import units
@@ -94,7 +95,7 @@ def test_simple_phased_trigger_step_size_nur_roundtrip():
 
     # files written before the fix store the step size as `_step_side` (legacy format: pickled `__dict__`)
     legacy = {"_name": "simple_phased", "_trigger_type": "simple_phased", "_window_size": 16, "_step_side": 8}
-    settings_read = trg.deserialize([pickle.dumps(legacy)])["simple_phased"].get_trigger_settings()
+    settings_read = nur_legacy.deserialize_triggers([pickle.dumps(legacy)])["simple_phased"].get_trigger_settings()
 
     assert settings_read["step_size"] == 8
     assert "step_side" not in settings_read

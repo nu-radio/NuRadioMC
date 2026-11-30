@@ -4,8 +4,6 @@ import NuRadioReco.framework.sim_station
 import NuRadioReco.framework.channel
 import NuRadioReco.framework.parameters
 from six import iteritems
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 import collections
 logger = logging.getLogger('NuRadioReco.Station')
@@ -263,44 +261,6 @@ class Station(NuRadioReco.framework.base_station.BaseStation):
         else:
             logger.error(f"Reference reconstruction not set / unknown: {self.__reference_reconstruction}")
             raise ValueError(f"Reference reconstruction not set / unknown: {self.__reference_reconstruction}")
-
-    def serialize(self, mode):
-        save_efield_traces = 'ElectricFields' in mode and mode['ElectricFields'] is True
-        base_station_pkl = NuRadioReco.framework.base_station.BaseStation.serialize(
-            self, save_efield_traces=save_efield_traces)
-
-        save_channel_trace = mode.get('Channels', False)
-        channels_pkl = [channel.serialize(save_channel_trace) for channel in self.iter_channels()]
-
-        sim_station_pkl = None
-        if self.has_sim_station():
-            sim_station_pkl = self.get_sim_station().serialize(
-                save_channel_traces=mode.get('SimChannels', False),
-                save_efield_traces=mode.get('SimElectricFields', False))
-
-        data = {'__reference_reconstruction': self.__reference_reconstruction,
-                'channels': channels_pkl,
-                'base_station': base_station_pkl,
-                'sim_station': sim_station_pkl}
-
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.base_station.BaseStation.deserialize(self, data['base_station'])
-
-        if data['sim_station'] is None:
-            self.__sim_station = None
-        else:
-            self.__sim_station = NuRadioReco.framework.sim_station.SimStation(None)
-            self.__sim_station.deserialize(data['sim_station'])
-
-        for channel_pkl in data['channels']:
-            channel = NuRadioReco.framework.channel.Channel(0)
-            channel.deserialize(channel_pkl)
-            self.add_channel(channel)
-
-        self.__reference_reconstruction = data['__reference_reconstruction']
 
     def show(
             self, show_parameters=0, show_channels=True,

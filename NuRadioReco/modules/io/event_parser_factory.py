@@ -1,5 +1,6 @@
 import pickle
 import NuRadioReco.framework.event
+from NuRadioReco.modules.io import nur_legacy
 
 
 def scan_files_function(version_major, version_minor):
@@ -173,7 +174,7 @@ def iter_events_function(version_major, version_minor):
             bytes_to_read = int.from_bytes(bytes_to_read_hex, 'little')
             evtstr = self._get_file(self._current_file_id).read(bytes_to_read)
             event = NuRadioReco.framework.event.Event(0, 0)
-            event.deserialize(evtstr)
+            nur_legacy.deserialize_event(event, evtstr)
             yield event
 
     def iter_events_2_2(self):
@@ -199,7 +200,7 @@ def iter_events_function(version_major, version_minor):
                 bytes_to_read = int.from_bytes(bytes_to_read_hex, 'little')
                 evtstr = self._get_file(self._current_file_id).read(bytes_to_read)
                 event = NuRadioReco.framework.event.Event(0, 0)
-                event.deserialize(evtstr)
+                nur_legacy.deserialize_event(event, evtstr)
                 yield event
             elif object_type == 1 or object_type == 2:
                 self._get_file(self._current_file_id).read(bytes_to_read)

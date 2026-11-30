@@ -278,6 +278,24 @@ def print_timing_summary(min_percent=None):
 
 
 _exiting = False  # set when `end_all_modules` runs at exit
+_uncaught_exception = False  # set by `_record_uncaught_exception`
+
+
+def _record_uncaught_exception(previous_hook):
+    """
+    A ``sys.excepthook`` that records that the program stops with an uncaught exception, then calls
+    `previous_hook`. Python calls the hook only for an exception that ends the program (also ``KeyboardInterrupt``),
+    not for errors handled at an interactive prompt or in a notebook cell (those set ``sys.last_exc``).
+    """
+    def hook(exc_type, exc_value, exc_traceback):
+        global _uncaught_exception
+        _uncaught_exception = True
+        previous_hook(exc_type, exc_value, exc_traceback)
+
+    return hook
+
+
+sys.excepthook = _record_uncaught_exception(sys.excepthook)
 
 
 def exiting_after_exception():
@@ -285,7 +303,7 @@ def exiting_after_exception():
     True while the modules are ended at exit (`end_all_modules`) after the program stopped with an uncaught
     exception (incl. ``KeyboardInterrupt``). Lets e.g. the `eventWriter` keep an existing output untouched.
     """
-    return _exiting and (getattr(sys, "last_exc", None) or getattr(sys, "last_value", None)) is not None
+    return _exiting and _uncaught_exception
 
 
 def _end_all_modules_at_exit():

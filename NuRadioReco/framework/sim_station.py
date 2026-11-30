@@ -3,8 +3,6 @@ import NuRadioReco.framework.base_station
 import NuRadioReco.framework.channel
 import NuRadioReco.framework.sim_channel
 import collections
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 logger = logging.getLogger('NuRadioReco.SimStation')
 
@@ -147,28 +145,6 @@ class SimStation(NuRadioReco.framework.base_station.BaseStation):
         for channel in self.__channels.values():
             if channel.get_ray_tracing_solution_id() == ray_tracing_id:
                 yield channel
-
-    def serialize(self, save_channel_traces, save_efield_traces):
-        base_station_pkl = NuRadioReco.framework.base_station.BaseStation.serialize(self, save_efield_traces=save_efield_traces)
-        channels_pkl = []
-        for channel in self.iter_channels():
-            channels_pkl.append(channel.serialize(save_trace=save_channel_traces))
-        data = {'__magnetic_field_vector': self.__magnetic_field_vector,
-                '__simulation_weight': self.__simulation_weight,
-                'channels': channels_pkl,
-                'base_station': base_station_pkl}
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.base_station.BaseStation.deserialize(self, data['base_station'])
-        self.__magnetic_field_vector = data['__magnetic_field_vector']
-        self.__simulation_weight = data['__simulation_weight']
-        if 'channels' in data.keys():
-            for channel_pkl in data['channels']:
-                channel = NuRadioReco.framework.sim_channel.SimChannel(0, 0, 0)
-                channel.deserialize(channel_pkl)
-                self.add_channel(channel)
 
     def __add__(self, x):
         """

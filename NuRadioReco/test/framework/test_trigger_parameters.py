@@ -20,6 +20,7 @@ from NuRadioReco.framework import trigger as trg
 from NuRadioReco.framework.parameters import OneOf
 from NuRadioReco.framework.parameters import triggerParameters as trp
 from NuRadioReco.framework.station import Station
+from NuRadioReco.modules.io import nur_legacy
 from NuRadioReco.modules.io.eventReader import eventReader
 from NuRadioReco.utilities import units
 
@@ -146,7 +147,7 @@ def test_construct_and_roundtrip():
     assert {type(t) for t in triggers} == set(CLASS_PARAMETERS)
     for trigger in triggers:
         _assert_complete(trigger)
-        trigger_read = trg.deserialize([trigger.serialize()])[trigger.get_name()]
+        trigger_read = nur_legacy.deserialize_triggers([nur_legacy.serialize_trigger(trigger)])[trigger.get_name()]
         _assert_identical(trigger, trigger_read)
 
     # via a station (the path used for .nur files)
@@ -154,7 +155,7 @@ def test_construct_and_roundtrip():
     for trigger in triggers:
         station.set_trigger(trigger)
     station_read = Station(0)
-    station_read.deserialize(station.serialize(mode={}))
+    nur_legacy.deserialize_station(station_read, nur_legacy.serialize_station(station, mode={}))
     for trigger in triggers:
         _assert_identical(trigger, station_read.get_trigger(trigger.get_name()))
 
@@ -166,7 +167,7 @@ def test_registry():
 
     # unknown type: read as base class
     trigger = trg.Trigger("custom", trigger_type="my_custom_trigger")
-    trigger_read = trg.deserialize([trigger.serialize()])["custom"]
+    trigger_read = nur_legacy.deserialize_triggers([nur_legacy.serialize_trigger(trigger)])["custom"]
     assert type(trigger_read) is trg.Trigger and trigger_read.get_type() == "my_custom_trigger"
 
 
@@ -240,7 +241,8 @@ def test_legacy_files():
             if trigger.get_name() != "int_power_bug":
                 _assert_complete(trigger)
             # new format reads back exactly
-            _assert_identical(trigger, trg.deserialize([trigger.serialize()])[trigger.get_name()])
+            trigger_read = nur_legacy.deserialize_triggers([nur_legacy.serialize_trigger(trigger)])
+            _assert_identical(trigger, trigger_read[trigger.get_name()])
 
 
 def test_legacy_int_power_swapped_arguments():
@@ -249,7 +251,7 @@ def test_legacy_int_power_swapped_arguments():
               "_number_of_coincidences": 1, "_threshold": 0.3, "_triggered": True}
     for coinc_window, channels, number in (([0, 1], [0, 1], 2), (None, None, 2), ([0, 1], [0, 1], 2.0)):
         legacy["_coinc_window"], legacy["_channels"] = coinc_window, number
-        t = trg.deserialize([pickle.dumps(legacy)])["int_power"]
+        t = nur_legacy.deserialize_triggers([pickle.dumps(legacy)])["int_power"]
         assert t[trp.number_of_coincidences] == number and t[trp.channels] == channels
         assert t[trp.coinc_window] is None and t.has_triggered()
 

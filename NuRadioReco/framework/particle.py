@@ -1,8 +1,6 @@
 from __future__ import absolute_import, division, print_function
 from NuRadioReco.framework.parameters import particleParameters as partp
 import NuRadioReco.framework.parameter_storage
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import collections
 import math
 import logging
@@ -49,16 +47,6 @@ class Particle(NuRadioReco.framework.parameter_storage.ParameterStorage):
 
         hdf5_dict['event_group_ids'] = self.get_id()
         return hdf5_dict
-
-    def serialize(self):
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-        data['_id'] = self._id
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-        self._id = data.get('_id', None)
 
     def show(self, show_parameters=0, print_stdout=True, **kwargs):
         """

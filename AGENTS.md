@@ -78,7 +78,7 @@ Spec and rules: `documentation/source/NuRadioReco/pages/parquet_format.rst`.
 
 - Every parameter enum member gets a concrete type (`name = id, dtype`; types the writer maps: see the doc). `Any` or a bare `dict`/`list` gets no column: its values are dropped with only a warning. Dicts with fixed keys: a `TypedDict`; values of one of several types (e.g. a float or a per-channel dict): `OneOf(name=type, ...)`.
 - Store values of the declared type: the writer writes non-convertible values (also floats with a fractional part, NaN, inf or out-of-range numbers in `int` columns) as null (one warning per column; such an `int` element of a list/dict/struct raises `ElementTypeError`). Ids (run, event, station, channel, object) must be int64 ints (run/event/station/channel not None), else `TypeError`; a raising event is not written at all.
-- New framework classes or attributes: add columns in `eventWriter` and restore them in `eventReader` via public constructors/getters/setters. Nothing is pickled or goes through `serialize`/`deserialize`.
+- New framework classes or attributes: add columns in `eventWriter` and restore them in `eventReader` via public constructors/getters/setters. Nothing is pickled or goes through the deprecated `.nur` encoding (`modules/io/nur_legacy.py`).
 - After changing the framework or the I/O, run `NuRadioReco/test/io/test_parquet_roundtrip.py` and `NuRadioReco/test/io/test_event_writer_parquet.py`; extend `_synthetic_events` in the round trip for new data.
 - `.nur` files: read only, through `eventReader` (routes to the deprecated `eventReaderNur`); convert with `nuradio-analyse convert`.
 

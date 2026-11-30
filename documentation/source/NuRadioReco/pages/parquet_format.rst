@@ -212,7 +212,8 @@ has the columns ``<kind>.parameter_types`` (names of its parameter enums), ``<ki
 ``<kind>.none_parameters`` (see below). The attributes of the event itself have no prefix in the event file
 (``modules``, ``parameter_types``, ``covariances``, ``none_parameters``); like all event columns, they get the prefix
 ``event.`` in the station rows (single file layout, ``AnalysisReader``), e.g. ``event.modules``. Further station columns: ``station_time_jd1/_jd2/_scale`` (and
-``sim_station.station_time_*``), ``trigger`` (name of the earliest fired trigger, null if none fired),
+``sim_station.station_time_*``), ``trigger`` (name of the fired trigger with the earliest trigger time; triggers without a finite time are
+skipped; null if none is left),
 ``station.modules``, ``station.particle_type``, ``station.triggered``, ``station.reference_reconstruction``,
 ``sim_station.magnetic_field_vector``, ``sim_station.simulation_weight``, ``<kind>.group_id`` of channels.
 
@@ -385,7 +386,8 @@ Developer rules
 - **No pickling.** New framework classes and attributes need columns: extend the groups in
   :mod:`eventWriter <NuRadioReco.modules.io.eventWriter>` and restore them in
   :mod:`eventReader <NuRadioReco.modules.io.eventReader>` through public API of the framework classes (constructors,
-  getters, setters), not through ``serialize`` / ``deserialize``.
+  getters, setters), not through the deprecated ``.nur`` encoding
+  (:mod:`nur_legacy <NuRadioReco.modules.io.nur_legacy>`).
 - **Extend the round-trip test.** ``NuRadioReco/test/io/test_parquet_roundtrip.py`` writes events, reads them back
   and compares them object by object. Add new objects or attributes to ``_synthetic_events`` and to the comparison
   (``_Comparison``). Differences are failures unless listed in ``KNOWN_DIFFERENCES`` (input file, regular
