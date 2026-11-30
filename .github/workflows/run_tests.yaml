@@ -278,6 +278,11 @@ jobs:
       run: |
         python NuRadioMC/test/utilities/test_neutrino_fluxes.py
 
+    - name: "Test trigger datasets of the HDF5 output writer"
+      if: always()
+      run: |
+        python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
+
     - name: "Test limit plot"
       if: always()
       run: |
@@ -287,6 +292,11 @@ jobs:
       if: always()
       run: |
         python NuRadioReco/test/utilities/test_coding_helper.py
+
+    - name: "Test Fresnel refraction for signals from below"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_fresnel_factors.py
 
     - name: "Test light utilities import without heavy dependencies"
       if: always()
