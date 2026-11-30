@@ -463,7 +463,7 @@ class multi_layer_ray_tracing_2D():
                 freqs = np.append(freqs, np.linspace(frequency[~det_mask].min(), frequency[~det_mask].max(), n_freqs // 2))
 
 
-        self._logger.debug("Frequency vector for attenuation calculation: {}".format(freqs))
+        self._logger.debug("Frequency vector for attenuation calculation: %s", freqs)
         return freqs
 
 
