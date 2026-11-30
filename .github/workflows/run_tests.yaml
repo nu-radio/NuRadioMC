@@ -126,6 +126,12 @@ jobs:
       run: |
         NuRadioMC/test/SignalProp/run_signal_test.sh
 
+    - name: "Signal propagation tests without numba (coverage of numba-compiled code)"
+      if: always()
+      run: |
+        # coverage.py cannot trace numba-compiled functions; with NUMBA_DISABLE_JIT=1 the same code runs as python
+        NUMBA_DISABLE_JIT=1 NuRadioMC/test/SignalProp/run_signal_test.sh
+
     - name: "Test Birefringence"
       if: always()
       run: |
