@@ -97,6 +97,7 @@ class stationParametersRNOG(Enum):
     coherent_correlations = 6  #: correlation coefficients (in [-1, 1]) at the selected time lag between each channel and its template: the reference channel of the coherent sum (coherent_ref_channel_id, which has no entry) or, for channels which are not summed, the template set by ``lag_template`` of ``stationCoherentlySummedWaveforms.begin``. Dict with channel id as key
     coherent_power_widths = 7  #: widths (in units of time) of the coherently summed waveform around its envelope maximum, dict with the fraction of the power excess as key (see `NuRadioReco.utilities.trace_utilities.get_power_widths`)
     coherent_ref_channel_id = 8  #: channel onto which the other channels are aligned for the coherent sum and to which coherent_time_lags refer (``ref_ch_id`` of ``stationCoherentlySummedWaveforms.run``: a channel id or "max_snr", chosen per event)
+    coherent_root_power_ratio = 9  #: root power ratio of the coherently summed waveform (noise RMS from ``get_split_trace_noise_RMS``), dict with the window length (in units of time) as key (``root_power_ratio_windows`` of ``stationCoherentlySummedWaveforms.begin``, see `NuRadioReco.utilities.trace_utilities.get_root_power_ratio`)
 
 class electricFieldParameters(Enum):
     ray_path_type = 1  #: the type of the ray tracing solution ('direct', 'refracted' or 'reflected')

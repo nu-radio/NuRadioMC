@@ -506,12 +506,12 @@ def get_signal_to_noise_ratio(trace, noise_rms, window_size=3):
     return signal_to_noise_ratio
 
 
-def get_root_power_ratio(trace, times, noise_rms):
+def get_root_power_ratio(trace, times, noise_rms, window=25 * units.ns):
     """
     Computes the Root Power Ratio (RPR) of a given trace.
 
     It compares the peak signal strength to the baseline noise.
-    The waveform’s power is smoothed using a 25 ns sliding window,
+    The waveform’s power is smoothed using a sliding window (25 ns by default),
     and the square root of this smoothed power gives the rolling root power.
     The RPR is the maximum root power divided by the noise RMS
 
@@ -523,6 +523,8 @@ def get_root_power_ratio(trace, times, noise_rms):
         Times of a waveform
     noise_rms: float
         noise root mean square (RMS)
+    window: float, default 25 ns
+        Length of the sliding window over which the power is averaged, with time units
 
     Returns
     -------
@@ -536,10 +538,11 @@ def get_root_power_ratio(trace, times, noise_rms):
     else:
         channel_wf = trace ** 2
 
-        # Calculate the smoothing window size based on sampling rate
+        # Convert the window length to a number of samples
         dt = times[1] - times[0]
-        sum_win = 25  # Smoothing window in ns
-        sum_win_idx = int(np.round(sum_win / dt))  # Convert window size to sample points
+        sum_win_idx = int(np.round(window / dt))
+        if sum_win_idx < 1:
+            raise ValueError(f"Window of {window / units.ns:.3g} ns is shorter than half a sample ({dt / units.ns:.3g} ns).")
 
         channel_wf = np.sqrt(scipy.ndimage.uniform_filter1d(channel_wf, size=sum_win_idx, mode='constant'))
 

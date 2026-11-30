@@ -33,7 +33,7 @@ class stationCoherentlySummedWaveforms:
 
     def begin(self, coincidence_window_size=6 * units.ns, pad_length=500, channel_ids=[0, 1, 2, 3],
               ref_time_window=None, crop_to_overlap=False, lag_channel_ids=None, lag_template="sum",
-              power_width_fractions=(0.1, 0.3, 0.5)):
+              power_width_fractions=(0.1, 0.3, 0.5), root_power_ratio_windows=(25 * units.ns,)):
         """
         Parameters
         ----------
@@ -71,9 +71,15 @@ class stationCoherentlySummedWaveforms:
         power_width_fractions: list of floats (default: (0.1, 0.3, 0.5))
             Fractions of the power excess for the widths of the coherently summed waveform
             (``coherent_power_widths``), see `NuRadioReco.utilities.trace_utilities.get_power_widths`.
+
+        root_power_ratio_windows: list of floats (default: (25 * units.ns,))
+            Lengths of the sliding window over which the power of the coherently summed waveform is averaged
+            for its root power ratio (``coherent_root_power_ratio``, one value per window), see
+            `NuRadioReco.utilities.trace_utilities.get_root_power_ratio`.
         """
         if lag_template not in ("sum", "ref_channel"):
             raise ValueError(f"lag_template must be 'sum' or 'ref_channel', not {lag_template!r}.")
+
         overlap = sorted(set(lag_channel_ids or []) & set(channel_ids))
         if overlap:
             raise ValueError(f"Channels {overlap} are in both channel_ids and lag_channel_ids.")
@@ -86,6 +92,7 @@ class stationCoherentlySummedWaveforms:
         self.__lag_channel_ids = list(lag_channel_ids or [])
         self.__lag_template = lag_template
         self.__power_width_fractions = power_width_fractions
+        self.__root_power_ratio_windows = [float(window) for window in root_power_ratio_windows]
         # Channels with a constant trace already logged (once per channel)
         self.__logged_constant = set()
 
@@ -124,6 +131,7 @@ class stationCoherentlySummedWaveforms:
         """
         sum_channels = list(station.iter_channels(use_channels=self.__channel_ids))
         lag_channels = list(station.iter_channels(use_channels=self.__lag_channel_ids))
+
         constant = [ch.get_id() for ch in sum_channels if np.ptp(ch.get_trace()) == 0]
         if constant:
             raise ValueError(f"Summed channels {constant} have a constant trace (not read out?).")
@@ -171,9 +179,11 @@ class stationCoherentlySummedWaveforms:
                 start = lags_samples.max(initial=0) if self.__crop_to_overlap else 0
             else:
                 template, start = ref_trace, 0
+
             template_window = None
             if ref_window_samples is not None:
                 template_window = tuple(int(np.clip(i - start, 0, len(template))) for i in ref_window_samples)
+
             if template_window is not None and template_window[0] >= template_window[1]:
                 logger.warning(f"ref_time_window {self.__ref_time_window} is outside the cropped coherent sum: "
                                f"the time lags and correlations of the lag-only channels are NaN.")
@@ -181,6 +191,7 @@ class stationCoherentlySummedWaveforms:
             else:
                 lag_lags_samples, lag_correlations = trace_utilities.get_coherent_lags(
                     [ch.get_trace() for ch in lag_channels], template, use_envelope, ref_window=template_window)
+
             lag_lags_samples = lag_lags_samples + start
 
         time_lags = {ref_id: 0.}
@@ -194,6 +205,7 @@ class stationCoherentlySummedWaveforms:
         for ch_id in sorted(constant - self.__logged_constant):
             logger.warning(f"Channel {ch_id} has a constant trace: its time lag and correlation are NaN "
                            f"(logged once per channel).")
+
         self.__logged_constant |= constant
         for ch_id in constant:
             time_lags[ch_id] = coherent_correlations[ch_id] = np.nan
@@ -204,12 +216,16 @@ class stationCoherentlySummedWaveforms:
         impulsivity = trace_utilities.get_impulsivity(sum_trace, envelope=envelope)
         power_widths = trace_utilities.get_power_widths(
             sum_trace, sampling_rate, self.__power_width_fractions, envelope=envelope)
+        sum_times = np.arange(len(sum_trace)) / sampling_rate
+        root_power_ratio = {window: float(trace_utilities.get_root_power_ratio(sum_trace, sum_times, rms, window=window))
+                            for window in self.__root_power_ratio_windows}
         entropy = trace_utilities.get_entropy(sum_trace)
         kurtosis = trace_utilities.get_kurtosis(sum_trace)
 
         station.set_parameter(stpRNOG.coherent_snr, snr)
         station.set_parameter(stpRNOG.coherent_impulsivity, impulsivity)
         station.set_parameter(stpRNOG.coherent_power_widths, {q: float(w) for q, w in power_widths.items()})
+        station.set_parameter(stpRNOG.coherent_root_power_ratio, root_power_ratio)
         station.set_parameter(stpRNOG.coherent_entropy, entropy)
         station.set_parameter(stpRNOG.coherent_kurtosis, kurtosis)
         station.set_parameter(stpRNOG.coherent_time_lags, time_lags)
