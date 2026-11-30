@@ -3,7 +3,6 @@ import logging
 import os
 import pathlib
 import stat
-import sys
 import tempfile
 import warnings
 
@@ -631,12 +630,11 @@ def test_exception_keeps_existing_files(tmp_path):
     assert {p.name: p.read_bytes() for p in tmp_path.glob("*.parquet")} == original  # nothing replaced yet
 
     # as `end_all_modules` at exit after an uncaught exception
-    last_exc = getattr(sys, "last_exc", None)
-    module._exiting, sys.last_exc = True, RuntimeError("crash")
+    module._exiting, module._uncaught_exception = True, True
     try:
         assert writer.end() == 1
     finally:
-        module._exiting, sys.last_exc = False, last_exc
+        module._exiting, module._uncaught_exception = False, False
 
     assert {p.name: p.read_bytes() for p in tmp_path.glob("*.parquet")} == original
     leftovers = list(tmp_path.glob(".out*.tmp"))
