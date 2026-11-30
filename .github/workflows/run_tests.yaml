@@ -197,6 +197,11 @@ jobs:
       run: |
         python NuRadioReco/detector/test/test_rnog_detector.py
 
+    - name: "RNO-G coherently summed waveforms"
+      if: always()
+      run: |
+        python NuRadioReco/test/RNO_G/test_stationCoherentlySummedWaveforms.py
+
     - name: "RNO-G data reader"
       if: always()
       run: |

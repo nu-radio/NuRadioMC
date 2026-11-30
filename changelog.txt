@@ -4,6 +4,13 @@ please update the categories "new features" and "bugfixes" before a pull request
 
 version 3.2.0-dev
 new features:
+- stationCoherentlySummedWaveforms stores the time lags (`coherent_time_lags`) and correlations
+  (`coherent_correlations`) of the channels and the reference channel (`coherent_ref_channel_id`). `ref_ch_id` of
+  `run` can also be "max_snr" (channel with the highest SNR, chosen per event). New options in `begin`: lag-only
+  channels (`lag_channel_ids`, not summed), `lag_template`, `ref_time_window` and `crop_to_overlap`. A summed channel
+  with a constant trace raises a ValueError, a lag-only one gets NaN lag and correlation.
+  New `trace_utilities.get_coherent_lags`; `get_coherent_sum` has the options `ref_window`, `crop_to_overlap` and
+  can return the lags and correlations.
 - Added `NuRadioReco.utilities.coding_helper.get_rng` and replaced the remaining uses of numpy's global random state
   in library code by dedicated generators. efieldToVoltageConverter, channelIceThermalNoiseAdder,
   efieldRadioInterferometricReconstruction, beamformingDirectionFitter_LOFAR (`begin`), channelBlockOffsets and

@@ -611,52 +611,168 @@ def get_impulsivity(trace):
     return impulsivity
 
 
-def get_coherent_sum(trace_set, ref_trace, use_envelope = False):
+def get_coherent_lags(trace_set, ref_trace, use_envelope = False, ref_window = None):
+    """
+    Finds the lags which align a set of traces with a reference trace (or template).
+
+    For each trace, the lag is the maximum of its (linear, i.e., zero-padded) cross correlation
+    with the reference trace: ``np.roll(trace, lag)`` aligns the trace with the reference trace.
+    The traces may have another length than the reference trace.
+    A constant trace (or a constant reference trace) has no defined lag: it gets lag 0 and correlation 0.
+    Used by `get_coherent_sum`.
+
+    Parameters
+    ----------
+    trace_set: 2-D array of floats
+        Traces to align (all of the same length)
+    ref_trace: 1-D array of floats
+        Reference trace
+    use_envelope: bool
+        If True, correlate the Hilbert envelopes instead of the traces (default: False)
+    ref_window: tuple of (int, int) or None
+        ``(start, stop)`` sample indices (half-open) of the reference trace used for the
+        cross correlation. The processed reference trace is set to zero outside this window,
+        i.e., only this part of the reference contributes to the correlation.
+        If None (default), the full reference trace is used.
+
+    Returns
+    -------
+    lags: 1-D array of int
+        Lag (in samples) of each trace of ``trace_set``
+    correlations: 1-D array of floats
+        Pearson-like correlation coefficient (in [-1, 1]) at the selected lag, computed between the
+        (processed) reference trace within ``ref_window`` and the overlapping part of the shifted
+        (not rolled) trace.
+    """
+    # Normalize: subtract mean, divide by std (z-score); a constant trace becomes zero (correlation 0)
+    def process(trace):
+        if use_envelope:
+            trace = get_hilbert_envelope(trace)
+        centered = trace - np.mean(trace, axis=-1, keepdims=True)
+        std = np.std(trace, axis=-1, keepdims=True)
+        return np.divide(centered, std, out=np.zeros_like(centered, dtype=float), where=std > 0)
+
+    n_ref = len(ref_trace)
+    if not len(trace_set):
+        return np.zeros(0, dtype=int), np.zeros(0)
+    ref_processed = process(ref_trace)
+
+    window_mask = np.ones(n_ref, dtype=bool)
+    if ref_window is not None:
+        window_mask[:] = False
+        window_mask[slice(*ref_window)] = True
+        if not np.any(window_mask):
+            raise ValueError(f"ref_window {ref_window} (in samples) contains no sample.")
+        ref_processed = np.where(window_mask, ref_processed, 0)
+
+    trace_set = np.stack(trace_set)  # Make sure it's 2D
+    traces_processed = process(trace_set)
+    n_samples = trace_set.shape[-1]
+    constant = (np.ptp(trace_set, axis=-1) == 0) | (np.ptp(ref_trace) == 0)
+
+    lag_array = scipy.signal.correlation_lags(n_ref, n_samples, mode='full')
+
+    lags = np.zeros(len(trace_set), dtype=int)
+    correlations = np.zeros(len(trace_set))
+    for i in range(len(trace_set)):
+        if not constant[i]:
+            corr = scipy.signal.correlate(ref_processed, traces_processed[i], mode='full') / n_samples
+            lags[i] = lag_array[np.argmax(corr)]
+
+        # Normalize over the overlap (zero-filled shift onto the reference samples, as in the correlation)
+        shifted = _shift_onto(traces_processed[i], lags[i], n_ref)
+        shifted[~window_mask] = 0
+        norm = np.sqrt(np.sum(ref_processed ** 2) * np.sum(shifted ** 2))
+        correlations[i] = np.sum(ref_processed * shifted) / norm if norm > 0 else 0.
+
+    return lags, correlations
+
+
+def _shift_onto(trace, lag, n_out):
+    """ Returns ``out`` of length ``n_out`` with ``out[n] = trace[n - lag]`` where defined, else 0 (no wrap-around) """
+    out = np.zeros(n_out, dtype=np.result_type(trace))
+    start, stop = max(0, lag), min(n_out, len(trace) + lag)
+    if start < stop:
+        out[start:stop] = trace[start - lag:stop - lag]
+    return out
+
+
+def get_coherent_sum(trace_set, ref_trace, use_envelope = False, ref_window = None,
+                     crop_to_overlap = False, return_lags = False, return_correlations = False):
     """
     Generates the coherently-summed waveform (CSW) of a sets of traces.
 
-    This function finds the correlation between each trace from a set and the reference trace,
-    then rolls all traces to align with the reference trace,
+    This function finds the correlation between each trace from a set and the reference trace
+    (see `get_coherent_lags`), then shifts all traces to align with the reference trace,
     and then add them up to get the CSW.
+
+    The cross correlation is linear, i.e., the traces are zero-padded (``scipy.signal.correlate``
+    with ``mode='full'``): at a lag ``L`` only the ``N - |L|`` overlapping samples contribute.
+    The summation, however, uses circular shifts (``np.roll``) by default: the first/last ``|L|``
+    samples of an aligned trace are wrapped around from the other end of the trace and do not
+    correspond to the alignment found by the correlation. Use ``crop_to_overlap=True`` to avoid this.
 
     Parameters
     ----------
     trace_set: 2-D array of floats
         Traces of multiple channel waveforms without the reference trace
+        (of the same length as the reference trace)
     ref_trace: 1-D array of floats
         Trace of the reference channel
-    use_envelope: bool
-        See if users would like to find the correlation between envelopes or just normal traces (default: False)
+    use_envelope, ref_window:
+        See `get_coherent_lags`
+    crop_to_overlap: bool
+        If False (default), traces are rolled (circular shift, see above) and the CSW has the
+        same length as the input traces. If True, traces are shifted with zero filling (consistent
+        with the correlation) and the CSW is cropped to the samples covered by all traces, i.e.,
+        to the reference-trace sample indices ``[max(0, max(lags)), N + min(0, min(lags)))``.
+        If this range has an odd length, its last sample is dropped (traces in NuRadioReco must have
+        an even number of samples). The length of the CSW then depends on the lags.
+    return_lags: bool
+        If True, also return the lags (default: False)
+    return_correlations: bool
+        If True, also return the correlation coefficients (default: False)
 
     Returns
     -------
     sum_trace: 1-D array of floats
-        CSW of the set of traces
+        CSW of the set of traces (cropped if ``crop_to_overlap``)
+    lags: 1-D array of int
+        Only if ``return_lags``: lag (in samples) by which each trace of ``trace_set`` was shifted
+        to align with the reference trace (``np.roll(trace, lag)`` without ``crop_to_overlap``).
+    correlations: 1-D array of floats
+        Only if ``return_correlations``: see `get_coherent_lags`
+
+    Notes
+    -----
+    The returned objects are ``sum_trace``, then ``lags``, then ``correlations``
+    (the latter two only if requested).
     """
-    # Normalize: subtract mean, divide by std (z-score)
-    def process(trace):
-        if use_envelope:
-            trace = get_hilbert_envelope(trace)
-        return (trace - np.mean(trace, axis=-1, keepdims=True)) / np.std(trace, axis=-1, keepdims=True)
-
     n_samples = len(ref_trace)
-    ref_processed = process(ref_trace)
+    trace_set = np.stack(trace_set) if len(trace_set) else np.zeros((0, n_samples))  # Make sure it's 2D
+    if trace_set.shape[-1] != n_samples:
+        raise ValueError(f"The traces have {trace_set.shape[-1]} samples, the reference trace {n_samples}.")
 
-    # Process all traces
-    trace_set = np.stack(trace_set)  # Make sure it's 2D
-    traces_processed = process(trace_set)
+    lags, correlations = get_coherent_lags(
+        trace_set, ref_trace, use_envelope, ref_window=ref_window)
 
     sum_trace = np.copy(ref_trace)
+    for trace, lag in zip(trace_set, lags):
+        if crop_to_overlap:
+            sum_trace += _shift_onto(trace, lag, n_samples)
+        else:
+            sum_trace += np.roll(trace, lag)
 
-    lag_array = scipy.signal.correlation_lags(n_samples, n_samples, mode='full')
+    if crop_to_overlap:
+        start, stop = lags.max(initial=0), n_samples + lags.min(initial=0)
+        stop -= (stop - start) % 2  # keep an even number of samples (required by BaseTrace)
+        if start >= stop:
+            raise ValueError(f"No sample is covered by all traces (lags: {lags} samples).")
+        sum_trace = sum_trace[start:stop]
 
-    for i, trace in enumerate(trace_set):
-        corr = scipy.signal.correlate(ref_processed, traces_processed[i], mode='full') / n_samples
-        best_lag = lag_array[np.argmax(corr)]
-        aligned_trace = np.roll(trace, best_lag)
-        sum_trace += aligned_trace
-
-    return sum_trace
+    # return only sum-trace or sum_trace + extras
+    extras = [x for x, ret in ((lags, return_lags), (correlations, return_correlations)) if ret]
+    return (sum_trace, *extras) if extras else sum_trace
 
 
 def get_entropy(trace, n_hist_bins = 50):

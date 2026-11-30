@@ -93,6 +93,9 @@ class stationParametersRNOG(Enum):
     coherent_impulsivity = 2  #: impulsivity of the coherently summed waveform
     coherent_entropy = 3  #: Shannon entropy of the coherently summed waveform
     coherent_kurtosis = 4  #: kurtosis of the coherently summed waveform
+    coherent_time_lags = 5  #: time lags T_ref - T_i (in units of time, not samples) by which each channel was shifted (rolled) to align with the reference channel (coherent_ref_channel_id, lag 0) for the coherent sum, dict with channel id as key
+    coherent_correlations = 6  #: correlation coefficients (in [-1, 1]) at the selected time lag between each channel and its template: the reference channel of the coherent sum (coherent_ref_channel_id, which has no entry) or, for channels which are not summed, the template set by ``lag_template`` of ``stationCoherentlySummedWaveforms.begin``. Dict with channel id as key
+    coherent_ref_channel_id = 8  #: channel onto which the other channels are aligned for the coherent sum and to which coherent_time_lags refer (``ref_ch_id`` of ``stationCoherentlySummedWaveforms.run``: a channel id or "max_snr", chosen per event)
 
 class electricFieldParameters(Enum):
     ray_path_type = 1  #: the type of the ray tracing solution ('direct', 'refracted' or 'reflected')
