@@ -518,41 +518,33 @@ def get_root_power_ratio(trace, times, noise_rms, window=25 * units.ns):
     Parameters
     ----------
     trace: array of floats
-        Trace of a waveform
+        Trace of a waveform (or a 2D array of traces, one per row, with a common sampling rate)
     times: array of floats
-        Times of a waveform
-    noise_rms: float
-        noise root mean square (RMS)
+        Times of a waveform (1D, shared by all rows for 2D input)
+    noise_rms: float or array of floats
+        noise root mean square (RMS) (one value per row for 2D input)
     window: float, default 25 ns
         Length of the sliding window over which the power is averaged, with time units
 
     Returns
     -------
-    root_power_ratio: float
-        Root Power Ratio (RPR) value
+    root_power_ratio: float or array of floats
+        Root Power Ratio (RPR) value (inf where the noise RMS is zero)
     """
 
-    # Calculating RPR (Root Power Ratio)
-    if noise_rms == 0:
-        root_power_ratio = np.inf
-    else:
-        channel_wf = trace ** 2
+    # Convert the window length to a number of samples
+    dt = times[1] - times[0]
+    sum_win_idx = int(np.round(window / dt))
+    if sum_win_idx < 1:
+        raise ValueError(f"Window of {window / units.ns:.3g} ns is shorter than half a sample ({dt / units.ns:.3g} ns).")
 
-        # Convert the window length to a number of samples
-        dt = times[1] - times[0]
-        sum_win_idx = int(np.round(window / dt))
-        if sum_win_idx < 1:
-            raise ValueError(f"Window of {window / units.ns:.3g} ns is shorter than half a sample ({dt / units.ns:.3g} ns).")
+    smoothed_root_power = np.sqrt(scipy.ndimage.uniform_filter1d(trace ** 2, size=sum_win_idx, axis=-1, mode='constant'))
+    max_val = np.max(smoothed_root_power, axis=-1)
 
-        channel_wf = np.sqrt(scipy.ndimage.uniform_filter1d(channel_wf, size=sum_win_idx, mode='constant'))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        root_power_ratio = np.where(noise_rms == 0, np.inf, max_val / noise_rms)
 
-        # Find the maximum value of the smoothed waveform
-        max_bin = np.argmax(channel_wf)
-        max_val = channel_wf[max_bin]
-
-        root_power_ratio = max_val / noise_rms
-
-    return root_power_ratio
+    return root_power_ratio[()]  # [()] turns a 0-d array into a scalar
 
 
 def get_hilbert_envelope(trace):
