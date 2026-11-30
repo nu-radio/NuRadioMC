@@ -230,6 +230,30 @@ lengths may differ between objects. An object without stored trace has a null en
 dictionary encoded nor have statistics. Read them with pyarrow (``pyarrow.parquet.read_table``); polars' native
 reader is much slower for nested float lists (``AnalysisReader`` does this for you).
 
+Leaving out columns
+___________________
+
+``eventWriter.begin`` writes all column groups by default. Two arguments make smaller files:
+
+- ``skip_groups``: names of groups (the kinds of the table above) not written: ``sim_station``, ``channel``,
+  ``trigger_channel``, ``sim_channel``, ``trigger``, ``efield``, ``sim_efield``, ``shower``, ``sim_shower``,
+  ``hybrid_shower``, ``particle``, ``sim_emitter``. ``"sim"`` leaves out all simulated quantities: ``sim_station``,
+  ``sim_channel``, ``sim_efield``, ``sim_shower``, ``sim_emitter``, ``particle`` and the ``generatorAttributes``
+  columns of the event. Groups stored with another group go with it: ``sim_station`` also leaves out
+  ``sim_channel``, ``sim_efield`` (and ``sim_station.station_time_*``), ``channel`` also ``trigger_channel`` (and
+  ``channel_ids``). The station and event groups are always written, as is the station column ``trigger``.
+- ``traces=False``: no ``<kind>.trace``, ``<kind>.sampling_rate`` and ``<kind>.trace_start_time`` columns, whatever
+  ``mode`` of ``eventWriter.run`` requests (``mode`` only empties the trace entries; the columns stay).
+
+.. code-block:: python
+
+    writer.begin("reco", skip_groups="sim", traces=False)    # reconstruction output of simulated data
+    writer.begin("reco", skip_groups=["sim_channel", "sim_efield"])  # keep the sim station parameters
+
+The file metadata lists what was left out (``skipped_groups``, ``traces``). ``eventReader`` restores the events
+without these objects (no sim station, channels without trace, ...); ``AnalysisReader`` and other parquet readers see
+only the columns present.
+
 Parameter types
 _______________
 
@@ -301,7 +325,11 @@ Key-value pairs in the parquet footer (``pyarrow.parquet.read_schema(file).metad
   * - ``layout``
     - ``dual`` (station + event file) or ``single`` (``event_file=False``)
   * - ``parameter_enums``
-    - JSON: names of the station and channel enums with columns
+    - JSON: names of the station, channel and event enums with columns
+  * - ``skipped_groups``
+    - JSON: names of the column groups not written (``eventWriter.begin(skip_groups=...)``, expanded)
+  * - ``traces``
+    - ``true`` / ``false``: whether the trace columns are written (``eventWriter.begin(traces=...)``)
   * - ``sim_config``
     - JSON: ``eventParameters.sim_config`` of the first event of the file (simulations)
   * - ``nuradio_version``, ``nuradio_commit``

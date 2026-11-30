@@ -1,4 +1,5 @@
 import collections
+import json
 import logging
 import os
 import pathlib
@@ -23,6 +24,7 @@ import NuRadioReco.framework.station
 from NuRadioReco.framework.parameters import channelParameters as chp
 from NuRadioReco.framework.parameters import electricFieldParameters as efp
 from NuRadioReco.framework.parameters import eventParameters as evp
+from NuRadioReco.framework.parameters import generatorAttributes as genattrs
 from NuRadioReco.framework.parameters import stationParameters as stnp
 from NuRadioReco.modules.base import module
 from NuRadioReco.modules.io.eventReader import eventReader
@@ -287,6 +289,92 @@ def test_mode(tmp_path):
     assert df["sim_channel.trace"][0].to_list() == [None] * 3
     assert df["sim_channel.sampling_rate"][0].to_list() == [None] * 3
     assert df["sim_efield.trace"][0][0] is not None
+
+
+def _write_skipped(path, event_file=True, **kwargs):
+    """Write an event with sim station, electric fields and generator attributes with `kwargs` of `begin`."""
+    evt, station = _make_event(3, 9)
+    _add_sim_and_efields(station)
+    station.get_channel(0).set_trace(np.arange(4.0), 2 * units.GHz)
+    evt.set_parameter(genattrs.n_events, 10)
+    evt.add_sim_shower(NuRadioReco.framework.radio_shower.RadioShower(0))
+
+    writer = eventWriter()
+    writer.begin(str(path), event_file=event_file, **kwargs)
+    writer.run(evt, station)
+    writer.end()
+
+
+@pytest.mark.parametrize("event_file", [True, False])
+def test_skip_groups(tmp_path, event_file, caplog):
+    with caplog.at_level(logging.WARNING, logger="NuRadioReco.eventWriter"):
+        _write_skipped(tmp_path / "out", event_file, skip_groups="sim", traces=False)
+    assert "has no column" not in caplog.text  # skipped generator attributes are dropped silently
+
+    columns = pq.read_schema(tmp_path / "out.parquet").names
+    if event_file:
+        columns += pq.read_schema(tmp_path / "out_event.parquet").names
+    assert not [c for c in columns if c.startswith(("sim_", "event.sim_", "particle.", "event.particle."))]
+    assert not [c for c in columns if "generatorAttributes" in c]
+    assert not [c for c in columns if c.endswith((".trace", ".sampling_rate", ".trace_start_time"))]
+    assert {"channel_ids", "efield.electricFieldParameters.zenith", "trigger"} <= set(columns)
+
+    metadata = pq.read_schema(tmp_path / "out.parquet").metadata
+    assert json.loads(metadata[b"skipped_groups"]) == [
+        "particle", "sim_channel", "sim_efield", "sim_emitter", "sim_shower", "sim_station"
+    ]
+    assert metadata[b"traces"] == b"false"
+    assert json.loads(metadata[b"parameter_enums"])["event"] == ["eventParameters"]
+
+    reader = eventReader()
+    reader.begin(str(tmp_path))
+    evt = next(reader.run())
+    reader.end()
+    station = evt.get_station(11)
+    assert not station.has_sim_station() and not list(evt.get_sim_showers())
+    assert not evt.has_parameter(genattrs.n_events)
+    assert station.get_channel(0)[chp.noise_rms] == 0.0
+    assert not station.get_channel(0).get_trace().shape  # no trace
+    assert [efield[efp.zenith] for efield in station.get_electric_fields()] == [0.3]
+
+
+def test_skip_station_groups(tmp_path):
+    _write_skipped(tmp_path / "out", skip_groups=["sim_station", "channel", "trigger", "efield"])
+
+    columns = pq.read_schema(tmp_path / "out.parquet").names
+    assert not [c for c in columns if c.startswith(("sim_", "channel", "trigger_channel.", "trigger.", "efield."))]
+    assert "trigger" in columns  # the name of the earliest fired trigger is a station column
+    assert json.loads(pq.read_schema(tmp_path / "out.parquet").metadata[b"skipped_groups"]) == [
+        "channel", "efield", "sim_channel", "sim_efield", "sim_station", "trigger", "trigger_channel"
+    ]
+    event_columns = pq.read_schema(tmp_path / "out_event.parquet").names
+    assert "sim_shower.id" in event_columns and "generatorAttributes.n_events" in event_columns
+
+    reader = eventReader()
+    reader.begin(str(tmp_path))
+    evt = next(reader.run())
+    reader.end()
+    station = evt.get_station(11)
+    assert station[stnp.nu_energy] == 9e18
+    assert not list(station.iter_channels()) and not station.get_electric_fields() and not station.has_sim_station()
+    assert len(list(evt.get_sim_showers())) == 1 and evt[genattrs.n_events] == 10
+
+
+def test_skip_groups_invalid(tmp_path):
+    with pytest.raises(ValueError, match="station"):
+        eventWriter().begin(str(tmp_path / "out"), skip_groups=["station"])
+
+
+def test_traces_false_with_mode(tmp_path, caplog):
+    with caplog.at_level(logging.WARNING, logger="NuRadioReco.eventWriter"):
+        _write_skipped(tmp_path / "out", traces=False)  # default mode: no warning
+        assert "traces=False" not in caplog.text
+
+        writer = eventWriter()
+        writer.begin(str(tmp_path / "out2"), traces=False)
+        writer.run(*_make_event(1, 1), mode={"Channels": True})
+        writer.end()
+        assert "traces=False" in caplog.text
 
 
 def test_single_file_layout(tmp_path):
