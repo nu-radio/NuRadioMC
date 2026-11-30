@@ -386,6 +386,21 @@ def test_type_mismatch(tmp_path):
     assert df["stationParameters.nu_flavor"].to_list() == [14, 14, None, None]
 
 
+def test_type_mismatch_aligned(tmp_path):
+    """A mismatching value of one channel is null, the values of the other channels are kept."""
+    evt, station = _make_event(1, 1)
+    for channel, ray_type in zip(station.iter_channels(), ["direct", 5, "refracted"]):
+        channel[chp.signal_ray_type] = ray_type
+
+    writer = eventWriter()
+    writer.begin(str(tmp_path / "out"))
+    writer.run(evt, station)
+    writer.end()
+
+    df = pl.read_parquet(tmp_path / "out.parquet")
+    assert df["channelParameters.signal_ray_type"].to_list() == [["direct", None, "refracted"]]
+
+
 @pytest.mark.parametrize(
     "make_bad",
     [
@@ -467,8 +482,8 @@ def test_trigger(tmp_path):
     for event_id in range(2):
         evt, station = _make_event(1, event_id)
         if event_id == 1:
-            # Not the first set trigger, but the earliest one is stored
-            for name, time in [("late", 20.0), ("early", 10.0)]:
+            # Not the first set trigger, but the earliest one is stored; a NaN time is skipped
+            for name, time in [("nan", np.nan), ("late", 20.0), ("early", 10.0)]:
                 trigger = NuRadioReco.framework.trigger.Trigger(name, trigger_type=f"{name}_type")
                 trigger.set_triggered(True)
                 trigger.set_trigger_time(time)
@@ -656,6 +671,36 @@ def test_exception_keeps_existing_files(tmp_path):
         logger.removeHandler(handler)
 
     assert any("Temporary files of an earlier run" in message for message in messages), messages
+
+
+def test_handled_exception_replaces_files(tmp_path):
+    """
+    An exception handled earlier (``sys.last_exc``, set e.g. by the REPL or a notebook cell) does not count as a
+    crash: end at exit moves the new files into place. Only `sys.excepthook` marks an uncaught exception.
+    """
+    import sys
+
+    _write_three_events(tmp_path / "out")
+    writer = eventWriter()
+    writer.begin(str(tmp_path / "out"), overwrite=True)
+    writer.run(*_make_event(2, 1))
+
+    last_exc = getattr(sys, "last_exc", None)
+    module._exiting, sys.last_exc = True, NameError("handled earlier")
+    try:
+        assert writer.end() == 1
+    finally:
+        module._exiting, sys.last_exc = False, last_exc
+
+    assert pq.read_table(tmp_path / "out_event.parquet").num_rows == 1
+    assert not list(tmp_path.glob(".out*.tmp"))
+
+    called = []
+    module._record_uncaught_exception(lambda *args: called.append(args))(RuntimeError, RuntimeError("crash"), None)
+    try:
+        assert module._uncaught_exception and len(called) == 1
+    finally:
+        module._uncaught_exception = False
 
 
 def test_stale_files_without_overwrite(tmp_path):
