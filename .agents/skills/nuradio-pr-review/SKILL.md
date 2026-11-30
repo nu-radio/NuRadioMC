@@ -13,7 +13,7 @@ description: "Use when reviewing a NuRadio pull request."
 
 ## Checklist
 
-- Targets `develop`; `changelog.txt` has a line under the current `-dev` version.
+- Targets `develop`; `changelog.txt` has a line under the current `-dev` version where `AGENTS.md` (Contributing) asks for one (new features, bug fixes that change physics output), and none otherwise.
 - New public functions and classes have numpydoc docstrings; non-importable names use double backticks.
 - Public API is deprecated, not removed or renamed (`deprecated` in `NuRadioReco/utilities/logging.py`).
 - New `framework/parameters.py` enum members are appended at the bottom with new values and a `#:` comment.
