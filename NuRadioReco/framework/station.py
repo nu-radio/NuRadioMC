@@ -262,18 +262,6 @@ class Station(NuRadioReco.framework.base_station.BaseStation):
             logger.error(f"Reference reconstruction not set / unknown: {self.__reference_reconstruction}")
             raise ValueError(f"Reference reconstruction not set / unknown: {self.__reference_reconstruction}")
 
-    def serialize(self, mode):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Station.serialize")
-        return nur_legacy.serialize_station(self, mode)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Station.deserialize")
-        nur_legacy.deserialize_station(self, data_pkl)
-
     def show(
             self, show_parameters=0, show_channels=True,
             show_efields=True, show_triggers=True, print_stdout=True, **kwargs):

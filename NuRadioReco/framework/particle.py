@@ -48,18 +48,6 @@ class Particle(NuRadioReco.framework.parameter_storage.ParameterStorage):
         hdf5_dict['event_group_ids'] = self.get_id()
         return hdf5_dict
 
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_particle`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Particle.serialize")
-        return nur_legacy.serialize_particle(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_particle`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Particle.deserialize")
-        nur_legacy.deserialize_particle(self, data_pkl)
-
     def show(self, show_parameters=0, print_stdout=True, **kwargs):
         """
         Print an overview of the structure of the Particle.

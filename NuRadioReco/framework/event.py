@@ -726,18 +726,6 @@ class Event(NuRadioReco.framework.parameter_storage.ParameterStorage):
         logger.warning("`has_generator_info` is deprecated. Use `has_parameter` instead.")
         return self.has_parameter(key)
 
-    def serialize(self, mode):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_event`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Event.serialize")
-        return nur_legacy.serialize_event(self, mode)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_event`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Event.deserialize")
-        nur_legacy.deserialize_event(self, data_pkl)
-
     def show(
             self, show_parameters=0, show_stations=True, show_showers=True,
             show_sim_showers=True, show_particles=True, print_stdout=True,

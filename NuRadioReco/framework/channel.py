@@ -70,15 +70,3 @@ class Channel(NuRadioReco.framework.base_trace.BaseTrace,
             return self._id
         else:
             return self._group_id
-
-    def serialize(self, save_trace):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_channel`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Channel.serialize")
-        return nur_legacy.serialize_channel(self, save_trace)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_channel`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Channel.deserialize")
-        nur_legacy.deserialize_channel(self, data_pkl)

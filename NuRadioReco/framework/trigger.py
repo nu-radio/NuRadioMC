@@ -22,13 +22,6 @@ logger = logging.getLogger('NuRadioReco.framework.trigger')
 _TRIGGER_CLASSES = {}  # trigger type string -> class, filled by `Trigger.__init_subclass__`
 
 
-def deserialize(triggers_pkl):
-    """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_triggers`. """
-    from NuRadioReco.modules.io import nur_legacy
-    nur_legacy.warn_deprecated("NuRadioReco.framework.trigger.deserialize")
-    return nur_legacy.deserialize_triggers(triggers_pkl)
-
-
 def create_trigger(name, trigger_type):
     """
     A trigger of the class registered for `trigger_type` (unknown types: `Trigger`) without any parameter set,
@@ -154,8 +147,8 @@ class Trigger(ParameterStorage):
 
     Subclasses register their trigger type string with ``class MyTrigger(Trigger, trigger_type='my_type')``.
     They keep all their state except name and type in `triggerParameters` (add a member there for a new value):
-    `serialize` stores only the parameters, and `deserialize` creates the object without calling the
-    subclass ``__init__``.
+    the files store only the parameters, and the readers create the object without calling the subclass
+    ``__init__`` (`create_trigger`, `~NuRadioReco.modules.io.nur_legacy.deserialize_triggers`).
     """
 
     _TRIGGER_TYPE = 'default'
@@ -394,18 +387,6 @@ class Trigger(ParameterStorage):
     def get_gaussian_jitter(self):
         """Return the Gaussian jitter spread for readout-window jitter."""
         return self[trp.gaussian_jitter]
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_trigger`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Trigger.serialize")
-        return nur_legacy.serialize_trigger(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_trigger`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Trigger.deserialize")
-        nur_legacy.deserialize_trigger(self, data_pkl)
 
     def _set_state(self, data):
         """

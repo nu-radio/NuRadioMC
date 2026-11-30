@@ -287,18 +287,6 @@ class BaseTrace:
         resampled_trace = signal_processing.resample(self.get_trace(), sampling_rate / self.get_sampling_rate())
         self.set_trace(resampled_trace, sampling_rate)
 
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_trace`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseTrace.serialize")
-        return nur_legacy.serialize_trace(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_trace`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseTrace.deserialize")
-        nur_legacy.deserialize_trace(self, data_pkl)
-
     def add_to_trace(self, channel, min_residual_time_offset=1e-5 * units.ns, raise_error=True):
         """
         Adds the trace of another channel to the trace of this channel.

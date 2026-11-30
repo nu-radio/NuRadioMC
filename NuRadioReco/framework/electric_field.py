@@ -149,16 +149,3 @@ class ElectricField(NuRadioReco.framework.base_trace.BaseTrace,
             except KeyError as e:
                 logger.error("Failed to compute stokes parameters in (vxB, vxvxB), electric field does not have a signal direction")
                 raise(e)
-
-
-    def serialize(self, save_trace):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_electric_field`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("ElectricField.serialize")
-        return nur_legacy.serialize_electric_field(self, save_trace)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_electric_field`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("ElectricField.deserialize")
-        nur_legacy.deserialize_electric_field(self, data_pkl)

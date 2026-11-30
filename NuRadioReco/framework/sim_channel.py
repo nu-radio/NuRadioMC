@@ -45,15 +45,3 @@ class SimChannel(NuRadioReco.framework.channel.Channel):
         returns a unique identifier consisting of the tuple channel_id, shower_id and ray_tracing_id
         """
         return (self._id, self._shower_id, self._ray_tracing_id)
-
-    def serialize(self, save_trace):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_sim_channel`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("SimChannel.serialize")
-        return nur_legacy.serialize_sim_channel(self, save_trace)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_sim_channel`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("SimChannel.deserialize")
-        nur_legacy.deserialize_sim_channel(self, data_pkl)

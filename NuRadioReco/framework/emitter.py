@@ -24,15 +24,3 @@ class Emitter(NuRadioReco.framework.parameter_storage.ParameterStorage):
                 return False
 
         return True
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_emitter`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Emitter.serialize")
-        return nur_legacy.serialize_emitter(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_emitter`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("Emitter.deserialize")
-        nur_legacy.deserialize_emitter(self, data_pkl)

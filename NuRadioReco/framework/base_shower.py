@@ -77,18 +77,6 @@ class BaseShower(NuRadioReco.framework.parameter_storage.ParameterStorage):
             f", (zen, azi) = ({print_key(showerParameters.zenith, ' deg')}, {print_key(showerParameters.azimuth, ' deg')})" + \
             f", (x, y, z) = ({print_key(showerParameters.vertex, 'm')})"
 
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_base_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseShower.serialize")
-        return nur_legacy.serialize_base_shower(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_base_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseShower.deserialize")
-        nur_legacy.deserialize_base_shower(self, data_pkl)
-
     def show(self, show_parameters=1, print_stdout=True, **kwargs):
         """
         Print an overview of the structure of the Shower.

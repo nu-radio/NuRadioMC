@@ -184,15 +184,3 @@ class ParameterStorage:
             return _deepcopy(self._parameters)
 
         return self._parameters
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_parameters`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("ParameterStorage.serialize")
-        return nur_legacy.serialize_parameters(self)
-
-    def deserialize(self, data):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_parameters`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("ParameterStorage.deserialize")
-        nur_legacy.deserialize_parameters(self, data)

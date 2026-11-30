@@ -15,15 +15,3 @@ class HybridShower(NuRadioReco.framework.base_shower.BaseShower):
 
     def get_hybrid_detector(self):
         return self.__hybrid_detector
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_hybrid_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("HybridShower.serialize")
-        return nur_legacy.serialize_hybrid_shower(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_hybrid_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("HybridShower.deserialize")
-        nur_legacy.deserialize_hybrid_shower(self, data_pkl)

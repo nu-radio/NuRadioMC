@@ -146,18 +146,6 @@ class SimStation(NuRadioReco.framework.base_station.BaseStation):
             if channel.get_ray_tracing_solution_id() == ray_tracing_id:
                 yield channel
 
-    def serialize(self, save_channel_traces, save_efield_traces):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_sim_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("SimStation.serialize")
-        return nur_legacy.serialize_sim_station(self, save_channel_traces, save_efield_traces)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_sim_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("SimStation.deserialize")
-        nur_legacy.deserialize_sim_station(self, data_pkl)
-
     def __add__(self, x):
         """
         adds a SimStation object to another SimStation object

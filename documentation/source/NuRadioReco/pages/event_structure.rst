@@ -97,8 +97,8 @@ Older versions of NuRadioReco wrote *.nur* files, in which every object of the e
 ID or event number and to a detector description stored in the file
 (see :ref:`Reading the detector <NuRadioReco/pages/detector/detector:Reading the detector>`).
 Convert them with ``nuradio-analyse convert <files>``. The pickle encoding of the framework objects is in
-:mod:`nur_legacy <NuRadioReco.modules.io.nur_legacy>`; the ``serialize`` / ``deserialize`` methods of the
-framework classes are deprecated.
+:mod:`nur_legacy <NuRadioReco.modules.io.nur_legacy>` (it replaces the ``serialize`` / ``deserialize`` methods
+the framework classes had up to NuRadioReco 3.1).
 
 .. _label_parameter_storage:
 

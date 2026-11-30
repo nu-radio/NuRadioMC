@@ -20,15 +20,3 @@ class HybridInformation():
         if name not in self.__hybrid_shower_names:
             raise ValueError('Could not find hybrid shower with name {}'.format(name))
         return self.__hybrid_showers[self.__hybrid_shower_names.index(name)]
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_hybrid_information`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("HybridInformation.serialize")
-        return nur_legacy.serialize_hybrid_information(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_hybrid_information`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("HybridInformation.deserialize")
-        nur_legacy.deserialize_hybrid_information(self, data_pkl)

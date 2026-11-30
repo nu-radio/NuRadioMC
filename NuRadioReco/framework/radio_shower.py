@@ -15,15 +15,3 @@ class RadioShower(NuRadioReco.framework.base_shower.BaseShower):
             if station_id not in self.__station_ids:
                 return False
         return True
-
-    def serialize(self):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_radio_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("RadioShower.serialize")
-        return nur_legacy.serialize_radio_shower(self)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_radio_shower`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("RadioShower.deserialize")
-        nur_legacy.deserialize_radio_shower(self, data_pkl)

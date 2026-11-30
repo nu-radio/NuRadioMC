@@ -308,18 +308,6 @@ class BaseStation(NuRadioReco.framework.parameter_storage.ParameterStorage):
         """
         self._particle_type = 'cr'
 
-    def serialize(self, save_efield_traces):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_base_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseStation.serialize")
-        return nur_legacy.serialize_base_station(self, save_efield_traces)
-
-    def deserialize(self, data_pkl):
-        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_base_station`. """
-        from NuRadioReco.modules.io import nur_legacy
-        nur_legacy.warn_deprecated("BaseStation.deserialize")
-        nur_legacy.deserialize_base_station(self, data_pkl)
-
     def __add__(self, x):
         """
         adds a BaseStation object to another BaseStation object

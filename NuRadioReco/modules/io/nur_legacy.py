@@ -6,13 +6,12 @@ readable (`NuRadioReco.modules.io.eventReaderNur`, ``nuradio-analyse convert``);
 with them. Each object is stored as a pickled dict, nested objects as pickled bytes inside it.
 
 The ``serialize_*`` functions return these bytes (``serialize_parameters``: the dict), the ``deserialize_*``
-functions fill an existing (newly constructed) object in place. The ``serialize`` / ``deserialize`` methods of
-the framework classes are deprecated wrappers around them.
+functions fill an existing (newly constructed) object in place. They replace the ``serialize`` / ``deserialize``
+methods the framework classes had up to NuRadioReco 3.1.
 """
 
 import itertools
 import pickle
-import warnings
 
 import NuRadioReco.framework.channel
 import NuRadioReco.framework.electric_field
@@ -33,21 +32,6 @@ from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 
 logger = logging.getLogger('NuRadioReco.nur_legacy')
-
-
-def warn_deprecated(method):
-    """
-    Emit the ``FutureWarning`` of a deprecated ``serialize`` / ``deserialize`` method of a framework class.
-
-    Parameters
-    ----------
-    method : str
-        Name of the method, e.g. ``"Event.serialize"``.
-    """
-    warnings.warn(
-        f"`{method}` is deprecated: NuRadioReco writes parquet (eventWriter / eventReader). "
-        "The .nur encoding moved to `NuRadioReco.modules.io.nur_legacy` and will be removed with the .nur format.",
-        FutureWarning, stacklevel=3)
 
 
 # ParameterStorage
