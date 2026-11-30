@@ -105,10 +105,21 @@ def test_root_power_ratio_window():
         raise AssertionError("no ValueError for a window shorter than half a sample")
 
 
+def test_root_power_ratio_2d():
+    # Rows of a 2D input give the values of the single traces; a zero noise RMS gives inf
+    times, trace = make_trace(2048, 2048)
+    traces = np.array([trace, 2 * trace])
+    rms = np.array([trace_utilities.get_split_trace_noise_RMS(trace), 0])
+    rpr = trace_utilities.get_root_power_ratio(traces, times, rms)
+    check("root_power_ratio, row 0", rpr[0], TRACE_REFERENCE[2048]["root_power_ratio"])
+    assert np.isinf(rpr[1]) and np.isinf(trace_utilities.get_root_power_ratio(trace, times, 0))
+
+
 if __name__ == "__main__":
     if "--generate" in sys.argv:
         print(f"TRACE_REFERENCE = {pprint.pformat({n: compute_trace_values(n) for n in (2048, 2047)}, sort_dicts=False)}")
     else:
         test_trace_utilities()
         test_root_power_ratio_window()
+        test_root_power_ratio_2d()
         print("OK")
