@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Coverage for NuRadioMC/simulation/simulation.py: 88%</title>
+    <title>Coverage for NuRadioMC/simulation/simulation.py: 87%</title>
     <link rel="icon" sizes="32x32" href="favicon_32_cb_c827f16f.png">
     <link rel="stylesheet" href="style_cb_4667309f.css" type="text/css">
     <script src="coverage_html_cb_54cfdca1.js" defer></script>
@@ -12,7 +12,7 @@
     <div class="content">
         <h1>
             <span class="text">Coverage for </span><b>NuRadioMC<span class="sep">/</span>simulation<span class="sep">/</span>simulation.py</b>:
-            <span class="pc_cov">88%</span>
+            <span class="pc_cov">87%</span>
         </h1>
         <aside id="help_panel_wrapper">
             <input id="help_panel_state" type="checkbox">
@@ -55,8 +55,8 @@
         </aside>
         <h2>
             <span class="text">909 statements &nbsp;</span>
-            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">796<span class="text"> run</span></button>
-            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">113<span class="text"> missing</span></button>
+            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">794<span class="text"> run</span></button>
+            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">115<span class="text"> missing</span></button>
             <button type="button" class="exc show_exc button_toggle_exc" value="exc" data-shortcut="x" title="Toggle lines excluded">0<span class="text"> excluded</span></button>
         </h2>
         <p class="text">
@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_74c8ed75432b877c_time_logger_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-11-30 14:58 +0000
+            created at 2026-11-30 17:04 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -1913,9 +1913,9 @@
     <p class="pln"><span class="n"><a id="t1831" href="#t1831">1831</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1832" href="#t1832">1832</a></span><span class="t">        <span class="nam">self</span><span class="op">.</span><span class="nam">_output_writer_hdf5</span><span class="op">.</span><span class="nam">calculate_Veff</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1833" href="#t1833">1833</a></span><span class="t">        <span class="key">if</span> <span class="key">not</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_output_writer_hdf5</span><span class="op">.</span><span class="nam">write_output_file</span><span class="op">(</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t1834" href="#t1834">1834</a></span><span class="t">            <span class="nam">logger</span><span class="op">.</span><span class="nam">warning</span><span class="op">(</span><span class="str">&quot;No events were triggered. Writing empty HDF5 output file.&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis show_mis"><span class="n"><a id="t1834" href="#t1834">1834</a></span><span class="t">            <span class="nam">logger</span><span class="op">.</span><span class="nam">warning</span><span class="op">(</span><span class="str">&quot;No events were triggered. Writing empty HDF5 output file.&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1835" href="#t1835">1835</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t1836" href="#t1836">1836</a></span><span class="t">            <span class="nam">self</span><span class="op">.</span><span class="nam">_output_writer_hdf5</span><span class="op">.</span><span class="nam">write_empty_output_file</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_fin_attrs</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis show_mis"><span class="n"><a id="t1836" href="#t1836">1836</a></span><span class="t">            <span class="nam">self</span><span class="op">.</span><span class="nam">_output_writer_hdf5</span><span class="op">.</span><span class="nam">write_empty_output_file</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_fin_attrs</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1837" href="#t1837">1837</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t1838" href="#t1838">1838</a></span><span class="t">        <span class="key">return</span> <span class="nam">i_triggered_events</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1839" href="#t1839">1839</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -2099,7 +2099,7 @@
             <a class="nav" href="z_74c8ed75432b877c_time_logger_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-11-30 14:58 +0000
+            created at 2026-11-30 17:04 +0000
         </p>
     </div>
 </footer>

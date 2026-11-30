@@ -21,11 +21,11 @@
 | NuRadioMC/SignalGen/ARZ/\_\_init\_\_.py                                                                  |        0 |        0 |    100% |           |
 | NuRadioMC/SignalGen/HCRB2017.py                                                                          |      127 |      127 |      0% |     1-296 |
 | NuRadioMC/SignalGen/\_\_init\_\_.py                                                                      |        0 |        0 |    100% |           |
-| NuRadioMC/SignalGen/askaryan.py                                                                          |       56 |       21 |     62% |105-119, 124, 127, 134-139 |
+| NuRadioMC/SignalGen/askaryan.py                                                                          |       56 |       22 |     61% |96, 105-119, 124, 127, 134-139 |
 | NuRadioMC/SignalGen/emitter.py                                                                           |      150 |       63 |     58% |86-89, 91-92, 94-97, 100, 103, 112-114, 116-121, 123-153, 156, 162, 181, 186-187, 212-216, 225-229, 244 |
-| NuRadioMC/SignalGen/parametrizations.py                                                                  |      146 |       26 |     82% |93-108, 130, 147, 163, 165-169, 175, 179, 189, 202, 237, 265, 278 |
+| NuRadioMC/SignalGen/parametrizations.py                                                                  |      146 |       25 |     83% |93-108, 130, 163, 165-169, 175, 179, 189, 202, 237, 265, 278 |
 | NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing/\_\_init\_\_.py                        |        0 |        0 |    100% |           |
-| NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing/setup.py                               |       13 |       13 |      0% |      1-26 |
+| NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing/setup.py                               |       14 |       14 |      0% |      1-27 |
 | NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/\_\_init\_\_.py                 |        0 |        0 |    100% |           |
 | NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.py                |      239 |      190 |     21% |88-99, 124-127, 172-193, 232-269, 307-377, 406-420, 456-462, 495-520, 565-581, 627-665, 691-694, 718-724, 759-770, 855-873 |
 | NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/getrayparameters.py             |      519 |      372 |     28% |71-130, 199-283, 323-366, 396-416, 448-469, 501-506, 538-543, 582-606, 645-687, 727-763, 803-818, 913, 920, 930, 967, 1001, 1082-1201, 1233-1332, 1376, 1431 |
@@ -44,8 +44,8 @@
 | NuRadioMC/SignalProp/radioproparaytracing.py                                                             |      628 |      621 |      1% |   10-1369 |
 | NuRadioMC/\_\_init\_\_.py                                                                                |       27 |        8 |     70% |13-14, 28-29, 33-36 |
 | NuRadioMC/simulation/\_\_init\_\_.py                                                                     |        0 |        0 |    100% |           |
-| NuRadioMC/simulation/output\_writer\_hdf5.py                                                             |      364 |       10 |     97% |90-91, 294, 300, 433-434, 449-450, 474-475 |
-| NuRadioMC/simulation/simulation.py                                                                       |      909 |      113 |     88% |232-234, 363, 398-400, 463, 557-558, 562, 643-644, 780, 804, 885-893, 906-913, 950-953, 956, 1072, 1141-1142, 1287, 1295-1299, 1327-1328, 1345-1348, 1371, 1390-1391, 1442, 1456-1461, 1490, 1552-1555, 1568-1570, 1612, 1717, 1851-1867, 1902-1919, 1924-1930, 1934, 1942, 1946, 1952-1966, 1970-1972, 1976-1978, 1986, 1990 |
+| NuRadioMC/simulation/output\_writer\_hdf5.py                                                             |      364 |       21 |     94% |90-91, 294, 300, 433-434, 447-458, 469-470, 474-475, 549 |
+| NuRadioMC/simulation/simulation.py                                                                       |      909 |      115 |     87% |232-234, 363, 398-400, 463, 557-558, 562, 643-644, 780, 804, 885-893, 906-913, 950-953, 956, 1072, 1141-1142, 1287, 1295-1299, 1327-1328, 1345-1348, 1371, 1390-1391, 1442, 1456-1461, 1490, 1552-1555, 1568-1570, 1612, 1717, 1834-1836, 1851-1867, 1902-1919, 1924-1930, 1934, 1942, 1946, 1952-1966, 1970-1972, 1976-1978, 1986, 1990 |
 | NuRadioMC/simulation/time\_logger.py                                                                     |       64 |        4 |     94% |36, 121-122, 161 |
 | NuRadioMC/utilities/Veff.py                                                                              |      352 |      144 |     59% |124, 160, 234, 256-257, 259-260, 266, 270-277, 295-301, 306-316, 323-325, 328-333, 345, 353, 357-363, 367-391, 394-398, 401-406, 414-472, 555, 565-566, 586-588, 598-607, 615-619, 711-716, 787-793, 798-799 |
 | NuRadioMC/utilities/\_\_init\_\_.py                                                                      |        0 |        0 |    100% |           |
@@ -284,7 +284,7 @@
 | NuRadioReco/utilities/trace\_utilities.py                                                                |      272 |      167 |     39% |40-42, 49-51, 57-59, 66-68, 75-77, 84-86, 154-190, 230-285, 321-345, 411, 413, 423, 499-506, 637-659, 726-729, 753-763, 793-862 |
 | NuRadioReco/utilities/units.py                                                                           |      166 |        0 |    100% |           |
 | NuRadioReco/utilities/version.py                                                                         |       27 |        5 |     81% |16, 25-27, 47 |
-| **TOTAL**                                                                                                | **32400** | **16417** | **49%** |           |
+| **TOTAL**                                                                                                | **32401** | **16431** | **49%** |           |
 
 
 ## Setup coverage badge
