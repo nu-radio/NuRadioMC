@@ -245,7 +245,7 @@ def _station(row, groups):
     channels = objects("channel")
     trigger_channels = _channels(objects("trigger_channel"), "trigger_channel.id", Channel)
 
-    for i, channel_id in enumerate(row["channel_ids"] or []):
+    for i, channel_id in enumerate(row.get("channel_ids") or []):  # no column if the channels were skipped
         channel = channels.restore(Channel(channel_id, channel_group_id=channels.get("channel.group_id", i)), i)
         if i < len(trigger_channels) and trigger_channels[i] is not None:
             channel.set_trigger_channel(trigger_channels[i])
@@ -344,8 +344,11 @@ class _File:
         enums = json.loads(metadata.get("parameter_enums", "{}"))
         station_enums = self.__enums(enums.get("station"), writer.DEFAULT_STATION_ENUMS)
         channel_enums = self.__enums(enums.get("channel"), writer.DEFAULT_CHANNEL_ENUMS)
+        event_enums = self.__enums(enums.get("event"), writer.EVENT_ENUMS)
+        # All groups, also those skipped by the writer (``skipped_groups``, ``traces`` in the metadata): their
+        # columns are missing in the rows and read as None (no objects / no traces)
         self.station_groups = writer._station_groups(station_enums, channel_enums)
-        self.event_groups = writer._event_groups()
+        self.event_groups = writer._event_groups(event_enums)
 
         names = self.file.schema_arrow.names
         self.columns = [name for name in names if read_traces or not pu.is_trace_column(name)]

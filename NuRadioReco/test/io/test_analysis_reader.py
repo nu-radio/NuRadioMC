@@ -19,7 +19,7 @@ from NuRadioReco.modules.io.eventWriter import eventWriter
 from NuRadioReco.modules.io.nur_to_parquet import convert_nur
 from NuRadioReco.utilities import analysis_reader, units
 from NuRadioReco.utilities.analysis_reader import AnalysisReader
-from test_event_writer_parquet import _add_sim_and_efields, _make_event, _write_runs
+from test_event_writer_parquet import _add_sim_and_efields, _make_event, _write_runs, _write_skipped
 from test_nur_to_parquet import NUR_FILE, _read_nur
 
 
@@ -258,6 +258,23 @@ def test_single_file_layout(tmp_path):
     assert single["event.modules"].str.contains("eventWriter").all()
 
 
+def test_skipped_groups(tmp_path):
+    """Files without sim and trace columns (``skip_groups``, ``traces`` of `eventWriter.begin`), both layouts."""
+    for event_file in [True, False]:
+        _write_skipped(tmp_path / str(event_file) / "out", event_file, skip_groups="sim", traces=False)
+        reader = AnalysisReader(str(tmp_path / str(event_file)), traces=True)
+        df = reader.read()
+        assert df.height == 1
+        assert df["channelParameters.noise_rms"][0].to_list() == [0.0, None, 0.2]
+        assert not [c for c in df.columns if "sim_" in c or c.endswith(".trace")]
+        assert "sim_station.stationParameters.nu_energy" not in reader.columns(parameter_classes="stationParameters")
+
+        _, frame = analysis_reader._histogram_values(reader, "station", "noise_rms")
+        assert sorted(frame["value"].to_list()) == [0.0, 0.2]
+
+    analysis_reader.main(["columns", str(tmp_path / "True")])
+
+
 def test_histogram_one_of(tmp_path):
     # SNR is a `OneOf` parameter: a single value (e.g. LOFAR) or a map per definition
     evt, station = _make_event(1, 1)  # SNR {"peak_amplitude": 3.0} on channels 0 and 2
@@ -296,7 +313,7 @@ def test_cli(tmp_path):
 
     df = pl.read_parquet(tmp_path / "combined.parquet")
     assert df.height == len(_read_nur())
-    assert df["channel.trace"].list.eval(pl.element().is_null().all()).list.all().all()  # traces not stored
+    assert not [c for c in df.columns if c.endswith(".trace")]  # no trace columns
 
 
 if __name__ == "__main__":
