@@ -880,7 +880,9 @@ class eventWriter:
             quantities: ``sim_station``, ``sim_channel``, ``sim_efield``, ``sim_shower``,
             ``sim_emitter``, ``particle`` and the event parameters `generatorAttributes`. ``sim_station``
             also leaves out ``sim_channel`` and ``sim_efield``, ``channel`` also ``trigger_channel`` and the column
-            ``channel_ids``. The station and event parameters are always written.
+            ``channel_ids``. The station and event parameters are always written. ``trigger`` drops only the
+            trigger objects: the station columns ``trigger`` (name of the earliest fired trigger) and
+            ``station.triggered`` stay.
         traces : bool, default=True
             If False, no trace columns are written (``<kind>.trace``, ``<kind>.sampling_rate`` and
             ``<kind>.trace_start_time`` of all groups), whatever ``mode`` of `run` requests.
