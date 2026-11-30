@@ -19,7 +19,7 @@ from NuRadioReco.modules.io.eventWriter import eventWriter
 from NuRadioReco.modules.io.nur_to_parquet import convert_nur
 from NuRadioReco.utilities import analysis_reader, units
 from NuRadioReco.utilities.analysis_reader import AnalysisReader
-from test_event_writer_parquet import _add_sim_and_efields, _make_event, _write_runs
+from test_event_writer_parquet import _add_sim_and_efields, _make_event, _write_runs, _write_skipped
 from test_nur_to_parquet import NUR_FILE, _read_nur
 
 
@@ -256,6 +256,23 @@ def test_single_file_layout(tmp_path):
     assert {"event.modules", "event.covariances"} <= set(single.columns)
     assert not [name for name in single.columns if name.startswith("event.event.")]
     assert single["event.modules"].str.contains("eventWriter").all()
+
+
+def test_skipped_groups(tmp_path):
+    """Files without sim and trace columns (``skip_groups``, ``traces`` of `eventWriter.begin`), both layouts."""
+    for event_file in [True, False]:
+        _write_skipped(tmp_path / str(event_file) / "out", event_file, skip_groups="sim", traces=False)
+        reader = AnalysisReader(str(tmp_path / str(event_file)), traces=True)
+        df = reader.read()
+        assert df.height == 1
+        assert df["channelParameters.noise_rms"][0].to_list() == [0.0, None, 0.2]
+        assert not [c for c in df.columns if "sim_" in c or c.endswith(".trace")]
+        assert "sim_station.stationParameters.nu_energy" not in reader.columns(parameter_classes="stationParameters")
+
+        _, frame = analysis_reader._histogram_values(reader, "station", "noise_rms")
+        assert sorted(frame["value"].to_list()) == [0.0, 0.2]
+
+    analysis_reader.main(["columns", str(tmp_path / "True")])
 
 
 def test_histogram_one_of(tmp_path):
