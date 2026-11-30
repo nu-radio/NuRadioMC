@@ -42,6 +42,7 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   buffered. The antenna response lookup is 2-6x faster depending on the number of frequency bins, results are unchanged.
   The `AntennaPattern.VEL`, `AntennaPattern.VEL_theta` and `AntennaPattern.VEL_phi` attributes are deprecated, the cube is
   stored in `AntennaPattern._vel`.
+- The channelResampler resamples all channels with the same number of samples and sampling rate together as one 2D array (faster).
 - Added `impulsiveSignalReconstructor` module to reconstruct 'generic' impulsive signals
 - New module `NuRadioMC.utilities.neutrino_fluxes` with neutrino flux models (IceCube fits, cosmogenic models of van Vliet,
   Heinze and TA, source populations, AGN, GRB afterglows, blazars) as all-flavour dN/dE. The event generator uses it for its
@@ -51,6 +52,18 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
+- `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
+  too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
+  were not affected.
+- NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
+  earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
+  was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
+- NuRadioMC HDF5 output: trigger datasets when the trigger names differ between event groups. A trigger first seen in a
+  later event group no longer adds its values element-wise to the stored rows (invented trigger hits/times) or crashes
+  the writer; the stored rows of `multiple_triggers`, `trigger_times`, `multiple_triggers_per_event` and
+  `trigger_times_per_event` are extended with False/NaN. `trigger_names` keeps its order across event groups (an event
+  group whose triggers were set in a different order reordered the names, mislabelling the columns of earlier rows), and a trigger missing in a later group no
+  longer drops its name or crashes the writer.
 - The trigger times of the phased array triggers (`beamformedPowerIntegrationTrigger`, `phasedArrayTrigger`,
   `digitalBeamformedEnvelopeTrigger`) were shifted by the smallest phased channel id in ns (a minimum over the
   channel ids instead of the delays). No effect for phased arrays that include channel 0 (e.g. RNO-G channels 0-3).
@@ -78,6 +91,8 @@ bugfixes:
 - The AntennaPatternProvider buffer is no longer emptied every time the (singleton) provider is instantiated. Antenna models
   were reloaded from disk whenever another module created its own provider.
 - Antenna responses for directions outside the tabulated range return one value per frequency instead of a single value.
+- `geometryUtilities.fresnel_factors_and_signal_zenith` raised a TypeError for antennas above the surface and signals
+  from below (wrong keyword names in the call to `get_fresnel_angle`, since v3.0.0).
 - Fix bug in the readRNOGDataMattak where the trigger dependend readout delays were applied with the
   the wrong sign to the trace_start_time
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
