@@ -1,5 +1,6 @@
 import logging
 import warnings
+from collections import defaultdict
 from functools import wraps
 
 LOGGING_STATUS = 25
@@ -189,6 +190,139 @@ def set_general_log_level(level):
 
     nrmc_logger = logging.getLogger("NuRadioMC")
     nrmc_logger.setLevel(level)
+
+
+#: Record attributes (passed via ``extra``) by which `DeduplicatingStreamHandler` summarizes repeats
+DEDUPLICATION_CONTEXT = ("station", "run", "event", "channel")
+
+
+class DeduplicatingStreamHandler(logging.StreamHandler):
+    """
+    A `logging.StreamHandler` which emits each distinct message once and summarizes the repeats.
+
+    Records at or above ``dedup_level`` are identified by logger name, level and the
+    *unformatted* message. The first record of each message is emitted, repeats are only
+    stored. `emit_summary` reports them per station and run, with the events and channels
+    they occurred in. It runs automatically when the handler is closed (by `logging.shutdown`
+    at interpreter exit). Enable it with `enable_log_deduplication`.
+
+    Repeats are recognized only with deferred formatting, and the summary knows only the
+    context passed as ``extra`` (keys: `DEDUPLICATION_CONTEXT`; ``event`` and
+    ``channel`` are optional)::
+
+        logger.warning("Channel %d is saturated", channel_id, extra=dict(
+            station=station_id, run=run_number, event=event_id, channel=channel_id))
+
+    An f-string message is a new message for every value and is never suppressed.
+
+    Parameters
+    ----------
+    stream : file-like, optional
+        Stream to write to; defaults to ``sys.stderr``.
+    dedup_level : int, default: logging.WARNING
+        Records below this level are always emitted.
+    """
+
+    def __init__(self, stream=None, dedup_level=logging.WARNING):
+        super().__init__(stream)
+        self.dedup_level = dedup_level
+        self._repeats = {}  # (name, level, msg) -> context tuples of the suppressed records
+        self._summarized = False
+
+    def emit(self, record):
+        if record.levelno < self.dedup_level:
+            super().emit(record)
+            return
+
+        key = (record.name, record.levelno, str(record.msg))
+        if key in self._repeats:
+            self._repeats[key].append(tuple(getattr(record, k, None) for k in DEDUPLICATION_CONTEXT))
+        else:
+            self._repeats[key] = []
+            super().emit(record)
+
+    def emit_summary(self):
+        """
+        Emit one summary record per repeated message, then reset the handler.
+
+        Call it at a natural boundary (e.g. after each run) in processes that never close the
+        handler; afterwards, each message is emitted once more on its next occurrence.
+        """
+        for (name, levelno, msg), contexts in self._repeats.items():
+            if not contexts:
+                continue
+
+            groups = defaultdict(list)
+            for station, run, event, channel in contexts:
+                groups[(station, run)].append((event, channel))
+
+            lines = ""
+            for (station, run), entries in groups.items():
+                label = ", ".join(f"{k} {v}" for k, v in [("station", station), ("run", run)] if v is not None)
+                lines += f"\n\t{label or 'no station/run given'}: {len(entries)}x"
+
+                events = {event for event, _ in entries if event is not None}
+                if events:
+                    lines += f", {len(events)} event(s) {min(events)}..{max(events)}"
+
+                channels = {channel for _, channel in entries if channel is not None}
+                if channels:
+                    lines += f", channel(s) {sorted(channels)}"
+
+            super().emit(logging.LogRecord(
+                name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
+                (msg, len(contexts), lines), None))
+
+        self._repeats.clear()
+
+    def close(self):
+        """ Emit the summary (once; errors are ignored so they cannot disrupt shutdown) and close. """
+        if not self._summarized:
+            self._summarized = True
+            try:
+                self.emit_summary()
+            except Exception:
+                pass
+
+        super().close()
+
+
+def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", "NuRadioMC")):
+    """
+    Replace the stream handler of the NuRadio loggers by one shared `DeduplicatingStreamHandler`.
+
+    Only loggers already set up (i.e. whose package was imported) are changed. Other handlers,
+    e.g. a `logging.FileHandler`, are kept.
+
+    Parameters
+    ----------
+    dedup_level : int, default: logging.WARNING
+        Records below this level are always emitted.
+    names : sequence of str, default: ("NuRadioReco", "NuRadioMC")
+        The loggers to change.
+
+    Returns
+    -------
+    handler : DeduplicatingStreamHandler
+        Call its `emit_summary` to report the repeats before interpreter exit.
+    """
+    handler = DeduplicatingStreamHandler(dedup_level=dedup_level)
+    handler.setFormatter(get_fancy_formatter())
+    handler.setLevel(1)
+
+    for name in names:
+        logger = logging.getLogger(name)
+        if not logger.handlers:
+            continue
+
+        for old in list(logger.handlers):
+            if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler):
+                logger.removeHandler(old)
+
+        logger.addHandler(handler)
+
+    return handler
+
 
 try:
     from warnings import deprecated # only available in Python >= 3.13
