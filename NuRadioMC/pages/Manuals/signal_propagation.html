@@ -715,19 +715,27 @@ with an exponential refractive index can be calculated analytically using the op
 <p>The ray path can be expressed in closed form, as well as the travel time and the path length. However, the calculation of the frequency-dependent attenuation length must be done numerically.</p>
 <section id="gsl-speed-boost">
 <h4>GSL speed-boost<a class="headerlink" href="#gsl-speed-boost" title="Link to this heading"></a></h4>
-<p>A C++ version of the ray tracer exists, which can be called from Python, and is significantly faster. The C++ version needs to be compiled on the user’s system, which is attempted automatically if this is not already the case. However, this requires that the <a class="reference internal" href="../../../Introduction/pages/installation.html#not-pip-installable-packages"><span class="std std-ref">GSL library is installed</span></a>, and the <code class="docutils literal notranslate"><span class="pre">$GSLDIR</span></code> variable is defined and points to the GNU Scientific Library directory.</p>
+<p>A C++ version of the ray tracer exists, which can be called from Python, and is significantly faster. It needs the
+<a class="reference internal" href="../../../Introduction/pages/installation.html#not-pip-installable-packages"><span class="std std-ref">GSL library</span></a> and has to be compiled on the user’s
+system. NuRadioMC does this automatically, by running <code class="docutils literal notranslate"><span class="pre">SignalProp/AnalyticRayTracingImpl/install.sh</span></code> with the running
+Python, whenever importing the ray tracer finds no build of that Python version that loads; if compiling fails, it falls
+back to the Python implementation.</p>
+<p>To build it by hand, run <code class="docutils literal notranslate"><span class="pre">install.sh</span></code> with <code class="docutils literal notranslate"><span class="pre">python</span></code> from the environment to build for. It sets <code class="docutils literal notranslate"><span class="pre">$GSLDIR</span></code> (the GSL
+installation directory) from <code class="docutils literal notranslate"><span class="pre">gsl-config</span> <span class="pre">--prefix</span></code> if it is not defined. Alternatively, run the following in
+the <code class="docutils literal notranslate"><span class="pre">SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing</span></code> folder (<code class="docutils literal notranslate"><span class="pre">setup.py</span></code> needs <code class="docutils literal notranslate"><span class="pre">$GSLDIR</span></code>):</p>
 <blockquote>
-<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">GSLDIR</span><span class="o">=</span>/path/to/my/GNU_Scientific_Library
+<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">GSLDIR</span><span class="o">=</span><span class="k">$(</span>gsl-config<span class="w"> </span>--prefix<span class="k">)</span>
+python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace
 </pre></div>
 </div>
 </div></blockquote>
-<p>Once GSLDIR is configured, the user can also compile it by hand executing the following instruction in the SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing folder:</p>
-<blockquote>
-<div><div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace
-</pre></div>
-</div>
-</div></blockquote>
-<p>The C++ analytic ray tracer can also be used standalone, using the <code class="docutils literal notranslate"><span class="pre">MakeFile</span></code> included. For instructions, please refer to the <code class="docutils literal notranslate"><span class="pre">README</span></code> included in the <code class="docutils literal notranslate"><span class="pre">NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing</span></code> directory.</p>
+<p>On Linux, if GSL is not installed in a system library directory, add <code class="docutils literal notranslate"><span class="pre">$GSLDIR/lib</span></code> to <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code>: the build
+does not record where GSL is, so otherwise it fails to load, and NuRadioMC recompiles it at every start and falls back to
+the Python implementation.</p>
+<p>The build is specific to one Python version: each version gets its own <code class="docutils literal notranslate"><span class="pre">wrapper.cpython-&lt;version&gt;-&lt;platform&gt;.so</span></code>, and a build
+(manual or automatic) replaces only that of the version it builds for, so several Python versions can share one checkout.
+<code class="docutils literal notranslate"><span class="pre">install.sh</span> <span class="pre">--clean-all</span></code> first removes the builds of all Python versions.</p>
+<p>The C++ analytic ray tracer can also be used standalone, using the <code class="docutils literal notranslate"><span class="pre">Makefile</span></code> included. For instructions, please refer to the <code class="docutils literal notranslate"><span class="pre">README</span></code> included in the <code class="docutils literal notranslate"><span class="pre">NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing</span></code> directory.</p>
 </section>
 </section>
 <section id="radiopropa-numerical-ray-tracer-in-development">

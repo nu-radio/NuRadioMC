@@ -846,13 +846,13 @@ feature, which tries to import all modules it documents. So if you are missing s
 <h2>Not pip-installable packages<a class="headerlink" href="#not-pip-installable-packages" title="Link to this heading"></a></h2>
 <ul>
 <li><p>To speed up the <a class="reference internal" href="../../NuRadioMC/apidoc/NuRadioMC.SignalProp.analyticraytracing.html#module-NuRadioMC.SignalProp.analyticraytracing" title="NuRadioMC.SignalProp.analyticraytracing"><code class="xref py py-mod docutils literal notranslate"><span class="pre">analytic</span> <span class="pre">ray</span> <span class="pre">tracing</span> <span class="pre">module</span></code></a>, <a class="reference external" href="https://www.gnu.org/software/gsl/">GSL</a> needs
-to be installed, and <code class="docutils literal notranslate"><span class="pre">$GSL_DIR</span></code> should point at the correct installation folder. On Linux, GSL can be installed using</p>
+to be installed. On Linux, GSL can be installed using</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>libgsl-dev
 </pre></div>
 </div>
 <p>(On MacOS, use <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">gsl</span></code> instead - you may have to install <a class="reference external" href="https://brew.sh/">homebrew</a> first).
-With GSL installed, compile the CPP ray tracer by navigating to <code class="docutils literal notranslate"><span class="pre">NuRadioMC/NuRadioMC/SignalProp</span></code>
-and running the included <code class="docutils literal notranslate"><span class="pre">install.sh</span></code> script.</p>
+NuRadioMC then compiles the C++ ray tracer automatically on first use; to build it by hand, see
+<a class="reference internal" href="../../NuRadioMC/pages/Manuals/signal_propagation.html#gsl-speed-boost"><span class="std std-ref">GSL speed-boost</span></a>.</p>
 </li>
 <li><p>To use the <a class="reference internal" href="../../NuRadioMC/apidoc/NuRadioMC.SignalProp.radioproparaytracing.html#module-NuRadioMC.SignalProp.radioproparaytracing" title="NuRadioMC.SignalProp.radioproparaytracing"><code class="xref py py-mod docutils literal notranslate"><span class="pre">RadioPropa</span> <span class="pre">numerical</span> <span class="pre">ray</span> <span class="pre">tracing</span></code></a> module, <code class="docutils literal notranslate"><span class="pre">radiopropa</span></code> needs to be installed.
 The radiopropa github, with installation instructions, can be found <a class="reference external" href="https://github.com/nu-radio/RadioPropa">here</a>.</p></li>
