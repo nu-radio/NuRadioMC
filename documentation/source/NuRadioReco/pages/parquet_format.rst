@@ -205,7 +205,11 @@ ___________________
   ``sim_channel``, ``sim_efield``, ``sim_shower``, ``sim_emitter``, ``particle`` and the ``generatorAttributes``
   columns of the event. Groups stored with another group go with it: ``sim_station`` also leaves out
   ``sim_channel``, ``sim_efield`` (and ``sim_station.station_time_*``), ``channel`` also ``trigger_channel`` (and
-  ``channel_ids``). The station and event groups are always written, as is the station column ``trigger``.
+  ``channel_ids``). The station and event groups are always written.
+
+  Skipping ``trigger`` drops only the trigger objects (``trigger.name``, ``trigger.type``,
+  ``trigger.triggerParameters.*``). Whether and by which trigger a station triggered stays known: the station
+  columns ``trigger`` (name of the earliest fired trigger) and ``station.triggered`` are always written.
 - ``traces=False``: no ``<kind>.trace``, ``<kind>.sampling_rate`` and ``<kind>.trace_start_time`` columns, whatever
   ``mode`` of ``eventWriter.run`` requests (``mode`` only empties the trace entries; the columns stay).
 
