@@ -1,6 +1,4 @@
 import NuRadioReco.framework.base_shower
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 
 
 class HybridShower(NuRadioReco.framework.base_shower.BaseShower):
@@ -19,28 +17,13 @@ class HybridShower(NuRadioReco.framework.base_shower.BaseShower):
         return self.__hybrid_detector
 
     def serialize(self):
-        base_shower_pickle = NuRadioReco.framework.base_shower.BaseShower.serialize(self)
-        if self.__hybrid_detector is not None:
-            det_pickle = self.__hybrid_detector.serialize()
-            det_class = self.__hybrid_detector.__class__
-            detector_info = {
-                'data': det_pickle,
-                'class': det_class
-            }
-        else:
-            detector_info = None
-        data = {
-            'base_shower': base_shower_pickle,
-            'name': self.__name,
-            'detector': detector_info
-        }
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_hybrid_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("HybridShower.serialize")
+        return nur_legacy.serialize_hybrid_shower(self)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.base_shower.BaseShower.deserialize(self, data['base_shower'])
-        self.__name = data['name']
-        if data['detector'] is not None:
-            det = data['detector']['class']()
-            det.deserialize(data['detector']['data'])
-            self.set_hybrid_detector(det)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_hybrid_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("HybridShower.deserialize")
+        nur_legacy.deserialize_hybrid_shower(self, data_pkl)

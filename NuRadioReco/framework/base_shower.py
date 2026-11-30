@@ -2,8 +2,6 @@ from __future__ import absolute_import, division, print_function
 from NuRadioReco.framework.parameters import showerParameters
 import NuRadioReco.framework.parameter_storage
 from radiotools import helper as hp, coordinatesystems
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 
 import logging
 logger = logging.getLogger('NuRadioReco.Shower')
@@ -80,14 +78,16 @@ class BaseShower(NuRadioReco.framework.parameter_storage.ParameterStorage):
             f", (x, y, z) = ({print_key(showerParameters.vertex, 'm')})"
 
     def serialize(self):
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-        data['_id'] = self._id
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_base_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseShower.serialize")
+        return nur_legacy.serialize_base_shower(self)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-        self._id = data.get('_id', None)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_base_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseShower.deserialize")
+        nur_legacy.deserialize_base_shower(self, data_pkl)
 
     def show(self, show_parameters=1, print_stdout=True, **kwargs):
         """

@@ -6,10 +6,8 @@ basic NuRadio data objects (see :doc:`Data Structure </NuRadioReco/pages/event_s
 parameter storage.
 
 """
-import NuRadioReco.framework.parameters
 
 import copy
-import itertools
 import logging
 logger = logging.getLogger('NuRadioReco.framework.parameter_storage')
 
@@ -188,41 +186,13 @@ class ParameterStorage:
         return self._parameters
 
     def serialize(self):
-        parameters = {str(key): self._parameters[key] for key in self._parameters}
-        parameter_covariances = {
-            (str(key[0]), str(key[1])): self._parameter_covariances[key]
-            for key in self._parameter_covariances}
-
-        data = {
-            "_parameters": parameters,
-            "_parameter_covariances": parameter_covariances,
-            "_parameter_types": [parameter_type.__name__ for parameter_type in self._parameter_types]
-        }
-
-        return data
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_parameters`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("ParameterStorage.serialize")
+        return nur_legacy.serialize_parameters(self)
 
     def deserialize(self, data):
-        # for backward compatibility
-        if 'parameters' in data:
-            data['_parameters'] = data['parameters']
-
-        if 'parameter_covariances' in data:
-            data['_parameter_covariances'] = data['parameter_covariances']
-
-        parameters = data["_parameters"]
-        parameter_covariances = data.get("_parameter_covariances", {})
-        if "_parameter_types" in data:
-            parameter_types = [NuRadioReco.framework.parameters.__dict__[parameter_type]
-                               for parameter_type in data["_parameter_types"]]
-        else:
-            parameter_types = self._parameter_types
-
-        for parameter_type in parameter_types:
-            for key in parameter_type:
-                if str(key) in parameters:
-                    self._parameters[key] = parameters[str(key)]
-
-            if len(parameter_covariances):
-                for key in itertools.product(parameter_type, parameter_type):
-                    if (str(key[0]), str(key[1])) in parameter_covariances:
-                        self._parameter_covariances[key] = parameter_covariances[(str(key[0]), str(key[1]))]
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_parameters`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("ParameterStorage.deserialize")
+        nur_legacy.deserialize_parameters(self, data)

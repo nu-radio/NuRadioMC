@@ -1,6 +1,5 @@
 from __future__ import absolute_import, division, print_function
 
-from NuRadioReco.utilities.io_utilities import _dumps
 from NuRadioReco.utilities import fft, signal_processing, units
 import NuRadioReco.detector.response
 
@@ -8,7 +7,6 @@ import numpy as np
 import logging
 import numbers
 import copy
-import pickle
 
 logger = logging.getLogger("NuRadioReco.BaseTrace")
 
@@ -290,20 +288,16 @@ class BaseTrace:
         self.set_trace(resampled_trace, sampling_rate)
 
     def serialize(self):
-        time_trace = self.get_trace()
-        # if there is no trace, the above will return np.array(None).
-        if not time_trace.shape:
-            return None
-        data = {'sampling_rate': self.get_sampling_rate(),
-                'time_trace': time_trace,
-                'trace_start_time': self.get_trace_start_time()}
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_trace`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseTrace.serialize")
+        return nur_legacy.serialize_trace(self)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        self.set_trace(data['time_trace'], data['sampling_rate'])
-        if 'trace_start_time' in data.keys():
-            self.set_trace_start_time(data['trace_start_time'])
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_trace`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseTrace.deserialize")
+        nur_legacy.deserialize_trace(self, data_pkl)
 
     def add_to_trace(self, channel, min_residual_time_offset=1e-5 * units.ns, raise_error=True):
         """

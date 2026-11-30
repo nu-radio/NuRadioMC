@@ -2,8 +2,6 @@ from __future__ import absolute_import, division, print_function
 import NuRadioReco.framework.base_trace
 import NuRadioReco.framework.channel
 
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 logger = logging.getLogger('NuRadioReco.SimChannel')
 
@@ -49,18 +47,13 @@ class SimChannel(NuRadioReco.framework.channel.Channel):
         return (self._id, self._shower_id, self._ray_tracing_id)
 
     def serialize(self, save_trace):
-        channel_pkl = NuRadioReco.framework.channel.Channel.serialize(self, save_trace)
-        data = {
-            'shower_id': self.get_shower_id(),
-            'ray_tracing_id': self.get_ray_tracing_solution_id(),
-            'channel': channel_pkl
-        }
-
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_sim_channel`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("SimChannel.serialize")
+        return nur_legacy.serialize_sim_channel(self, save_trace)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.channel.Channel.deserialize(self, data['channel'])
-
-        self._shower_id = data['shower_id']
-        self._ray_tracing_id = data['ray_tracing_id']
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_sim_channel`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("SimChannel.deserialize")
+        nur_legacy.deserialize_sim_channel(self, data_pkl)

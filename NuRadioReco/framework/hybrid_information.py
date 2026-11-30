@@ -1,5 +1,3 @@
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import NuRadioReco.framework.hybrid_shower
 
 
@@ -24,16 +22,13 @@ class HybridInformation():
         return self.__hybrid_showers[self.__hybrid_shower_names.index(name)]
 
     def serialize(self):
-        shower_pickles = []
-        for shower in self.get_hybrid_showers():
-            shower_pickles.append(shower.serialize())
-        data = {
-            'shower_pickles': shower_pickles
-        }
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_hybrid_information`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("HybridInformation.serialize")
+        return nur_legacy.serialize_hybrid_information(self)
 
     def deserialize(self, data_pkl):
-        for shower_pkl in pickle.loads(data_pkl)['shower_pickles']:
-            shower = NuRadioReco.framework.hybrid_shower.HybridShower('')
-            shower.deserialize(shower_pkl)
-            self.add_hybrid_shower(shower)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_hybrid_information`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("HybridInformation.deserialize")
+        nur_legacy.deserialize_hybrid_information(self, data_pkl)

@@ -4,13 +4,12 @@ import NuRadioReco.framework.trigger
 import NuRadioReco.framework.electric_field
 import NuRadioReco.framework.parameters as parameters
 import NuRadioReco.framework.parameter_storage
-from NuRadioReco.utilities import io_utilities, framework_utilities
+from NuRadioReco.utilities import framework_utilities
 
 import datetime
 import astropy.time
 import logging
 import collections
-import pickle
 
 logger = logging.getLogger('NuRadioReco.BaseStation')
 
@@ -310,54 +309,16 @@ class BaseStation(NuRadioReco.framework.parameter_storage.ParameterStorage):
         self._particle_type = 'cr'
 
     def serialize(self, save_efield_traces):
-        trigger_pkls = []
-        for trigger in self._triggers.values():
-            trigger_pkls.append(trigger.serialize())
-
-        efield_pkls = []
-        for efield in self.get_electric_fields():
-            efield_pkls.append(efield.serialize(save_trace=save_efield_traces))
-
-        station_time_dict = io_utilities._astropy_to_dict(self.get_station_time())
-
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-        data.update({
-            '_station_id': self._station_id,
-            '_station_time': station_time_dict,
-            '_particle_type': self._particle_type,
-            'triggers': trigger_pkls,
-            '_triggered': self._triggered,
-            'electric_fields': efield_pkls
-        })
-
-        return io_utilities._dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_base_station`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseStation.serialize")
+        return nur_legacy.serialize_base_station(self, save_efield_traces)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-
-        if 'triggers' in data:
-            self._triggers = NuRadioReco.framework.trigger.deserialize(data['triggers'])
-
-        if 'triggers' in data:
-            self._triggered = data['_triggered']
-
-        for electric_field in data['electric_fields']:
-            efield = NuRadioReco.framework.electric_field.ElectricField([])
-            efield.deserialize(electric_field)
-            self.add_electric_field(efield)
-
-        # For backward compatibility, now ARIANNA parameters are stored in `_parameters`.
-        if '_ARIANNA_parameters' in data:
-            for key in data['_ARIANNA_parameters']:
-                self.set_parameter(key, data['_ARIANNA_parameters'][key])
-
-        self._station_id = data['_station_id']
-        if data['_station_time'] is not None:
-            station_time = io_utilities._time_object_to_astropy(data['_station_time'])
-            self.set_station_time(station_time)
-
-        self._particle_type = data['_particle_type']
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_base_station`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("BaseStation.deserialize")
+        nur_legacy.deserialize_base_station(self, data_pkl)
 
     def __add__(self, x):
         """

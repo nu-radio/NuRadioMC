@@ -1,8 +1,6 @@
 from __future__ import absolute_import, division, print_function
 from NuRadioReco.framework.parameters import particleParameters as partp
 import NuRadioReco.framework.parameter_storage
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import collections
 import math
 import logging
@@ -51,14 +49,16 @@ class Particle(NuRadioReco.framework.parameter_storage.ParameterStorage):
         return hdf5_dict
 
     def serialize(self):
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-        data['_id'] = self._id
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_particle`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("Particle.serialize")
+        return nur_legacy.serialize_particle(self)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-        self._id = data.get('_id', None)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_particle`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("Particle.deserialize")
+        nur_legacy.deserialize_particle(self, data_pkl)
 
     def show(self, show_parameters=0, print_stdout=True, **kwargs):
         """

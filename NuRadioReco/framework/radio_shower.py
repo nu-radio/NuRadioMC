@@ -1,6 +1,4 @@
 import NuRadioReco.framework.base_shower
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 
 
 class RadioShower(NuRadioReco.framework.base_shower.BaseShower):
@@ -19,14 +17,13 @@ class RadioShower(NuRadioReco.framework.base_shower.BaseShower):
         return True
 
     def serialize(self):
-        base_shower_pickle = NuRadioReco.framework.base_shower.BaseShower.serialize(self)
-        data = {
-            'station_ids': self.__station_ids,
-            'base_shower': base_shower_pickle
-        }
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_radio_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("RadioShower.serialize")
+        return nur_legacy.serialize_radio_shower(self)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.base_shower.BaseShower.deserialize(self, data['base_shower'])
-        self.__station_ids = data['station_ids']
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_radio_shower`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("RadioShower.deserialize")
+        nur_legacy.deserialize_radio_shower(self, data_pkl)

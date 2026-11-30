@@ -5,8 +5,6 @@ import NuRadioReco.framework.parameter_storage
 import radiotools.coordinatesystems
 from NuRadioReco.utilities.trace_utilities import get_stokes
 
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 logger = logging.getLogger('NuRadioReco.ElectricField')
 
@@ -154,32 +152,13 @@ class ElectricField(NuRadioReco.framework.base_trace.BaseTrace,
 
 
     def serialize(self, save_trace):
-        base_trace_pkl = None
-        if save_trace:
-            base_trace_pkl = NuRadioReco.framework.base_trace.BaseTrace.serialize(self)
-
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-
-        data.update({
-            'channel_ids': self._channel_ids,
-            '_shower_id': self._shower_id,
-            '_ray_tracing_id': self._ray_tracing_id,
-            'position': self._position,
-            'base_trace': base_trace_pkl
-        })
-
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_electric_field`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("ElectricField.serialize")
+        return nur_legacy.serialize_electric_field(self, save_trace)
 
     def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        if data['base_trace'] is not None:
-            NuRadioReco.framework.base_trace.BaseTrace.deserialize(self, data['base_trace'])
-
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-
-        if 'position' in data:  # for backward compatibility
-            self._position = data['position']
-
-        self._channel_ids = data['channel_ids']
-        self._shower_id = data.get('_shower_id', None)
-        self._ray_tracing_id = data.get('_ray_tracing_id', None)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_electric_field`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("ElectricField.deserialize")
+        nur_legacy.deserialize_electric_field(self, data_pkl)

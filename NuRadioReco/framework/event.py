@@ -11,15 +11,11 @@ from NuRadioReco.framework.parameters import (
     eventParameters as evp, channelParameters as chp, showerParameters as shp,
     particleParameters as pap, generatorAttributes as gta)
 
-from NuRadioReco.utilities import io_utilities, version
-
 import astropy.time
 import datetime
 from six import itervalues
 import numpy as np
 import collections
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 
 import logging
 logger = logging.getLogger('NuRadioReco.Event')
@@ -731,126 +727,16 @@ class Event(NuRadioReco.framework.parameter_storage.ParameterStorage):
         return self.has_parameter(key)
 
     def serialize(self, mode):
-        """
-        Serializes the event object and all its contents.
-
-        Parameters
-        ----------
-        mode : str
-            The serialization mode.
-
-        Returns
-        -------
-        bytes
-            The serialized event as a byte stream.
-        """
-        stations_pkl = []
-        commit_hash = version.get_NuRadioMC_commit_hash()
-        self.set_parameter(evp.hash_NuRadioMC, commit_hash)
-
-        for station in self.get_stations():
-            stations_pkl.append(station.serialize(mode))
-
-        showers_pkl = [shower.serialize() for shower in self.get_showers()]
-        sim_showers_pkl = [shower.serialize() for shower in self.get_sim_showers()]
-        sim_emitters_pkl = [emitter.serialize() for emitter in self.get_sim_emitters()]
-        particles_pkl = [particle.serialize() for particle in self.get_particles()]
-
-        hybrid_info = self.__hybrid_information.serialize()
-
-        modules_out_event = []
-        for value in self.__modules_event:  # remove module instances (this will just blow up the file size)
-            modules_out_event.append([value[0], None, value[2]])
-            invalid_keys = [key for key,val in value[2].items() if isinstance(val, BaseException)]
-            if len(invalid_keys):
-                logger.warning(f"The following arguments to module {value[0]} could not be "
-                               f"serialized and will not be stored: {invalid_keys}")
-
-        modules_out_station = {}
-        for key in self.__modules_station:  # remove module instances (this will just blow up the file size)
-            modules_out_station[key] = []
-            for value in self.__modules_station[key]:
-                modules_out_station[key].append([value[0], value[1], None, value[3]])
-                invalid_keys = [key for key,val in value[3].items() if isinstance(val, BaseException)]
-                if len(invalid_keys):
-                    logger.warning(f"The following arguments to module {value[0]} could not be "
-                                   f"serialized and will not be stored: {invalid_keys}")
-
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-
-        event_time_dict = io_utilities._astropy_to_dict(self.__event_time)
-        data.update({
-            '__run_number': self.__run_number,
-            '_id': self._id,
-            '__event_time': event_time_dict,
-            'stations': stations_pkl,
-            'showers': showers_pkl,
-            'sim_showers': sim_showers_pkl,
-            'sim_emitters': sim_emitters_pkl,
-            'particles': particles_pkl,
-            'hybrid_info': hybrid_info,
-            '__modules_event': modules_out_event,
-            '__modules_station': modules_out_station
-        })
-
-        return _dumps(data, protocol=4)
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.serialize_event`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("Event.serialize")
+        return nur_legacy.serialize_event(self, mode)
 
     def deserialize(self, data_pkl):
-        """
-        Deserializes the event from a byte stream.
-
-        Parameters
-        ----------
-        data_pkl : bytes
-            The serialized event as a byte stream.
-        """
-        data = pickle.loads(data_pkl)
-
-        for station_pkl in data['stations']:
-            station = NuRadioReco.framework.station.Station(0)
-            station.deserialize(station_pkl)
-            self.set_station(station)
-        if 'showers' in data.keys():
-            for shower_pkl in data['showers']:
-                shower = NuRadioReco.framework.radio_shower.RadioShower(None)
-                shower.deserialize(shower_pkl)
-                self.add_shower(shower)
-        if 'sim_showers' in data.keys():
-            for shower_pkl in data['sim_showers']:
-                shower = NuRadioReco.framework.radio_shower.RadioShower(None)
-                shower.deserialize(shower_pkl)
-                self.add_sim_shower(shower)
-        if 'sim_emitters' in data.keys():
-            for emmitter_pkl in data['sim_emitters']:
-                emitter = NuRadioReco.framework.sim_emitter.SimEmitter(None)
-                emitter.deserialize(emmitter_pkl)
-                self.add_sim_emitter(emitter)
-        if 'particles' in data.keys():
-            for particle_pkl in data['particles']:
-                particle = NuRadioReco.framework.particle.Particle(None)
-                particle.deserialize(particle_pkl)
-                self.add_particle(particle)
-
-        self.__hybrid_information = NuRadioReco.framework.hybrid_information.HybridInformation()
-        if 'hybrid_info' in data.keys():
-            self.__hybrid_information.deserialize(data['hybrid_info'])
-
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-
-        self.__run_number = data['__run_number']
-        self._id = data['_id']
-        self.__event_time = io_utilities._time_object_to_astropy(data['__event_time'])
-
-        # For backward compatibility, now generator_info are stored in `_parameters`.
-        if 'generator_info' in data:
-            for key in data['generator_info']:
-                self.set_parameter(key, data['generator_info'][key])
-
-        if "__modules_event" in data:
-            self.__modules_event = data['__modules_event']
-        if "__modules_station" in data:
-            for key, value in data['__modules_station'].items():
-                self.__modules_station[key] = value
+        """ Deprecated: see `NuRadioReco.modules.io.nur_legacy.deserialize_event`. """
+        from NuRadioReco.modules.io import nur_legacy
+        nur_legacy.warn_deprecated("Event.deserialize")
+        nur_legacy.deserialize_event(self, data_pkl)
 
     def show(
             self, show_parameters=0, show_stations=True, show_showers=True,
