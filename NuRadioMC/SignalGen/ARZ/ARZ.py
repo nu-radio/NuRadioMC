@@ -320,7 +320,7 @@ def get_vector_potential(
             elif(shower_type == "TAU"):
                 raise NotImplementedError("Tau showers are not yet implemented")
             else:
-                raise NotImplementedError("Only shower types 'HAD', 'EM' or 'TAU' are implemented")
+                raise NotImplementedError("showers of type {} are not implemented. Use 'HAD', 'EM'".format(shower_type))
             # Obtain "shape" of Lambda-function from vp at Cherenkov angle
             # xntot = LQ_tot in PRD paper
             F_p[mask] = Acher[mask] * fc / xntot * em_factor
@@ -415,7 +415,8 @@ def _get_vector_potential_loops(
     if shower_type == "TAU":
         raise NotImplementedError("Tau showers are not yet implemented")
     if shower_type != "HAD" and shower_type != "EM":
-        raise NotImplementedError("Only shower types 'HAD', 'EM' or 'TAU' are implemented")
+        # same message as in get_vector_potential and ARZ.get_time_trace (str.format is not supported by numba)
+        raise NotImplementedError("showers of type " + shower_type + " are not implemented. Use 'HAD', 'EM'")
 
     ttt, profile_dense, profile_ce_interp, length, X, xntot = _prepare_vector_potential_numba(
         N, dt, theta, profile_depth, profile_ce, n_index, distance, interp_factor, shift_for_xmax)
@@ -470,10 +471,12 @@ def _get_vector_potential_loops(
 
 
 if numba_available:
-    _prepare_vector_potential_numba = jit(_prepare_vector_potential, nopython=True, cache=True)
-    _refine_profile_numba = jit(_refine_profile, nopython=True, cache=True)
-    _integrate_vector_potential_numba = jit(_integrate_vector_potential, nopython=True, cache=True)
-    get_vector_potential_numba = jit(_get_vector_potential_loops, nopython=True, cache=True)
+    # error_model='numpy': a division by zero gives inf/nan as in numpy (and the vectorised implementation)
+    # instead of raising a ZeroDivisionError, e.g. for an observer exactly on the shower axis
+    _prepare_vector_potential_numba = jit(_prepare_vector_potential, nopython=True, cache=True, error_model='numpy')
+    _refine_profile_numba = jit(_refine_profile, nopython=True, cache=True, error_model='numpy')
+    _integrate_vector_potential_numba = jit(_integrate_vector_potential, nopython=True, cache=True, error_model='numpy')
+    get_vector_potential_numba = jit(_get_vector_potential_loops, nopython=True, cache=True, error_model='numpy')
 
 
 def thetaprime_to_theta(thetaprime, xmax, R_prime):
