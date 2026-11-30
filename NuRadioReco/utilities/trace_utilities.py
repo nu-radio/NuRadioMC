@@ -572,10 +572,11 @@ def get_hilbert_envelope(trace):
     return envelope
 
 
-def get_impulsivity(trace):
+def get_impulsivity(trace, envelope=None):
     """
     Calculates the impulsivity of a signal (trace).
 
+    The impulsivity is a measure of how impulsive a signal is.
     This function computes the impulsivity of a trace by first performing the Hilbert Transform
     to obtain an analytic signal (Hilbert envelope) and then determining the
     cumulative distribution function (CDF) of the square of the sorted envelope values i.e. power values based on their
@@ -585,30 +586,87 @@ def get_impulsivity(trace):
     Parameters
     ----------
     trace: array of floats
-        Trace of a waveform
+        Trace of a waveform (or a 2D array of traces, one per row)
+    envelope: array of floats, optional
+        Hilbert envelope of the trace, if already available (avoids recomputing it)
 
     Returns
     -------
-    impulsivity: float
-        Impulsivity of the signal (scaled between 0 and 1)
+    impulsivity: float or array of floats
+        Impulsivity of the signal (scaled between 0 and 1) (one value per row for 2D input)
     """
 
-    envelope = get_hilbert_envelope(trace)
-    maxv = np.argmax(envelope)
-    envelope_indexes = np.arange(len(envelope)) ## just a list of indices the same length as the array
-    closeness = list(
-        np.abs(envelope_indexes - maxv)
-    )  ## create an array containing index distance to max voltage (lower the value, the closer it is)
+    if envelope is None:
+        envelope = get_hilbert_envelope(trace)
 
-    sorted_envelope = np.array([x for _, x in sorted(zip(closeness, envelope))])
-    cdf = np.cumsum(sorted_envelope**2)
-    cdf = cdf / cdf[-1]
-
-    impulsivity = (np.mean(np.asarray([cdf])) * 2.0) - 1.0
-    if impulsivity < 0:
-        impulsivity = 0.0
+    cdf = _power_cdf(envelope)
+    impulsivity = np.maximum(np.mean(cdf, axis=-1) * 2.0 - 1.0, 0.0)
 
     return impulsivity
+
+
+def _power_cdf(envelope):
+    """
+    Cumulative power fraction of the envelope samples, sorted by their distance to the envelope maximum
+    (the CDF of `get_impulsivity`): ``cdf[k - 1]`` is the fraction of the total power (envelope**2) in
+    the k samples closest to the maximum (both sides together).
+    """
+    maxv = np.argmax(envelope, axis=-1, keepdims=True)
+    distance_to_max = np.abs(np.arange(envelope.shape[-1]) - maxv)
+    # sort by index distance to the maximum, ties (left and right of the maximum) are ordered by
+    # envelope value (high to low): the envelope scaled to [0, 0.5] only shifts the (integer)
+    # distance by less than 1 (a single argsort is ~4x faster than a lexsort)
+    sort_key = distance_to_max - envelope / (2 * np.max(envelope, axis=-1, keepdims=True))
+    order = np.argsort(sort_key, axis=-1)
+    sorted_envelope = np.take_along_axis(envelope, order, axis=-1)
+    cdf = np.cumsum(sorted_envelope ** 2, axis=-1)
+    return cdf / cdf[..., -1:]
+
+
+def get_power_widths(trace, sampling_rate, fractions=(0.1, 0.3, 0.5), envelope=None):
+    """
+    Width of the signal around the envelope maximum from the power excess of `get_impulsivity`.
+
+    With the samples sorted by distance to the envelope maximum (both sides together) and
+    ``CDF_k`` the fraction of the total power in the k closest samples, the power excess
+    ``Δ_k = CDF_k - k / N`` is the power concentrated closer to the maximum than an even spread
+    over the N samples of the trace would put there; its maximum D is the total excess. The width
+    for a fraction q is ``min{k : Δ_k >= q D} / sampling_rate``, i.e. the q-quantile of the excess
+    power in time. It needs a signal: for noise, D is small and the widths are random.
+
+    Parameters
+    ----------
+    trace: array of floats
+        Trace of a waveform (or a 2D array of traces, one per row)
+    sampling_rate: float
+        Sampling rate of the trace
+    fractions: list of floats, default (0.1, 0.3, 0.5)
+        Fractions q of the power excess D
+    envelope: array of floats, optional
+        Hilbert envelope of the trace, if already available (avoids recomputing it)
+
+    Returns
+    -------
+    widths: dict of float or array of floats
+        Width (with time units) per fraction (one value per row for 2D input; nan for a trace
+        without power)
+    """
+    if envelope is None:
+        envelope = get_hilbert_envelope(trace)
+
+    cdf = _power_cdf(envelope)
+    n_samples = cdf.shape[-1]
+    excess = cdf - np.arange(1, n_samples + 1) / n_samples
+    total_excess = np.max(excess, axis=-1, keepdims=True)
+
+    widths = {}
+    for fraction in fractions:
+        # first sample where the excess reaches the fraction (argmax of a boolean: first True)
+        k = np.argmax(excess >= fraction * total_excess, axis=-1) + 1
+        width = np.where(np.isnan(total_excess[..., 0]), np.nan, k / sampling_rate)
+        widths[float(fraction)] = width[()]  # [()] turns a 0-d array into a scalar
+
+    return widths
 
 
 def get_coherent_lags(trace_set, ref_trace, use_envelope = False, ref_window = None):

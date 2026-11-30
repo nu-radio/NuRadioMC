@@ -4,6 +4,9 @@ please update the categories "new features" and "bugfixes" before a pull request
 
 version 3.2.0-dev
 new features:
+- New `trace_utilities.get_power_widths` (widths of a signal from the power excess of the impulsivity), stored by
+  stationCoherentlySummedWaveforms as `coherent_power_widths`. `get_impulsivity` accepts a precomputed envelope;
+  its CDF orders samples at equal distance to the maximum from high to low (changes the impulsivity slightly).
 - stationCoherentlySummedWaveforms stores the time lags (`coherent_time_lags`) and correlations
   (`coherent_correlations`) of the channels and the reference channel (`coherent_ref_channel_id`). `ref_ch_id` of
   `run` can also be "max_snr" (channel with the highest SNR, chosen per event). New options in `begin`: lag-only
