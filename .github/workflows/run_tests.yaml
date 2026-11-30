@@ -292,6 +292,11 @@ jobs:
       run: |
         python NuRadioReco/test/utilities/test_coding_helper.py
 
+    - name: "Test log deduplication"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_logging.py
+
     - name: "Test Fresnel refraction for signals from below"
       if: always()
       run: |
