@@ -13,6 +13,10 @@ rounding for
   zero: both have to return the same NaN values instead of raising an error);
 * unsupported shower types: both have to raise the same exception with the same message.
 
+coverage.py cannot trace numba-compiled code. With ``NUMBA_DISABLE_JIT=1``, the same loop implementation
+(``ARZ._get_vector_potential_loops``) runs as python and is compared on a reduced set of cases (it is slow
+without numba), which measures its test coverage.
+
 Exits with a non-zero code on failure.
 """
 import sys
@@ -26,9 +30,13 @@ from NuRadioMC.SignalGen.ARZ import ARZ
 #: ~2e-10 (also for the previous numba implementation, which compiled the python implementation).
 RTOL = 1e-8
 
-if not ARZ.numba_available:
-    print("numba is not available (or disabled), nothing to compare.")
-    sys.exit(1)
+if ARZ.numba_available:
+    loop_implementation = ARZ.get_vector_potential_numba
+    reduced = False
+else:
+    # numba disabled (NUMBA_DISABLE_JIT=1) or not installed: run the loop implementation as python
+    loop_implementation = ARZ._get_vector_potential_loops
+    reduced = True
 
 arz = ARZ.ARZ(arz_version='ARZ2020', seed=1)
 model_parameters = {
@@ -49,7 +57,7 @@ def compare(case):
                   shift_for_xmax=case["shift_for_xmax"], em_factor=case["em_factor"],
                   **model_parameters[library_type])
     results = []
-    for function in (ARZ.get_vector_potential, ARZ.get_vector_potential_numba):
+    for function in (ARZ.get_vector_potential, loop_implementation):
         try:
             with np.errstate(all="ignore"):
                 results.append(function(*args, **kwargs))
@@ -82,16 +90,20 @@ def compare(case):
     return None
 
 
-def grid_cases():
+def grid_cases(reduced=False):
     n_index = 1.78
     cherenkov_angle = np.arccos(1. / n_index) / units.deg
     thetas = [0, 1, 10, 30, cherenkov_angle - 15, cherenkov_angle - 3, cherenkov_angle - 0.3, cherenkov_angle,
               cherenkov_angle + 0.3, cherenkov_angle + 3, cherenkov_angle + 15, cherenkov_angle + 20,
               cherenkov_angle + 30, 90, 120, 150, 180]
+    traces = [(256, 0.5 * units.ns), (1024, 0.2 * units.ns)]
+    if reduced:
+        thetas = [0, cherenkov_angle - 0.3, cherenkov_angle, cherenkov_angle + 30, 180]
+        traces = traces[:1]
     for shower_type, energy in [("HAD", 1e16 * units.eV), ("EM", 1e19 * units.eV)]:
         for theta in thetas:
             for distance in [10 * units.m, 1000 * units.m]:
-                for n_samples, dt in [(256, 0.5 * units.ns), (1024, 0.2 * units.ns)]:
+                for n_samples, dt in traces:
                     for interp_factor, interp_factor2, shift_for_xmax in [(1, 100, False), (1, 1, False),
                                                                           (3, 20, True)]:
                         yield dict(shower_type=shower_type, energy=energy, iN=3, theta=theta * units.deg,
@@ -100,7 +112,7 @@ def grid_cases():
                                    n_index=n_index, em_factor=0.9)
 
 
-def random_cases(n, seed=42):
+def random_cases(n, max_samples=1024, seed=42):
     rng = np.random.default_rng(seed)
     for i in range(n):
         n_index = rng.uniform(1.3, 1.85)
@@ -110,7 +122,7 @@ def random_cases(n, seed=42):
             theta = np.clip(np.arccos(1. / n_index) + rng.normal(0, 3) * units.deg, 0, np.pi)
         yield dict(shower_type=str(rng.choice(["HAD", "EM"])), energy=10 ** rng.uniform(15, 20) * units.eV,
                    iN=int(rng.integers(0, 10)), theta=theta, distance=10 ** rng.uniform(0, 4) * units.m,
-                   n_samples=int(rng.integers(2, 1025)), dt=rng.uniform(0.05, 1.) * units.ns,
+                   n_samples=int(rng.integers(2, max_samples + 1)), dt=rng.uniform(0.05, 1.) * units.ns,
                    interp_factor=int(rng.choice([1, 1, 2, 3])), interp_factor2=int(rng.choice([1, 2, 10, 100, 100, 500])),
                    shift_for_xmax=bool(rng.integers(0, 2)), n_index=n_index, em_factor=rng.uniform(0, 1))
 
@@ -133,7 +145,8 @@ def unsupported_shower_type_cases():
 
 failures = []
 n_tested = 0
-for name, cases in [("grid", grid_cases()), ("random", random_cases(300)), ("on axis", on_axis_cases()),
+random = random_cases(10, max_samples=256) if reduced else random_cases(300)
+for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis", on_axis_cases()),
                     ("unsupported shower type", unsupported_shower_type_cases())]:
     for case in cases:
         n_tested += 1
@@ -144,4 +157,5 @@ for name, cases in [("grid", grid_cases()), ("random", random_cases(300)), ("on 
 if failures:
     print(f"{len(failures)} of {n_tested} cases differ:\n\t" + "\n\t".join(failures[:30]))
     sys.exit(1)
-print(f"numba and python implementation agree in all {n_tested} cases (rtol = {RTOL}).")
+print(f"{'loop implementation run as python (numba disabled)' if reduced else 'numba implementation'} and "
+      f"python implementation agree in all {n_tested} cases (rtol = {RTOL}).")

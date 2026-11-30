@@ -477,6 +477,13 @@ if numba_available:
     _refine_profile_numba = jit(_refine_profile, nopython=True, cache=True, error_model='numpy')
     _integrate_vector_potential_numba = jit(_integrate_vector_potential, nopython=True, cache=True, error_model='numpy')
     get_vector_potential_numba = jit(_get_vector_potential_loops, nopython=True, cache=True, error_model='numpy')
+else:
+    # Without numba, get_vector_potential is used (get_vector_potential_numba is not defined). These aliases only
+    # allow running _get_vector_potential_loops as python (slow), e.g. to measure its test coverage, which
+    # coverage.py cannot do for compiled code (NuRadioMC/test/SignalGen/T02compare_ARZ_numba_python.py).
+    _prepare_vector_potential_numba = _prepare_vector_potential
+    _refine_profile_numba = _refine_profile
+    _integrate_vector_potential_numba = _integrate_vector_potential
 
 
 def thetaprime_to_theta(thetaprime, xmax, R_prime):
