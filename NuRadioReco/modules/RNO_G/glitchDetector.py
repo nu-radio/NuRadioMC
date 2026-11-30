@@ -89,7 +89,7 @@ class GlitchInfo:
         return self.status == "short_run"
 
     def is_missing_combined_file(self):
-        """Return True if combined.root is missing."""
+        """Return True if run is empty."""
 
         return self.status == "empty_run"
 
