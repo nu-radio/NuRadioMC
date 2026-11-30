@@ -85,7 +85,8 @@ def convert_nur(
     output_dir : str, optional
         Directory of the outputs. Default: next to each input.
     traces : bool, default=True
-        Store the traces (channels, sim channels, electric fields). If False, only parameters etc.
+        Store the traces (channels, sim channels, electric fields). If False, the files have no trace columns
+        (``traces`` of `NuRadioReco.modules.io.eventWriter.eventWriter.begin`).
     event_file : bool, default=True
         Write separate event files (see `NuRadioReco.modules.io.eventWriter.eventWriter.begin`).
     max_file_size : float, default=1024
@@ -137,6 +138,7 @@ def convert_nur(
             overwrite=overwrite,
             comment="converted from .nur",
             metadata=metadata,
+            traces=traces,
         )
         t_start, size_in, n_total = time.time(), 0, 0
 
@@ -147,7 +149,7 @@ def convert_nur(
             n_events = 0
 
             for evt in reader.run():
-                writer.run(evt, mode=None if traces else False)
+                writer.run(evt)
                 n_events += 1
 
             reader.end()
