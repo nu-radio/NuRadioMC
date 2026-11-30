@@ -151,7 +151,8 @@ def test_root_power_ratio_windows():
     rpr = run(dict(root_power_ratio_windows=windows))["coherent_root_power_ratio"]
     assert list(rpr) == windows
     assert rpr[windows[0]] > rpr[windows[1]] > rpr[windows[2]] > 1
-    assert run()["coherent_root_power_ratio"] == {25 * units.ns: rpr[25 * units.ns]}
+    assert list(run()["coherent_root_power_ratio"]) == [5 * units.ns, 10 * units.ns, 25 * units.ns]
+    assert run()["coherent_root_power_ratio"][25 * units.ns] == rpr[25 * units.ns]
 
 
 def test_lag_channel_in_sum_channels():

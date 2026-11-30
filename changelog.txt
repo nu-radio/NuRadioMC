@@ -9,7 +9,7 @@ new features:
   its CDF orders samples at equal distance to the maximum from high to low (changes the impulsivity slightly).
 - `trace_utilities.get_root_power_ratio` has a `window` argument (length of the sliding window, default 25 ns as before).
   stationCoherentlySummedWaveforms stores the root power ratio of the coherent sum per window as
-  `coherent_root_power_ratio` (windows set by `root_power_ratio_windows` in `begin`, default 25 ns).
+  `coherent_root_power_ratio` (windows set by `root_power_ratio_windows` in `begin`, default 5, 10 and 25 ns).
 - stationCoherentlySummedWaveforms stores the time lags (`coherent_time_lags`) and correlations
   (`coherent_correlations`) of the channels and the reference channel (`coherent_ref_channel_id`). `ref_ch_id` of
   `run` can also be "max_snr" (channel with the highest SNR, chosen per event). New options in `begin`: lag-only

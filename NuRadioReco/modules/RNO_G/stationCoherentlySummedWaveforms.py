@@ -33,7 +33,8 @@ class stationCoherentlySummedWaveforms:
 
     def begin(self, coincidence_window_size=6 * units.ns, pad_length=500, channel_ids=[0, 1, 2, 3],
               ref_time_window=None, crop_to_overlap=False, lag_channel_ids=None, lag_template="sum",
-              power_width_fractions=(0.1, 0.3, 0.5), root_power_ratio_windows=(25 * units.ns,)):
+              power_width_fractions=(0.1, 0.3, 0.5),
+              root_power_ratio_windows=(5 * units.ns, 10 * units.ns, 25 * units.ns)):
         """
         Parameters
         ----------
@@ -72,7 +73,7 @@ class stationCoherentlySummedWaveforms:
             Fractions of the power excess for the widths of the coherently summed waveform
             (``coherent_power_widths``), see `NuRadioReco.utilities.trace_utilities.get_power_widths`.
 
-        root_power_ratio_windows: list of floats (default: (25 * units.ns,))
+        root_power_ratio_windows: list of floats (default: (5 * units.ns, 10 * units.ns, 25 * units.ns))
             Lengths of the sliding window over which the power of the coherently summed waveform is averaged
             for its root power ratio (``coherent_root_power_ratio``, one value per window), see
             `NuRadioReco.utilities.trace_utilities.get_root_power_ratio`.
