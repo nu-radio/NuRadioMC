@@ -2515,6 +2515,8 @@
 
                     <span class="n">remove_all_traces</span><span class="p">(</span><span class="n">evt</span><span class="p">)</span>  <span class="c1"># remove all traces to save memory</span>
 
+            <span class="c1"># end station loop: output_buffer holds the triggered events of all stations, write it once</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">output_buffer</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_output_writer_hdf5</span><span class="o">.</span><span class="n">add_event_group</span><span class="p">(</span><span class="n">output_buffer</span><span class="p">)</span>
 
         <span class="n">time_logger</span><span class="o">.</span><span class="n">show_time</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">unique_event_group_ids</span><span class="p">),</span> <span class="n">i_event_group_id</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">num_triggers</span><span class="o">=</span><span class="n">i_triggered_events</span><span class="p">,</span> <span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>

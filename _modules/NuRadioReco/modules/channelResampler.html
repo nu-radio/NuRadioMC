@@ -649,6 +649,8 @@
              
   <h1>Source code for NuRadioReco.modules.channelResampler</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioReco.modules.base.module</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_run</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioReco.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">signal_processing</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 
 
@@ -675,6 +677,9 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Resample channel traces.</span>
 
+<span class="sd">        Channels with the same number of samples and the same current and target sampling rate</span>
+<span class="sd">        are resampled together as one 2D array.</span>
+
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 
@@ -684,11 +689,23 @@
 <span class="sd">            In units '1 / time' provides the desired sampling rate of the data.</span>
 <span class="sd">            If None, take sampling rate from detector description.</span>
 <span class="sd">        """</span>
+        <span class="n">groups</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">station</span><span class="o">.</span><span class="n">iter_channels</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">sampling_rate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">channel</span><span class="o">.</span><span class="n">resample</span><span class="p">(</span><span class="n">det</span><span class="o">.</span><span class="n">get_sampling_frequency</span><span class="p">(</span><span class="n">station</span><span class="o">.</span><span class="n">get_id</span><span class="p">(),</span> <span class="n">channel</span><span class="o">.</span><span class="n">get_id</span><span class="p">()))</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">channel</span><span class="o">.</span><span class="n">resample</span><span class="p">(</span><span class="n">sampling_rate</span><span class="p">)</span></div>
+            <span class="n">target_sampling_rate</span> <span class="o">=</span> <span class="n">sampling_rate</span>
+            <span class="k">if</span> <span class="n">target_sampling_rate</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">target_sampling_rate</span> <span class="o">=</span> <span class="n">det</span><span class="o">.</span><span class="n">get_sampling_frequency</span><span class="p">(</span><span class="n">station</span><span class="o">.</span><span class="n">get_id</span><span class="p">(),</span> <span class="n">channel</span><span class="o">.</span><span class="n">get_id</span><span class="p">())</span>
+
+            <span class="k">if</span> <span class="n">target_sampling_rate</span> <span class="o">==</span> <span class="n">channel</span><span class="o">.</span><span class="n">get_sampling_rate</span><span class="p">():</span>
+                <span class="k">continue</span>
+
+            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">channel</span><span class="o">.</span><span class="n">get_number_of_samples</span><span class="p">(),</span> <span class="n">channel</span><span class="o">.</span><span class="n">get_sampling_rate</span><span class="p">(),</span> <span class="n">target_sampling_rate</span><span class="p">)</span>
+            <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">channel</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">current_sampling_rate</span><span class="p">,</span> <span class="n">target_sampling_rate</span><span class="p">),</span> <span class="n">channels</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">traces</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">channel</span><span class="o">.</span><span class="n">get_trace</span><span class="p">()</span> <span class="k">for</span> <span class="n">channel</span> <span class="ow">in</span> <span class="n">channels</span><span class="p">])</span>
+            <span class="n">resampled_traces</span> <span class="o">=</span> <span class="n">signal_processing</span><span class="o">.</span><span class="n">resample</span><span class="p">(</span><span class="n">traces</span><span class="p">,</span> <span class="n">target_sampling_rate</span> <span class="o">/</span> <span class="n">current_sampling_rate</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">trace</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">channels</span><span class="p">,</span> <span class="n">resampled_traces</span><span class="p">):</span>
+                <span class="n">channel</span><span class="o">.</span><span class="n">set_trace</span><span class="p">(</span><span class="n">trace</span><span class="p">,</span> <span class="n">target_sampling_rate</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="channelResampler.end">
