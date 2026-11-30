@@ -41,14 +41,17 @@ jobs:
     - uses: actions/checkout@v6
 
     - name: Store current OS version in env
+      id: os
       shell: bash
-      run: echo "OS_VERSION=$(lsb_release -rs)" >> $GITHUB_ENV
+      run: |
+        echo "os_version=$(source /etc/os-release && echo "$VERSION_ID")" >> "$GITHUB_OUTPUT"
+        echo "OS VERSION is $os_version"
 
     - name: Set up Python and install dependencies
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ env.PYTHON_VERSION }}
-        cache-key: ${{ runner.os }}-${{ env.OS_version }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
+        cache-key: ${{ runner.os }}-${{ steps.os.outputs.os_version }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
         restore-only: false
 
     - name: Lint with flake8 (important)
