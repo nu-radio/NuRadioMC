@@ -94,7 +94,8 @@ class channelSignalReconstructor:
         trace = channel.get_trace()
         times = channel.get_times() - channel.get_trace_start_time()
         stored_noise_rms = self._get_stored_noise_rms(station_id, [channel], det, rms_stage) if stored_noise else None
-        snrs, noise_rms, _ = self._get_SNR(trace[None], times[None], channel.get_sampling_rate(), stored_noise_rms)
+        snrs, noise_rms, _ = self._get_SNR(trace[None], times[None], channel.get_sampling_rate(), stored_noise_rms,
+                                           log_extra=dict(station=station_id, channel=channel.get_id()))
         return snrs[0], noise_rms[0]
 
     @staticmethod
@@ -102,7 +103,7 @@ class channelSignalReconstructor:
         """ Noise RMS of each channel from pre-computed forced triggers """
         return np.array([det.get_noise_RMS(station_id, channel.get_id(), stage=rms_stage) for channel in channels])
 
-    def _get_SNR(self, traces, times, sampling_rate, stored_noise_rms=None):
+    def _get_SNR(self, traces, times, sampling_rate, stored_noise_rms=None, log_extra=None):
         """
         Same as `get_SNR` but for an array of traces (one per row) with a common sampling rate
         and additionally returns the maximum local peak to peak amplitude of each trace
@@ -118,6 +119,9 @@ class channelSignalReconstructor:
             Sampling rate of the traces
         stored_noise_rms: array of floats, optional
             Noise RMS of each trace from pre-computed forced triggers. If None, the RMS is calculated from the noise window.
+        log_extra: dict, optional
+            Logging context of the traces (station, run, event, channel), passed as ``extra`` to the warnings
+            (see `NuRadioReco.utilities.logging.DeduplicatingStreamHandler`).
 
         Returns
         -------
@@ -158,7 +162,8 @@ class channelSignalReconstructor:
         # (where the noise is zero, calculating an snr is not useful and all snrs are set to infinity)
         no_noise = (noise_rms == 0) | (noise_int == 0)
         if np.any(no_noise):
-            logger.warning("RMS of noise is zero, calculating an snr is not useful. All snrs are set to infinity.")
+            logger.warning("RMS of noise is zero, calculating an snr is not useful. All snrs are set to infinity.",
+                           extra=log_extra)
         with np.errstate(divide='ignore', invalid='ignore'):
             signal_power = np.sum(np.square(traces), axis=-1, where=signal_window_mask) - noise_int
             integrated_power = np.sqrt(np.maximum(signal_power, 0) / noise_int)
@@ -284,8 +289,9 @@ class channelSignalReconstructor:
             # Use noise precalculated from forced triggers
             stored_noise_rms = self._get_stored_noise_rms(station.get_id(), channels, det, rms_stage) if stored_noise else None
             start_times = np.array([channel.get_trace_start_time() for channel in channels])
+            log_extra = dict(station=station.get_id(), run=evt.get_run_number(), event=evt.get_id())
             snrs, noise_rms, max_p2p = self._get_SNR(
-                traces, times - start_times[:, None], channels[0].get_sampling_rate(), stored_noise_rms)
+                traces, times - start_times[:, None], channels[0].get_sampling_rate(), stored_noise_rms, log_extra)
 
             max_amplitude_station = max(max_amplitude_station, np.max(max_amplitudes))
             # as in get_max_a_norm, re-using the peak to peak amplitude from the SNR calculation
