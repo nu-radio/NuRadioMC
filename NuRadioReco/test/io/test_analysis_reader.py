@@ -313,7 +313,7 @@ def test_cli(tmp_path):
 
     df = pl.read_parquet(tmp_path / "combined.parquet")
     assert df.height == len(_read_nur())
-    assert df["channel.trace"].list.eval(pl.element().is_null().all()).list.all().all()  # traces not stored
+    assert not [c for c in df.columns if c.endswith(".trace")]  # no trace columns
 
 
 if __name__ == "__main__":
