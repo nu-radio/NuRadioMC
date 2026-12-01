@@ -742,6 +742,12 @@ which:</p>
 <li><p>updates the coverage badge and HTML report on the <code class="docutils literal notranslate"><span class="pre">python-coverage-comment-action-data</span></code> branch after each push to <code class="docutils literal notranslate"><span class="pre">develop</span></code>.</p></li>
 </ul>
 <p>Coverage measurement is currently informational only - it does not block merging on a minimum threshold.</p>
+<p>Code compiled with numba (<code class="docutils literal notranslate"><span class="pre">jit</span></code>/<code class="docutils literal notranslate"><span class="pre">njit</span></code>, e.g. in the analytic ray tracers or the ARZ model) runs as machine code,
+which coverage.py cannot trace: these lines are reported as not covered even if the tests execute them. With the
+environment variable <code class="docutils literal notranslate"><span class="pre">NUMBA_DISABLE_JIT=1</span></code>, numba does not compile and the same code runs as python. Hence, tests
+that exercise numba-compiled code additionally run with <code class="docutils literal notranslate"><span class="pre">NUMBA_DISABLE_JIT=1</span></code> in CI (e.g. the signal propagation
+tests and the ARZ test). If you add numba-compiled code, make sure that one of these runs executes it, or add a step
+for its test in <code class="docutils literal notranslate"><span class="pre">run_tests.yaml</span></code>.</p>
 </section>
 <section id="coding-conventions">
 <h2>Coding conventions<a class="headerlink" href="#coding-conventions" title="Link to this heading"></a></h2>

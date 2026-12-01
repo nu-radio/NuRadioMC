@@ -705,7 +705,9 @@
     <span class="k">else</span><span class="p">:</span>
         <span class="n">padded_trace</span> <span class="o">=</span> <span class="n">trace</span>
 
-    <span class="n">num_frames</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">padded_trace</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_bins_coincidence</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span>
+    <span class="c1"># A trace of N samples contains (N - window) // step + 1 complete windows. The last window ends</span>
+    <span class="c1"># exactly at the last sample, so as_strided stays in bounds.</span>
+    <span class="n">num_frames</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">padded_trace</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_bins_coincidence</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
     <span class="n">num_real_frames</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span>
 
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"length of trace </span><span class="si">{}</span><span class="s2"> samples, coincidence window </span><span class="si">{}</span><span class="s2">, num window bins </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span>
@@ -779,7 +781,8 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">trace</span> <span class="o">=</span> <span class="n">tts</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
 
-        <span class="n">num_frames</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_bins_coincidence</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span>
+        <span class="c1"># same as in get_high_low_triggers: keep the last complete window</span>
+        <span class="n">num_frames</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">trace</span><span class="p">)</span> <span class="o">-</span> <span class="n">n_bins_coincidence</span><span class="p">)</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
 
         <span class="c1"># Use the stride trick again.</span>
         <span class="n">trace_windowed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lib</span><span class="o">.</span><span class="n">stride_tricks</span><span class="o">.</span><span class="n">as_strided</span><span class="p">(</span>
