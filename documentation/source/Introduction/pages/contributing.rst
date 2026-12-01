@@ -69,8 +69,7 @@ Before you make a pull request, make sure that your code:
 * is clearly documented - functions should have
   :ref:`correctly written docstrings <Introduction/pages/contributing:Writing docstrings>`
   , and comments where appropriate.
-* is reflected in the **changelog**, if users need to know about it: new features, and bug fixes that change the
-  physics output (no entry for refactoring, tests, CI or documentation)
+* is reflected in the **changelog** where the pull request template asks for it
 * (**Only for a new release to** ``master``) appropriately updates the
   :ref:`version number <Introduction/pages/contributing:Update the version number / dependencies>`.
 

@@ -5,7 +5,7 @@ description: "Use when writing or editing a NuRadio pull request title or descri
 
 # Writing a NuRadio PR
 
-Before opening, the checks in the comment at the top of `pull_request_template.md` hold: base `develop`, docstrings for new functions and classes, and a `changelog.txt` line under the current `-dev` version only where `AGENTS.md` (Contributing) asks for one (new features, bug fixes that change physics output).
+Before opening, the checks in the comment at the top of `pull_request_template.md` hold (base, labels, docstrings, changelog).
 
 **Title:** imperative. For a bug fix, name the bug, not the solution (`Fix wrong amplitude units after trace resampling`); otherwise name the effect a user sees.
 
@@ -15,7 +15,7 @@ Before opening, the checks in the comment at the top of `pull_request_template.m
 
 **Length:** scale the body to the PR's complexity and risk.
 
-- **Lean** for a small, low-risk change (typo, docs, a local fix that changes no results): the TL;DR, one Evidence bullet plus the "Not tested" line, the compatibility lines in a few words each. Drop the Summary section when the TL;DR already says it, and the Evidence section when the fix is obvious without a check (a syntax error, a typo or similar).
+- **Lean** for a small, low-risk change (typo, docs, a local fix that changes no results): the TL;DR, one Evidence bullet plus the "Not tested" line, the compatibility lines in a few words each. Drop the Summary section when the TL;DR already says it.
 - **Long** for a complex change (several modules, a new concept, a reworked core path) or a critical one (any ⚠️ line, a silent change): Summary and Evidence in full. Mark the few sentences a reviewer must not miss (a changed result, a required migration step, a decision the reviewer must confirm): bold the sentence, or start its line with ❗. Mark at most three, so they stand out.
 
 ## TL;DR

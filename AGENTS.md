@@ -115,8 +115,7 @@ Manuals: `documentation/source/NuRadioMC/pages/Manuals/` (config, event generati
 ## Contributing
 
 - Branch from and open PRs against **`develop`** (`main` = releases, published to PyPI).
-- Fill in `pull_request_template.md`.
-- `changelog.txt` (current `-dev` version) only lists what users need to know: "new features", and under "bugfixes" only fixes that change physics output. No entry for refactoring, tests, CI, documentation, or fixes that do not change results.
+- Write the PR with the `nuradio-pr` skill; review with `nuradio-pr-review`.
 - Merge only after approval and a 24 h waiting period (see `CONTRIBUTING.md`, `Introduction/pages/contributing.rst`).
 
 ## Pitfalls
