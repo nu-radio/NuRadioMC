@@ -55,6 +55,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   contributing guide.
 
 bugfixes:
+- `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
+  too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
+  were not affected.
 - NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
   earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
   was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
@@ -67,8 +70,6 @@ bugfixes:
 - The trigger times of the phased array triggers (`beamformedPowerIntegrationTrigger`, `phasedArrayTrigger`,
   `digitalBeamformedEnvelopeTrigger`) were shifted by the smallest phased channel id in ns (a minimum over the
   channel ids instead of the delays). No effect for phased arrays that include channel 0 (e.g. RNO-G channels 0-3).
-- The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
-  (failed e.g. when calling an environment's interpreter directly without activating it).
 - `NuRadioReco.utilities` light modules (units, fft, trace_utilities, ...; listed in the package docstring) can now be imported
   with only numpy, scipy and matplotlib: radiotools, astropy, the `NuRadioReco.detector`/`framework` packages etc. are imported lazily
   and the version lookup in `__init__` is guarded.
