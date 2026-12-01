@@ -50,9 +50,6 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - The Sensitivities example `E2_fluxes3.py` is now `limit_plot.py` (`get_limit_figure`, `add_limit`) with a command line,
   options for the models of the RNO-G multimessenger figure and no side effects on import (no data loading, no change of
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
-- CI: the signal propagation tests also run with `NUMBA_DISABLE_JIT=1`, so that coverage measures the numba-compiled
-  ray tracing code (coverage.py cannot trace compiled code); documented in the "Test coverage" section of the
-  contributing guide.
 
 bugfixes:
 - Store parameters with consistent types: reflection coefficients always complex, `focusing_factor` always float,
