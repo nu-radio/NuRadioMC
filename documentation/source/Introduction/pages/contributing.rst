@@ -98,6 +98,13 @@ which:
 
 Coverage measurement is currently informational only - it does not block merging on a minimum threshold.
 
+Code compiled with numba (``jit``/``njit``, e.g. in the analytic ray tracers or the ARZ model) runs as machine code,
+which coverage.py cannot trace: these lines are reported as not covered even if the tests execute them. With the
+environment variable ``NUMBA_DISABLE_JIT=1``, numba does not compile and the same code runs as python. Hence, tests
+that exercise numba-compiled code additionally run with ``NUMBA_DISABLE_JIT=1`` in CI (e.g. the signal propagation
+tests and the ARZ test). If you add numba-compiled code, make sure that one of these runs executes it, or add a step
+for its test in ``run_tests.yaml``.
+
 Coding conventions
 ------------------
 In general we try to follow 'industry' coding workflow conventions. So, if
