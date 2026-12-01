@@ -15,6 +15,13 @@ runs:
         curl -4 https://api.ipify.org
         echo
 
+    - name: Store current OS version in env
+      id: os
+      shell: bash
+      run: |
+        echo "os_version=$(source /etc/os-release && echo "$VERSION_ID")" >> "$GITHUB_OUTPUT"
+        echo "OS VERSION is $os_version"
+
     - name: Setup GSL
       uses: ./.github/actions/setup-gsl
 
@@ -22,7 +29,7 @@ runs:
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ inputs.python-version }}
-        cache-key: ${{ runner.os }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
+        cache-key: ${{ runner.os }}-${{ steps.os.outputs.os_version }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
 
     - name: Cache CI Data
       uses: ./.github/actions/cache-ci-data
