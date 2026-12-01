@@ -55,6 +55,10 @@ bugfixes:
 - Fixed off-by-one in `get_high_low_triggers` and `get_majority_logic` (modules.trigger.highLowThreshold): the last strided
   window was dropped, so output arrays were one bin short, triggers in the last samples of a trace were lost and
   `get_majority_logic` failed for 2D array input.
+- Store parameters with consistent types: reflection coefficients always complex, `focusing_factor` always float,
+  generator attributes read from HDF5 arrays (e.g. `flavors`) as lists, the particle weight as float (was a 0-d array
+  for neutrinos from above).
+- `weight_mode: None` in the simulation config raised a KeyError instead of setting the particle weight to 1.
 - `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
   too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
   were not affected.
