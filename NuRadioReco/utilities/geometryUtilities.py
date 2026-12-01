@@ -12,6 +12,7 @@ from scipy import constants
 from scipy.spatial.transform import Rotation
 import numpy as np
 import logging
+import warnings
 logger = logging.getLogger('NuRadioReco.geometryUtilities')
 SPEED_OF_LIGHT = constants.c * units.m / units.s
 
@@ -112,7 +113,19 @@ def get_efield_in_spherical_coords(efield, theta, phi):
     return efield_2
 
 
-def get_fresnel_angle(zenith_incoming, n_2=1.3, n_1=1.):
+def _get_fresnel_indices(n_2, n_1):
+    """
+    Returns the refractive indices of the Fresnel functions, with the deprecated defaults n_2 = 1.3 and n_1 = 1
+    (and a DeprecationWarning pointing to the caller) for those not given.
+    """
+    if n_2 is None or n_1 is None:
+        warnings.warn(
+            "The defaults n_2=1.3 and n_1=1 of the geometryUtilities Fresnel functions are deprecated; "
+            "pass both refractive indices explicitly.", DeprecationWarning, stacklevel=3)
+    return 1.3 if n_2 is None else n_2, 1. if n_1 is None else n_1
+
+
+def get_fresnel_angle(zenith_incoming, n_2=None, n_1=None):
     """ Apply Snell's law for given zenith angle, when a signal travels from n1 to n2
 
     Parameters
@@ -120,15 +133,18 @@ def get_fresnel_angle(zenith_incoming, n_2=1.3, n_1=1.):
     zenith_incoming: float
         Zenith angle of the incoming signal
     n_2: float
-        Refractive index of the medium the signal is transmitted into
+        Refractive index of the medium the signal is transmitted into.
+        Required (the default 1.3 is deprecated)
     n_1: float
-        Refractive index of the medium the signal is coming from
+        Refractive index of the medium the signal is coming from.
+        Required (the default 1 is deprecated)
 
     Returns
     -------
     float
         Fresnel angle
     """
+    n_2, n_1 = _get_fresnel_indices(n_2, n_1)
     t = n_1 / n_2 * np.sin(zenith_incoming)
     if t > 1:
         logger.debug('Fresnel refraction results in unphysical values, refraction from {n1} to {n2} with incoming angle {zenith:.1f}, returning None'.format(
@@ -141,7 +157,7 @@ def get_fresnel_angle(zenith_incoming, n_2=1.3, n_1=1.):
         return np.arcsin(t)
 
 
-def get_fresnel_t_p(zenith_incoming, n_2=1.3, n_1=1.):
+def get_fresnel_t_p(zenith_incoming, n_2=None, n_1=None):
     """  returns the coefficient t which is the ratio of the transmitted wave's
     electric field amplitude to that of the incident wave for parallel polarization (p-wave)
     this polarization corresponds to the eTheta polarization
@@ -156,15 +172,18 @@ def get_fresnel_t_p(zenith_incoming, n_2=1.3, n_1=1.):
     zenith_incoming: float
         Zenith angle of the incoming signal
     n_2: float
-        Refractive index of the medium the signal is transmitted into
+        Refractive index of the medium the signal is transmitted into.
+        Required (the default 1.3 is deprecated)
     n_1: float
-        Refractive index of the medium the signal is coming from
+        Refractive index of the medium the signal is coming from.
+        Required (the default 1 is deprecated)
 
     Returns
     -------
     float
         Fresnel coefficient t for theta (parallel) polarization
     """
+    n_2, n_1 = _get_fresnel_indices(n_2, n_1)
     zenith_outgoing = get_fresnel_angle(zenith_incoming, n_2, n_1)
     if zenith_outgoing is None:    #check for total internal reflection
         return 0
@@ -173,7 +192,7 @@ def get_fresnel_t_p(zenith_incoming, n_2=1.3, n_1=1.):
     return t
 
 
-def get_fresnel_t_s(zenith_incoming, n_2=1.3, n_1=1.):
+def get_fresnel_t_s(zenith_incoming, n_2=None, n_1=None):
     """  returns the coefficient t which is the ratio of the transmitted wave's
     electric field amplitude to that of the incident wave for perpendicular polarization (s-wave)
     this polarization corresponds to the ePhi polarization
@@ -188,15 +207,18 @@ def get_fresnel_t_s(zenith_incoming, n_2=1.3, n_1=1.):
     zenith_incoming: float
         Zenith angle of the incoming signal
     n_2: float
-        Refractive index of the medium the signal is transmitted into
+        Refractive index of the medium the signal is transmitted into.
+        Required (the default 1.3 is deprecated)
     n_1: float
-        Refractive index of the medium the signal is coming from
+        Refractive index of the medium the signal is coming from.
+        Required (the default 1 is deprecated)
 
     Returns
     -------
     float
         Fresnel coefficient t for phi (perpendicular) polarization
     """
+    n_2, n_1 = _get_fresnel_indices(n_2, n_1)
     zenith_outgoing = get_fresnel_angle(zenith_incoming, n_2, n_1)
     if zenith_outgoing is None:    #check for total internal reflection
         return 0
@@ -205,7 +227,7 @@ def get_fresnel_t_s(zenith_incoming, n_2=1.3, n_1=1.):
     return t
 
 
-def get_fresnel_r_p(zenith_incoming, n_2=1.3, n_1=1.):
+def get_fresnel_r_p(zenith_incoming, n_2=None, n_1=None):
     """  returns the coefficient r which is the ratio of the reflected wave's
     electric field amplitude to that of the incident wave for parallel polarization (p-wave)
     this polarization corresponds to the eTheta polarization
@@ -220,21 +242,24 @@ def get_fresnel_r_p(zenith_incoming, n_2=1.3, n_1=1.):
     zenith_incoming: float
         Zenith angle of the incoming signal
     n_2: float
-        Refractive index of the medium the signal is reflected from
+        Refractive index of the medium the signal is reflected from.
+        Required (the default 1.3 is deprecated)
     n_1: float
-        Refractive index of the medium the signal is coming from
+        Refractive index of the medium the signal is coming from.
+        Required (the default 1 is deprecated)
 
     Returns
     -------
     float
         Fresnel coefficient r for theta (parallel) polarization
     """
+    n_2, n_1 = _get_fresnel_indices(n_2, n_1)
     n = n_2 / n_1
     return np.conjugate((n**2 * np.cos(zenith_incoming) - SM.sqrt(n**2 - np.sin(zenith_incoming)**2)) / \
                         (n**2 * np.cos(zenith_incoming) + SM.sqrt(n**2 - np.sin(zenith_incoming)**2)))
 
 
-def get_fresnel_r_s(zenith_incoming, n_2=1.3, n_1=1.):
+def get_fresnel_r_s(zenith_incoming, n_2=None, n_1=None):
     """  returns the coefficient r which is the ratio of the reflected wave's
     electric field amplitude to that of the incident wave for perpendicular polarization (s-wave)
     this polarization corresponds to the ePhi polarization
@@ -249,15 +274,18 @@ def get_fresnel_r_s(zenith_incoming, n_2=1.3, n_1=1.):
     zenith_incoming: float
         Zenith angle of the incoming signal
     n_2: float
-        Refractive index of the medium the signal is reflected from
+        Refractive index of the medium the signal is reflected from.
+        Required (the default 1.3 is deprecated)
     n_1: float
-        Refractive index of the medium the signal is coming from
+        Refractive index of the medium the signal is coming from.
+        Required (the default 1 is deprecated)
 
     Returns
     -------
     float
         Fresnel coefficient r for phi (perpendicular) polarization
     """
+    n_2, n_1 = _get_fresnel_indices(n_2, n_1)
     n = n_2 / n_1
     return np.conjugate((np.cos(zenith_incoming) - SM.sqrt(n**2 - np.sin(zenith_incoming)**2)) / \
                         (np.cos(zenith_incoming) + SM.sqrt(n**2 - np.sin(zenith_incoming)**2)))
