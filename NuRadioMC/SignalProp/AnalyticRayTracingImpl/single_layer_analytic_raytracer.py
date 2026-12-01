@@ -47,9 +47,8 @@ except ImportError:
     numba_available = False
 
 SPEED_OF_LIGHT = nu_constants.c
-# Default refractive index of the air above the ice for the standalone functions below; `ray_tracing_2D` passes
-# the ice model's value (`medium_base.IceModel.n_air`).
-N_AIR = nu_constants.n_air_sea_level
+# The standalone functions below take the refractive index of the air above the ice (``n_air``) as an argument;
+# `ray_tracing_2D` passes the ice model's value (`medium_base.IceModel.n_air`).
 
 """
 Models in the following list will use the speed-optimized algorithm to calculate the attenuation along the path.
@@ -368,8 +367,7 @@ def _get_z_mirrored(x1, x2, C_0, n_ice, b, delta_n, z_0):
     return x2_mirrored
 
 
-def _get_angle(x2, x1, C_0, n_ice, b, delta_n, z_0, medium_reflection, reflection=0, reflection_case=1, in_air=False,
-               n_air=N_AIR):
+def _get_angle(x2, x1, C_0, n_ice, b, delta_n, z_0, medium_reflection, reflection, reflection_case, in_air, n_air):
     """
     Calculates the angle with respect to the positive z-axis of the ray path at position x
 
@@ -405,8 +403,8 @@ def _get_angle(x2, x1, C_0, n_ice, b, delta_n, z_0, medium_reflection, reflectio
     return angle
 
 
-def _get_reflection_angle(x1, x2, C_0, n_ice, b, delta_n, z_0, medium_reflection, reflection=0, reflection_case=1,
-                          in_air=False, n_air=N_AIR):
+def _get_reflection_angle(x1, x2, C_0, n_ice, b, delta_n, z_0, medium_reflection, reflection, reflection_case,
+                          in_air, n_air):
     """
     Calculates the angle under which the ray reflects off the (ice-air) surface. If not reflection occurs, None is returned
 
@@ -461,7 +459,7 @@ def _get_reflection_angle(x1, x2, C_0, n_ice, b, delta_n, z_0, medium_reflection
 
     return out
 
-def _get_fresnel_angle(zenith_incoming, n_2=1.3, n_1=N_AIR):
+def _get_fresnel_angle(zenith_incoming, n_2, n_1):
     """
     Calculates the refracted angle using Snell's law
     """
@@ -478,8 +476,8 @@ def _get_fresnel_angle(zenith_incoming, n_2=1.3, n_1=N_AIR):
     return np.arcsin(t)
 
 
-def _get_delta_y(C_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, C0range=(-1.0, -1.0), reflection=0,
-                 reflection_case=2, n_air=N_AIR):
+def _get_delta_y(C_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, C0range, reflection, reflection_case,
+                 n_air):
     """
     Calculates the difference in the y position between the analytic ray tracing path
     specified by C_0 at the position x2
@@ -570,8 +568,8 @@ def _get_delta_y(C_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, C0range
         return -1 * diff
 
 
-def _obj_delta_y_square(logC_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, reflection=0, reflection_case=2,
-                        n_air=N_AIR):
+def _obj_delta_y_square(logC_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, reflection, reflection_case,
+                        n_air):
     """
     Objective function to find solution for C0
     """
@@ -605,7 +603,7 @@ def _get_z_unmirrored(z, C_0, n_ice, b, z_0, delta_n):
     return z_unmirrored
 
 
-def _get_y_diff(z_raw, C_0, n_ice, b, z_0, delta_n, in_air=False, n_air=N_AIR):
+def _get_y_diff(z_raw, C_0, n_ice, b, z_0, delta_n, in_air, n_air):
     """
     Derivative dy(z)/dz
 
@@ -657,12 +655,14 @@ def _get_y_diff(z_raw, C_0, n_ice, b, z_0, delta_n, in_air=False, n_air=N_AIR):
     return res
 
 
-def _n(z, n_ice, delta_n, z_0, n_air=N_AIR):
+def _n(z, n_ice, delta_n, z_0, n_air=None):
     """
-    Refractive index as a function of depth (``n_air`` above the surface)
+    Refractive index as a function of depth (``n_air`` above the surface, required there)
     """
     res = n_ice - delta_n * np.exp(z / z_0)
     if z > 0.0:
+        if n_air is None:
+            raise ValueError("_n: n_air is required above the ice surface (z > 0)")
         return n_air
 
     return res
@@ -836,7 +836,8 @@ class ray_tracing_2D():
         """
         Helper to calculate line integral
         """
-        return (_get_y_diff(t, C_0, self.medium.n_ice, self.__b, self.medium.z_0, self.medium.delta_n) ** 2 + 1) ** 0.5
+        return (_get_y_diff(t, C_0, self.medium.n_ice, self.__b, self.medium.z_0, self.medium.delta_n,
+                            False, self.medium.n_air) ** 2 + 1) ** 0.5
 
     def _iter_path_segments(self, x1, x2, C_0, reflection, reflection_case):
         """
