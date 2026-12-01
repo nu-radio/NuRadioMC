@@ -89,9 +89,9 @@ def get_n_air(site):
     """
     Returns the refractive index of air at the surface of a site.
 
-    Measured values (`SITE_N_AIR`) take precedence. Otherwise the sea-level value `medium_base.N_AIR_SEA_LEVEL`
+    Measured values (`SITE_N_AIR`) take precedence. Otherwise the sea-level value `NuRadioReco.utilities.constants.n_air_sea_level`
     is scaled to the site elevation (``NuRadioReco/detector/coordinates.json``, as ``Detector.get_site_elevation``)
-    with the exponential atmosphere of `medium_base.exponential_air_layer`:
+    with the exponential atmosphere of `NuRadioMC.utilities.medium_base.exponential_air_layer`:
     n = 1 + (N_AIR_SEA_LEVEL - 1) * exp(-elevation / AIR_SCALE_HEIGHT_DEFAULT). This ignores the site temperature,
     so it underestimates n - 1 at cold sites (Summit: 1.81e-4 instead of the measured 2.14e-4).
     Sites without a known elevation (also an empty or missing site name, None) get the sea-level value.
@@ -116,7 +116,7 @@ def get_n_air(site):
 
 class southpole_simple(medium_base.IceModelSimple):
     """RICE2014/SP model from https://doi.org/10.1088/1475-7516/2018/07/055"""
-    n_air = get_n_air('southpole')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('southpole')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 RICE2014/SP model
@@ -131,7 +131,7 @@ class southpole_simple(medium_base.IceModelSimple):
 
 class southpole_2015(medium_base.IceModelSimple):
     """SPICE2015/SP model from https://doi.org/10.1088/1475-7516/2018/07/055"""
-    n_air = get_n_air('southpole')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('southpole')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 SPICE2015/SP model
@@ -145,7 +145,7 @@ class southpole_2015(medium_base.IceModelSimple):
 
 class ARAsim_southpole(medium_base.IceModelSimple):
     """ARA SPICE 2015/southpole model"""
-    n_air = get_n_air('southpole')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('southpole')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # define model parameters (SPICE 2015/southpole)
@@ -160,7 +160,7 @@ class ARAsim_southpole(medium_base.IceModelSimple):
 
 class ARA_2022(medium_base.IceModelSimple):
     """ARA/southpole model from https://journals.aps.org/prd/pdf/10.1103/PhysRevD.105.122006"""
-    n_air = get_n_air('southpole')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('southpole')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # define model parameters (ARA/southpole) -> https://journals.aps.org/prd/pdf/10.1103/PhysRevD.105.122006
@@ -224,7 +224,7 @@ class mooresbay_simple(medium_base.IceModelSimple):
 
     Includes reflective layer at -576 m from https://doi.org/10.3189/2015JoG14J214
     """
-    n_air = get_n_air('mooresbay')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('mooresbay')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 MB1 model
@@ -247,7 +247,7 @@ class mooresbay_simple_2(medium_base.IceModelSimple):
 
     Includes reflective layer at -576 m from https://doi.org/10.3189/2015JoG14J214
     """
-    n_air = get_n_air('mooresbay')  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = get_n_air('mooresbay')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 MB2 model
@@ -267,7 +267,7 @@ class mooresbay_simple_2(medium_base.IceModelSimple):
 
 class greenland_simple(medium_base.IceModelSimple):
     """Greenland ice model from C. Deaconu, fit to data from Hawley '08, Alley '88"""
-    n_air = N_AIR_SUMMIT  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         # from C. Deaconu, fit to data from Hawley '08, Alley '88
@@ -280,7 +280,7 @@ class greenland_simple(medium_base.IceModelSimple):
             )
 
 class greenland_simple_nils(medium_base.IceModelSimple):
-    n_air = N_AIR_SUMMIT  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
 
     def __init__(self):
@@ -299,7 +299,7 @@ class greenland_firn(medium_base.IceModel):
     This model can only be used with the radiopropa raytracer.
     Therefor, the model is implemented through radiopropa.
     """
-    n_air = N_AIR_SUMMIT  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         """
@@ -461,7 +461,7 @@ class greenland_poly5(medium_base.IceModelExponentialPolynomial):
 
     See https://doi.org/10.5281/zenodo.15067984 for more details
     """
-    n_air = N_AIR_SUMMIT  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self, density_factor=0.851 * (units.cm**3 / units.gram)):
         """
@@ -521,7 +521,7 @@ class greenland_firn_layered(medium_base.IceModelExpLayers):
     values taken from greenland_firn and adapted to match the expected medium definition needed for the multi layer analytic raytracer.
     Combination of firn layer (settling and freezing of snow in shallow ice) and bubbly ice.
     """
-    n_air = N_AIR_SUMMIT  #: air above the surface (`medium_base.IceModel.n_air`)
+    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         
@@ -673,7 +673,7 @@ def get_station_ice_model(det, station_id, ice_model=None):
 
 
 def _has_air_layer(ice_model):
-    # Air layers built by `medium_base.exponential_air_layer` (IceModelContinuousExpLayers,
+    # Air layers built by `NuRadioMC.utilities.medium_base.exponential_air_layer` (IceModelContinuousExpLayers,
     # IceModelExpLayers.from_IceModel) are physical; other layer definitions may carry an n ~ 1 placeholder.
     return isinstance(ice_model, medium_base.IceModelExpLayers) and any(
         layer.get("region") == "air" for layer in ice_model.layers)
@@ -684,7 +684,7 @@ def get_refractive_index(z, ice_model, site):
     Returns the refractive index at height ``z`` of a station.
 
     Below the surface (``z <= ice_model.z_air_boundary``), this is the ice model's n(z). Above it, the model's
-    air layer if it has a physical one (built by `medium_base.exponential_air_layer`), else the model's constant
+    air layer if it has a physical one (built by `NuRadioMC.utilities.medium_base.exponential_air_layer`), else the model's constant
     air value ``ice_model.n_air``. Without an ice model, the site's air value (`get_n_air`).
 
     Parameters
