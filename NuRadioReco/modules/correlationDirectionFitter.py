@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from NuRadioReco.utilities import geometryUtilities as geo_utl
 from NuRadioReco.utilities import units
+from NuRadioMC.utilities import medium
 from NuRadioReco.framework.parameters import stationParameters as stnp
 from NuRadioReco.framework.parameters import electricFieldParameters as efp
 import scipy.optimize as opt
@@ -24,11 +25,24 @@ class correlationDirectionFitter:
         self.__delta_azimuth = []
         self.logger = logging.getLogger('NuRadioReco.correlationDirectionFitter')
         self.__debug = None
+        self.__ice_model = None
         self.begin()
 
-    def begin(self, debug=False, log_level=logging.NOTSET):
+    def begin(self, debug=False, log_level=logging.NOTSET, ice_model=None):
+        """
+        Parameters
+        ----------
+        debug: bool (default: False)
+            If True, plots the correlations
+        log_level: int (default: logging.NOTSET)
+            Log level of the module logger
+        ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+            Ice model for the default ``n_index`` of `run`. Default: from the detector or the site
+            (see `NuRadioMC.utilities.medium.get_station_ice_model`)
+        """
         self.logger.setLevel(log_level)
         self.__debug = debug
+        self.__ice_model = ice_model
 
     @register_run()
     def run(self, evt, station, det, n_index=None, ZenLim=None,
@@ -46,8 +60,9 @@ class correlationDirectionFitter:
             The station to run the module on
         det: Detector
             The detector description
-        n_index: float
-            the index of refraction
+        n_index: float, optional
+            the index of refraction. Default: the station's refractive index at the mean depth of the
+            channels in ``channel_pairs`` (see `NuRadioMC.utilities.medium.get_station_refractive_index`)
         ZenLim: 2-dim array/list of floats (default: [0 * units.deg, 90 * units.deg])
             the zenith angle limits for the fit
         AziLim: 2-dim array/list of floats (default: [0 * units.deg, 360 * units.deg])
@@ -141,6 +156,9 @@ class correlationDirectionFitter:
         station_id = station.get_id()
         positions_pairs = [[det.get_relative_position(station_id, channel_pairs[0][0]), det.get_relative_position(station_id, channel_pairs[0][1])],
                            [det.get_relative_position(station_id, channel_pairs[1][0]), det.get_relative_position(station_id, channel_pairs[1][1])]]
+        if n_index is None:
+            z_mean = np.mean([position[2] for pair in positions_pairs for position in pair])
+            n_index = medium.get_station_refractive_index(det, station_id, z_mean, self.__ice_model)
         sampling_rate = station.get_channel(channel_pairs[0][0]).get_sampling_rate()  # assume that channels have the same sampling rate
         trace_start_time_pairs = [[station.get_channel(channel_pairs[0][0]).get_trace_start_time(), station.get_channel(channel_pairs[0][1]).get_trace_start_time()],
                                   [station.get_channel(channel_pairs[1][0]).get_trace_start_time(), station.get_channel(channel_pairs[1][1]).get_trace_start_time()]]
