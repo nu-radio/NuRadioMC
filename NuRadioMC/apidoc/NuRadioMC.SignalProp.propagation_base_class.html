@@ -714,10 +714,13 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_config" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_config</span></code></a>(config)</p></td>
 <td><p>Function to change the configuration file used by the raytracer</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_start_and_end_point</span></code></a>(x1, x2)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_medium</span></code></a>(medium)</p></td>
+<td><p>Update the medium in which rays are propagated.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_start_and_end_point</span></code></a>(x1, x2)</p></td>
 <td><p>Set the start and end points between which raytracing solutions shall be found.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function"><code class="xref py py-obj docutils literal notranslate"><span class="pre">use_optional_function</span></code></a>(function_name, *args, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function"><code class="xref py py-obj docutils literal notranslate"><span class="pre">use_optional_function</span></code></a>(function_name, *args, ...)</p></td>
 <td><p>Use optional function which may be different for each ray tracer.</p></td>
 </tr>
 </tbody>
@@ -825,10 +828,13 @@ will be used. If not, the value from this parameter will be used.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_config" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_config"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_config</span></code></a>(config)</p></td>
 <td><p>Function to change the configuration file used by the raytracer</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_start_and_end_point</span></code></a>(x1, x2)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_medium</span></code></a>(medium)</p></td>
+<td><p>Update the medium in which rays are propagated.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_start_and_end_point</span></code></a>(x1, x2)</p></td>
 <td><p>Set the start and end points between which raytracing solutions shall be found.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function"><code class="xref py py-obj docutils literal notranslate"><span class="pre">use_optional_function</span></code></a>(function_name, *args, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.use_optional_function"><code class="xref py py-obj docutils literal notranslate"><span class="pre">use_optional_function</span></code></a>(function_name, *args, ...)</p></td>
 <td><p>Use optional function which may be different for each ray tracer.</p></td>
 </tr>
 </tbody>
@@ -869,6 +875,27 @@ Call <a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_
 <dd class="field-even"><dl class="simple">
 <dt>geometry_changed: bool</dt><dd><p>False if the start and end points are unchanged with respect to the previous
 ray tracing (in which case the existing solutions are kept), True otherwise.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium">
+<span class="sig-name descname"><span class="pre">set_medium</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">medium</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/propagation_base_class.html#ray_tracing_base.set_medium"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_medium" title="Link to this definition"></a></dt>
+<dd><p>Update the medium in which rays are propagated.</p>
+<p>Existing ray tracing solutions are invalidated (they are only valid for
+the medium they were calculated in); call <a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.set_start_and_end_point"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_start_and_end_point</span></code></a> and
+<a class="reference internal" href="#NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.find_solutions" title="NuRadioMC.SignalProp.propagation_base_class.ray_tracing_base.find_solutions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_solutions</span></code></a> again afterwards. Passing the same medium object as the
+current one is a no-op and keeps existing solutions.</p>
+<p>The base class implementation only replaces the medium reference (and
+adjusts the number of bottom reflections); subclasses that cache
+medium-derived quantities have to extend this function accordingly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>medium: medium class</strong></dt><dd><p>class describing the index-of-refraction profile</p>
 </dd>
 </dl>
 </dd>

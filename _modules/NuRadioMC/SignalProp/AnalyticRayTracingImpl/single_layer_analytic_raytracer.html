@@ -1363,27 +1363,13 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">use_cpp</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">compile_numba</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_use_cpp_and_numba</span><span class="p">(</span>
             <span class="n">use_cpp</span><span class="p">,</span> <span class="n">compile_numba</span><span class="p">,</span> <span class="n">cpp_available</span><span class="p">,</span> <span class="n">numba_available</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">medium</span> <span class="o">=</span> <span class="n">medium</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">delta_n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'Analytic raytracer does not work with a uniform ice model (delta_n = 0). '</span>
-                   <span class="s1">'Abort.... ! Use direct raytracing or a non-uniform ice model instead.'</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="p">,</span> <span class="s2">"reflection"</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="kc">None</span>
-
-        <span class="c1"># This variable is needed for numba optimization as numba cannot associate None to a type</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="mi">100</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">set_medium</span><span class="p">(</span><span class="n">medium</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">attenuation_model</span> <span class="o">=</span> <span class="n">attenuation_model</span> <span class="ow">or</span> <span class="s2">"SP1"</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">attenuation_model</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">attenuation_util</span><span class="o">.</span><span class="n">model_to_int</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="s2">"attenuation model </span><span class="si">{}</span><span class="s2"> is not implemented"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">attenuation_model</span><span class="p">))</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">attenuation_model_int</span> <span class="o">=</span> <span class="n">attenuation_util</span><span class="o">.</span><span class="n">model_to_int</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">attenuation_model</span><span class="p">]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">__b</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">n_ice</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">__n_frequencies_integration</span> <span class="o">=</span> <span class="n">n_frequencies_integration</span> <span class="ow">or</span> <span class="mi">100</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__use_optimized_start_values</span> <span class="o">=</span> <span class="n">use_optimized_start_values</span>
@@ -1397,6 +1383,36 @@
                 <span class="n">_compile_function_numba</span><span class="p">()</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Error in compiling methods using jit: </span><span class="se">\"</span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="se">\"</span><span class="s2"> - proceeding without numba"</span><span class="p">)</span>
+
+<div class="viewcode-block" id="ray_tracing_2D.set_medium">
+<a class="viewcode-back" href="../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer.ray_tracing_2D.set_medium">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_medium</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">medium</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Update the medium in which rays are propagated.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        medium: medium class</span>
+<span class="sd">            class describing the index-of-refraction profile</span>
+<span class="sd">        """</span>
+
+        <span class="k">if</span> <span class="n">medium</span><span class="o">.</span><span class="n">delta_n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'Analytic raytracer does not work with a uniform ice model (delta_n = 0). '</span>
+                   <span class="s1">'Abort.... ! Use direct raytracing or a non-uniform ice model instead.'</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">medium</span> <span class="o">=</span> <span class="n">medium</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="p">,</span> <span class="s2">"reflection"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># This variable is needed for numba optimization as numba cannot associate None to a type</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="mi">100</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">reflection</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">__b</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">n_ice</span></div>
 
 
     <span class="nd">@staticmethod</span>

@@ -752,14 +752,6 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s1">'NuRadioMC.ray_tracing'</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">log_level</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="p">(</span><span class="n">IceModelSimple</span><span class="p">,</span> <span class="n">IceModelExpLayers</span><span class="p">)):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
-                <span class="s2">"The analytic raytracer can only handle ice models of the type 'IceModelSimple' "</span>
-                <span class="s2">"(single layer) or 'IceModelExpLayers' (multilayer) (see NuRadioMC.utilities.medium)!"</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
-                <span class="s2">"The analytic raytracer can only handle ice models of the type 'IceModelSimple' "</span>
-                <span class="s2">"(single layer) or 'IceModelExpLayers' (multilayer)"</span><span class="p">)</span>
-
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
             <span class="n">medium</span><span class="o">=</span><span class="n">medium</span><span class="p">,</span>
             <span class="n">attenuation_model</span><span class="o">=</span><span class="n">attenuation_model</span><span class="p">,</span>
@@ -769,60 +761,124 @@
             <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
             <span class="n">detector</span><span class="o">=</span><span class="n">detector</span><span class="p">)</span>
 
+        <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_log_level</span> <span class="o">=</span> <span class="n">log_level</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ray_tracing_2D_kwargs</span> <span class="o">=</span> <span class="n">ray_tracing_2D_kwards</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_use_cpp</span> <span class="o">=</span> <span class="n">use_cpp</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_compile_numba</span> <span class="o">=</span> <span class="n">compile_numba</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_apply_medium</span><span class="p">(</span><span class="n">medium</span><span class="p">)</span>
+
         <span class="bp">self</span><span class="o">.</span><span class="n">set_config</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-
-        <span class="c1"># `ray_tracing_2D`/`multi_layer_ray_tracing_2D` already resolve use_cpp/compile_numba</span>
-        <span class="c1"># (from None defaults and availability) and log the outcome; we just mirror the result</span>
-        <span class="c1"># here rather than resolving (and logging) it a second time.</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="n">IceModelSimple</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="s2">"IceModelSimple was provided: using the single layer analytic ray tracer as the 2D raytracing module."</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span> <span class="o">=</span> <span class="n">ray_tracing_2D</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="n">log_level</span><span class="p">,</span>
-                <span class="n">n_frequencies_integration</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_frequencies_integration</span><span class="p">,</span>
-                <span class="o">**</span><span class="n">ray_tracing_2D_kwards</span><span class="p">,</span> <span class="n">use_cpp</span><span class="o">=</span><span class="n">use_cpp</span><span class="p">,</span> <span class="n">compile_numba</span><span class="o">=</span><span class="n">compile_numba</span><span class="p">)</span>
-
-        <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="s2">"IceModelExpLayers was provided: using the multilayer analytic ray tracer as the 2D raytracing module."</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span> <span class="o">=</span> <span class="n">multi_layer_ray_tracing_2D</span><span class="p">(</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="n">log_level</span><span class="p">,</span>
-                <span class="n">n_frequencies_integration</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_frequencies_integration</span><span class="p">,</span>
-                <span class="o">**</span><span class="n">ray_tracing_2D_kwards</span><span class="p">,</span> <span class="n">use_cpp</span><span class="o">=</span><span class="n">use_cpp</span><span class="p">,</span> <span class="n">compile_numba</span><span class="o">=</span><span class="n">compile_numba</span><span class="p">)</span>
-
-        <span class="bp">self</span><span class="o">.</span><span class="n">use_cpp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">use_cpp</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">compile_numba</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">compile_numba</span>
-
-        <span class="c1"># As long as we use horizontal-translational invariant raytracing/ice models (2d)</span>
-        <span class="c1"># this should be fine. _n(0) is also used in _get_delta_y for air-ice raytracing</span>
-        <span class="c1">#self.n_at_surface = _n(0, self._medium.n_ice, self._medium.delta_n, self._medium.z_0)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">n_at_surface</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="o">.</span><span class="n">get_index_of_refraction</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">]))</span>
-
-        <span class="c1"># Some consitency checks...</span>
-
-        <span class="c1"># Check that `self.n_at_surface` is reasonably large to avoid a bug where the index of air</span>
-        <span class="c1"># is returned</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_at_surface</span> <span class="o">&lt;</span> <span class="mf">1.1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calculated index of refraction for ice at the ice-air boundary is </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_at_surface</span><span class="si">}</span><span class="s2"> which is to small."</span><span class="p">)</span>
-
-        <span class="c1"># `z_air_boundary`/`z_shift` describe the single, flat ice-air interface `IceModelSimple`</span>
-        <span class="c1"># assumes; `IceModelExpLayers` has no such single interface (its `z_air_boundary`/`z_shift`</span>
-        <span class="c1"># properties are only kept for backwards compatibility and don't carry the same meaning)</span>
-
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">,</span> <span class="s2">"z_air_boundary"</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="o">.</span><span class="n">z_air_boundary</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The configured ice model has `z_air_boundary != 0`. This is not supported by this raytracer!"</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">,</span> <span class="s2">"z_shift"</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="o">.</span><span class="n">z_shift</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The configured ice model has `z_shift != 0`. This is not supported by this raytracer!"</span><span class="p">)</span>
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_swap</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_dPhi</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_R</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_x1</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_x2</span> <span class="o">=</span> <span class="kc">None</span>
+
         <span class="c1"># caches for the attenuation and focusing factors. They are only valid for the current</span>
         <span class="c1"># geometry and are invalidated whenever the solutions are reset. This avoids recalculating</span>
         <span class="c1"># these (expensive) quantities if several showers/emitters are simulated at the same position</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cache_attenuation</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cache_focusing</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_medium</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">medium</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Validate a medium and install all quantities derived from it.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        medium: medium class</span>
+<span class="sd">            class describing the index-of-refraction profile, must be of type</span>
+<span class="sd">            `NuRadioMC.utilities.medium_base.IceModelSimple` (single layer) or</span>
+<span class="sd">            `NuRadioMC.utilities.medium_base.IceModelExpLayers` (multilayer)</span>
+<span class="sd">        """</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="p">(</span><span class="n">IceModelSimple</span><span class="p">,</span> <span class="n">IceModelExpLayers</span><span class="p">)):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span>
+                <span class="s2">"The analytic raytracer can only handle ice models of the type 'IceModelSimple' "</span>
+                <span class="s2">"(single layer) or 'IceModelExpLayers' (multilayer) (see NuRadioMC.utilities.medium)!"</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">"The analytic raytracer can only handle ice models of the type 'IceModelSimple' "</span>
+                <span class="s2">"(single layer) or 'IceModelExpLayers' (multilayer)"</span><span class="p">)</span>
+
+        <span class="c1"># As long as we use horizontal-translational invariant raytracing/ice models (2d)</span>
+        <span class="c1"># this should be fine. _n(0) is also used in _get_delta_y for air-ice raytracing</span>
+        <span class="c1">#n_at_surface = _n(0, medium.n_ice, medium.delta_n, medium.z_0)</span>
+        <span class="n">n_at_surface</span> <span class="o">=</span> <span class="n">medium</span><span class="o">.</span><span class="n">get_index_of_refraction</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">,</span><span class="mi">0</span><span class="p">]))</span>
+
+        <span class="c1"># Some consitency checks...</span>
+
+        <span class="c1"># Check that `n_at_surface` is reasonably large to avoid a bug where the index of air</span>
+        <span class="c1"># is returned</span>
+        <span class="k">if</span> <span class="n">n_at_surface</span> <span class="o">&lt;</span> <span class="mf">1.1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Calculated index of refraction for ice at the ice-air boundary is </span><span class="si">{</span><span class="n">n_at_surface</span><span class="si">}</span><span class="s2"> which is to small."</span><span class="p">)</span>
+
+        <span class="c1"># `z_air_boundary`/`z_shift` describe the single, flat ice-air interface `IceModelSimple`</span>
+        <span class="c1"># assumes; `IceModelExpLayers` has no such single interface (its `z_air_boundary`/`z_shift`</span>
+        <span class="c1"># properties are only kept for backwards compatibility and don't carry the same meaning)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="s2">"z_air_boundary"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">medium</span><span class="o">.</span><span class="n">z_air_boundary</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The configured ice model has `z_air_boundary != 0`. This is not supported by this raytracer!"</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="s2">"z_shift"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">medium</span><span class="o">.</span><span class="n">z_shift</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The configured ice model has `z_shift != 0`. This is not supported by this raytracer!"</span><span class="p">)</span>
+
+        <span class="c1"># `ray_tracing_2D`/`multi_layer_ray_tracing_2D` already resolve use_cpp/compile_numba</span>
+        <span class="c1"># (from None defaults and availability) and log the outcome; we just mirror the result</span>
+        <span class="c1"># here rather than resolving (and logging) it a second time.</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">medium</span><span class="p">,</span> <span class="n">IceModelSimple</span><span class="p">):</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="p">,</span> <span class="n">ray_tracing_2D</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">set_medium</span><span class="p">(</span><span class="n">medium</span><span class="p">)</span>  <span class="c1"># we stay in the same medium class, simply update</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="s2">"IceModelSimple was provided: using the single layer analytic ray tracer as the 2D raytracing module."</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span> <span class="o">=</span> <span class="n">ray_tracing_2D</span><span class="p">(</span>
+                    <span class="n">medium</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_level</span><span class="p">,</span>
+                    <span class="n">n_frequencies_integration</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_frequencies_integration</span><span class="p">,</span>
+                    <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_ray_tracing_2D_kwargs</span><span class="p">,</span> <span class="n">use_cpp</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_use_cpp</span><span class="p">,</span> <span class="n">compile_numba</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_compile_numba</span><span class="p">)</span>
+
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="p">,</span> <span class="n">multi_layer_ray_tracing_2D</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">set_medium</span><span class="p">(</span><span class="n">medium</span><span class="p">)</span>  <span class="c1"># we stay in the same medium class, simply update</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">status</span><span class="p">(</span><span class="s2">"IceModelExpLayers was provided: using the multilayer analytic ray tracer as the 2D raytracing module."</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span> <span class="o">=</span> <span class="n">multi_layer_ray_tracing_2D</span><span class="p">(</span>
+                    <span class="n">medium</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_level</span><span class="p">,</span>
+                    <span class="n">n_frequencies_integration</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_frequencies_integration</span><span class="p">,</span>
+                    <span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_ray_tracing_2D_kwargs</span><span class="p">,</span> <span class="n">use_cpp</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_use_cpp</span><span class="p">,</span> <span class="n">compile_numba</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_compile_numba</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">use_cpp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">use_cpp</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">compile_numba</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">compile_numba</span>
+
+        <span class="c1"># if all checks above pass, set medium</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span> <span class="o">=</span> <span class="n">medium</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_at_surface</span> <span class="o">=</span> <span class="n">n_at_surface</span>
+
+<div class="viewcode-block" id="ray_tracing.set_medium">
+<a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.analyticraytracing.html#NuRadioMC.SignalProp.analyticraytracing.ray_tracing.set_medium">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">set_medium</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">medium</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Update the medium in which rays are propagated.</span>
+
+<span class="sd">        Existing ray tracing solutions are invalidated (since they are only valid for the</span>
+<span class="sd">        medium they were originally calculated in); call `set_start_and_end_point` and</span>
+<span class="sd">        `find_solutions` again afterwards. Passing the same medium object as the</span>
+<span class="sd">        current one does not change (nor invalidate) anything.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        medium: medium class</span>
+<span class="sd">            class describing the index-of-refraction profile, must be of type</span>
+<span class="sd">            `NuRadioMC.utilities.medium_base.IceModelSimple` (single layer) or</span>
+<span class="sd">            `NuRadioMC.utilities.medium_base.IceModelExpLayers` (multilayer)</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">medium</span> <span class="ow">is</span> <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"medium unchanged, do not reset existing solutions"</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_apply_medium</span><span class="p">(</span><span class="n">medium</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_update_n_reflections</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reset_solutions</span><span class="p">()</span></div>
 
 
 <div class="viewcode-block" id="ray_tracing.reset_solutions">
@@ -840,7 +896,11 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_dPhi</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_R</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_cache_attenuation</span> <span class="o">=</span> <span class="p">{}</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_cache_focusing</span> <span class="o">=</span> <span class="p">{}</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_cache_focusing</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="c1"># remove the internal raytracer used for calculation of the focusing factor</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">"_r1"</span><span class="p">):</span>
+            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r1</span></div>
 
 
 <div class="viewcode-block" id="ray_tracing.set_start_and_end_point">
