@@ -126,6 +126,12 @@ jobs:
       run: |
         NuRadioMC/test/SignalProp/run_signal_test.sh
 
+    - name: "Signal propagation tests without numba (coverage of numba-compiled code)"
+      if: always()
+      run: |
+        # coverage.py cannot trace numba-compiled functions; with NUMBA_DISABLE_JIT=1 the same code runs as python
+        NUMBA_DISABLE_JIT=1 NuRadioMC/test/SignalProp/run_signal_test.sh
+
     - name: "Test Birefringence"
       if: always()
       run: |
@@ -135,6 +141,15 @@ jobs:
       if: always()
       run: |
         NuRadioReco/test/trigger_tests/run_trigger_test.sh
+
+    - name: "Test high/low and majority logic trigger functions"
+      if: always()
+      run: |
+        python NuRadioReco/test/trigger_tests/test_highLowThreshold.py
+    - name: "Test phased array trigger time does not depend on channel ids"
+      if: always()
+      run: |
+        python NuRadioReco/test/trigger_tests/test_phased_trigger_channel_ids.py
 
     - name: Upload coverage data
       if: always()
@@ -262,6 +277,11 @@ jobs:
       run: |
         python NuRadioReco/test/utilities/test_trace_utilities.py
 
+    - name: "Test bandlimited noise from spectrum"
+      if: always()
+      run: |
+        python NuRadioReco/test/channelGenericNoiseAdder/test_bandlimited_noise_from_spectrum.py
+
     - name: "Test neutrino flux models"
       if: always()
       run: |
@@ -271,6 +291,10 @@ jobs:
       if: always()
       run: |
         python NuRadioMC/test/utilities/test_Veff.py
+    - name: "Test trigger datasets of the HDF5 output writer"
+      if: always()
+      run: |
+        python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
 
     - name: "Test limit plot"
       if: always()
@@ -281,6 +305,11 @@ jobs:
       if: always()
       run: |
         python NuRadioReco/test/utilities/test_coding_helper.py
+
+    - name: "Test Fresnel refraction for signals from below"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_fresnel_factors.py
 
     - name: "Test light utilities import without heavy dependencies"
       if: always()
