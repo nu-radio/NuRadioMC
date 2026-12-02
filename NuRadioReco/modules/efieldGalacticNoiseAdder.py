@@ -86,9 +86,9 @@ class efieldGalacticNoiseAdder(channelGalacticNoiseAdder):
         local_coordinates = get_local_coordinates((site_latitude, site_longitude), station_time, self._channelGalacticNoiseAdder__n_side)
 
         # surface values as in channelGalacticNoiseAdder.run
-        n_air = medium.get_station_refractive_index(detector, station.get_id(), 0.01 * units.m, self._ice)
+        n_air = medium.get_station_n_air(detector, station.get_id(), self._ice)
         if any(field.get_position()[2] < 0 for field in station.get_electric_fields()):
-            n_ice = medium.get_station_refractive_index(detector, station.get_id(), -0.01 * units.m, self._ice)
+            n_ice = medium.get_station_n_ice_surface(detector, station.get_id(), self._ice)
         else:
             n_ice = n_air
 

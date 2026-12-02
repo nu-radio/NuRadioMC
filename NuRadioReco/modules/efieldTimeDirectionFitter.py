@@ -84,7 +84,9 @@ class efieldTimeDirectionFitter:
         times = np.array(times)
         times_error = np.array(times_error)
         positions = np.array(positions)
-        n_ice = medium.get_station_refractive_index(det, station_id, -0.01 * units.m, self.__ice_model)
+        # only neutrino fits use the ice (cosmic rays: vacuum speed of light), so air-only sites and sites without
+        # an ice model work for cosmic rays
+        n_ice = None if cosmic_ray else medium.get_station_n_ice_surface(det, station_id, self.__ice_model)
 
         from scipy import optimize as opt
 

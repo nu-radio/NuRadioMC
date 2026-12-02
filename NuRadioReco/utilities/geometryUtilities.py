@@ -329,7 +329,7 @@ def fresnel_factors_and_signal_zenith(detector, station, channel_id, zenith, ice
         Zenith angle of the incoming signal
     ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
         Ice model for the refractive index at the surface. Default: from the detector or the site
-        (see `NuRadioMC.utilities.medium.get_station_refractive_index`)
+        (see `NuRadioMC.utilities.medium.get_station_n_ice_surface`)
 
     Returns
     -------
@@ -345,15 +345,7 @@ def fresnel_factors_and_signal_zenith(detector, station, channel_id, zenith, ice
     t_theta = 1.
     t_phi = 1.
 
-    def get_n(z):
-        from NuRadioMC.utilities import medium  # not at module level: keeps this module light (see NuRadioReco.utilities)
-        return medium.get_station_refractive_index(detector, station.get_id(), z, ice_model)
-
-    def get_n_ice_surface():
-        return get_n(-0.01 * units.m)
-
-    def get_n_air():
-        return get_n(0.01 * units.m)
+    from NuRadioMC.utilities import medium  # not at module level: keeps this module light (see NuRadioReco.utilities)
 
     position = detector.get_relative_position(station.get_id(), channel_id)
     # first check case if signal comes from above
@@ -364,8 +356,8 @@ def fresnel_factors_and_signal_zenith(detector, station, channel_id, zenith, ice
                 "Consider using raytracing instead.")
 
         # is antenna below surface?
-        n_ice = get_n_ice_surface()
-        n_air = get_n_air()
+        n_ice = medium.get_station_n_ice_surface(detector, station.get_id(), ice_model)
+        n_air = medium.get_station_n_air(detector, station.get_id(), ice_model)
         zenith_antenna = get_fresnel_angle(zenith, n_ice, n_air)
         t_theta = get_fresnel_t_p(zenith, n_ice, n_air)
         t_phi = get_fresnel_t_s(zenith, n_ice, n_air)
@@ -377,7 +369,9 @@ def fresnel_factors_and_signal_zenith(detector, station, channel_id, zenith, ice
 
     elif position[2] > 0 and zenith > 0.5 * np.pi:
         # now the signal is coming from below, do we have an antenna above the surface?
-        zenith_antenna = get_fresnel_angle(zenith, n_2=get_n_air(), n_1=get_n_ice_surface())
+        zenith_antenna = get_fresnel_angle(
+            zenith, n_2=medium.get_station_n_air(detector, station.get_id(), ice_model),
+            n_1=medium.get_station_n_ice_surface(detector, station.get_id(), ice_model))
 
     if zenith_antenna is None:
         logger.warning(

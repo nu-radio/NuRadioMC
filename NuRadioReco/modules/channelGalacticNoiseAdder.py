@@ -362,7 +362,7 @@ class channelGalacticNoiseAdder:
                 f"Sun pixel: {sun_pixel}, Sun zenith: {sun_zen}, Sun azimuth: {sun_azi})"
             )
 
-        n_air = medium.get_station_refractive_index(detector, station.get_id(), 0.01 * units.m, self._ice)
+        n_air = medium.get_station_n_air(detector, station.get_id(), self._ice)
 
         channel_spectra = {}
         channel_depths = []
@@ -395,7 +395,7 @@ class channelGalacticNoiseAdder:
         # Without ice_model (begin), the surface value comes from the detector or the site default. For sites that are
         # not on the ice (auger, lofar, ska), n_ice_surf = n_air.
         if any_in_ice_channel:
-            n_ice_surf = medium.get_station_refractive_index(detector, station.get_id(), -0.01 * units.m, self._ice)
+            n_ice_surf = medium.get_station_n_ice_surface(detector, station.get_id(), self._ice)
         else:
             n_ice_surf = n_air
         for i_pixel in range(healpy.pixelfunc.nside2npix(self.__n_side)):
