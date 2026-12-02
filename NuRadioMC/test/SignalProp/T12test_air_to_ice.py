@@ -238,6 +238,22 @@ def test_single_layer_focusing_fresnel_regression():
     testing.assert_allclose(t_s, transmission_t_s_reference, rtol=1e-5, equal_nan=True)
 
 
+def test_single_layer_focusing_analytic_vs_numerical():
+    """
+    Single-layer ray tracer (python backend, southpole_simple): the analytic focusing factor of ice-to-air rays
+    (straight segment in air with the model's n_air) agrees with the numerical one for the geometries of
+    ``NuRadioMC/examples/SignalProp/E02ToAir.py``.
+    """
+    x_ice = np.array([0, 0., -149.]) * units.m
+    r = ray.ray_tracing(medium.southpole_simple(), use_cpp=False)
+    for distance in [200, 1000, 10000]:
+        r.set_start_and_end_point(x_ice, np.array([distance, 0., 100]) * units.m)
+        r.find_solutions()
+        assert r.get_number_of_solutions() == 1, distance
+        testing.assert_allclose(r.get_focusing(0, analytic=True), r.get_focusing(0, analytic=False), rtol=5e-5,
+                                err_msg=f"distance {distance} m")
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_") and callable(test):
