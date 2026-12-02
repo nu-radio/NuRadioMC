@@ -1178,7 +1178,7 @@
                 <span class="n">freqs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">freqs</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">frequency</span><span class="p">[</span><span class="o">~</span><span class="n">det_mask</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">frequency</span><span class="p">[</span><span class="o">~</span><span class="n">det_mask</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="n">n_freqs</span> <span class="o">//</span> <span class="mi">2</span><span class="p">))</span>
 
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Frequency vector for attenuation calculation: </span><span class="si">{}</span><span class="s2">"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">freqs</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"Frequency vector for attenuation calculation: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">freqs</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">freqs</span>
 
 
