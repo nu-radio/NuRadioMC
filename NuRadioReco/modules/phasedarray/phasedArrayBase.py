@@ -11,9 +11,9 @@ from NuRadioReco.modules.analogToDigitalConverter import analogToDigitalConverte
 logger = logging.getLogger('NuRadioReco.PhasedArrayTriggerBase')
 cspeed = constants.c * units.m / units.s
 
-main_low_angle = np.deg2rad(-55.0)
+main_low_angle = np.deg2rad(60.0)
 main_high_angle = -1.0 * main_low_angle
-default_angles = np.arcsin(np.linspace(np.sin(main_low_angle), np.sin(main_high_angle), 11))
+default_angles = np.arcsin(np.linspace(np.sin(main_low_angle), np.sin(main_high_angle), 12))
 
 class PhasedArrayBase():
     """
@@ -374,6 +374,7 @@ class PhasedArrayBase():
             threshold=60 * units.mV,
             triggered_channels=None,
             phasing_angles=default_angles,
+            beam_delays=None,
             ref_index=1.75,
             apply_digitization=False,
             adc_kwargs=dict(
@@ -480,10 +481,14 @@ class PhasedArrayBase():
         triggered_channels = np.array(list(traces.keys()))
 
         time_step = 1.0 / adc_sampling_frequency
-        beam_rolls = self.calculate_time_delays(
-            station, det, triggered_channels,
-            phasing_angles, ref_index=ref_index,
-            sampling_frequency=adc_sampling_frequency)
+
+        if beam_delays is None:
+            beam_rolls = self.calculate_time_delays(
+                station, det, triggered_channels,
+                phasing_angles, ref_index=ref_index,
+                sampling_frequency=adc_sampling_frequency)
+        else:
+            beam_rolls = beam_delays
 
         phased_traces = self.phase_signals(traces, beam_rolls, adc_output=adc_output, saturation_bits=saturation_bits)
 

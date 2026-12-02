@@ -26,8 +26,8 @@ def deserialize(triggers_pkl):
             trigger  = EnvelopePhasedTrigger(None, None, None, None)
         elif trigger_type == 'digital_envelope_phased':
             trigger  = DigitalEnvelopePhasedTrigger(None, None, None, None)
-        elif trigger_type == 'rnog_surface_trigger':
-            trigger = RNOGSurfaceTrigger(None, None, None, None)
+        elif trigger_type == 'diode_trigger':
+            trigger = DiodeTrigger(None, None, None, None)
         else:
             raise ValueError("unknown trigger type")
 
@@ -347,7 +347,7 @@ class SimpleThresholdTrigger(Trigger):
 class EnvelopePhasedTrigger(Trigger):
 
     def __init__(self, name, threshold_factor, power_mean, power_std,
-                 triggered_channels=None, phasing_angles=None, trigger_delays=None,
+                 triggered_channels=None, phasing_angles=None, beam_delays=None, trigger_delays=None,
                  output_passband=(None, None), pre_trigger_times=55 * units.ns):
         """
         initialize trigger class
@@ -369,6 +369,8 @@ class EnvelopePhasedTrigger(Trigger):
             default: None, i.e. all channels
         phasing_angles: array of floats or None
             the angles for each beam
+        beam_delays: array of dict of ints or None
+            the delays applied to each channel instead of using phasing angles
         trigger_delays: dictionary
             the delays for the channels that have caused a trigger.
             If there is no trigger, it's an empty dictionary
@@ -385,6 +387,7 @@ class EnvelopePhasedTrigger(Trigger):
         Trigger.__init__(self, name, triggered_channels, 'analog_envelope_phased', pre_trigger_times=pre_trigger_times)
         self._triggered_channels = triggered_channels
         self._phasing_angles = phasing_angles
+        self._beam_delays = beam_delays
         self._threshold_factor = threshold_factor
         self._power_mean = power_mean
         self._power_std = power_std
@@ -394,7 +397,7 @@ class EnvelopePhasedTrigger(Trigger):
 class DigitalEnvelopePhasedTrigger(Trigger):
 
     def __init__(self, name, threshold, trigger_channels=None,
-                  phasing_angles=None, trigger_delays=None,
+                  phasing_angles=None, beam_delays=None, trigger_delays=None,
                   maximum_amps=None, pre_trigger_times=55 * units.ns):
         """
         initialize trigger class
@@ -416,6 +419,8 @@ class DigitalEnvelopePhasedTrigger(Trigger):
             default: None, i.e. all channels
         phasing_angles: array of floats or None
             the angles for each beam
+        beam_delays: array of dict of ints or None
+            the delays applied to each channel instead of using phasing_angles
         trigger_delays: dictionary
             the delays for the channels that have caused a trigger.
             If there is no trigger, it's an empty dictionary
@@ -426,6 +431,7 @@ class DigitalEnvelopePhasedTrigger(Trigger):
         Trigger.__init__(self, name, trigger_channels, 'digital_envelope_phased', pre_trigger_times=pre_trigger_times)
         self._trigger_channels = trigger_channels
         self._phasing_angles = phasing_angles
+        self._beam_delays = beam_delays
         self._threshold = threshold
         self._trigger_delays = trigger_delays
         self._maximum_amps = maximum_amps
@@ -436,7 +442,7 @@ class SimplePhasedTrigger(Trigger):
     def __init__(self, name, threshold, channels=None, secondary_channels=None,
                  primary_angles=None, secondary_angles=None,
                  trigger_delays=None, sec_trigger_delays=None,
-                 window_size=None, step_size=None,
+                 beam_delays=None, window_size=None, step_size=None,
                  maximum_amps=None, pre_trigger_times=55 * units.ns
                 ):
         """
@@ -457,6 +463,8 @@ class SimplePhasedTrigger(Trigger):
             the angles for each subbeam of the primary phasing
         secondary_angles: array of floats or None
             the angles for each subbeam of the secondary phasing
+        beam_delays: array of dict of int
+            the beam delays used instead of calculating on-the-fly from angles
         trigger_delays: dictionary
             the delays for the primary channels that have caused a trigger.
             If there is no trigger, it's an empty dictionary
@@ -481,6 +489,7 @@ class SimplePhasedTrigger(Trigger):
         self._primary_angles = primary_angles
         self._secondary_channels = secondary_channels
         self._secondary_angles = secondary_angles
+        self._beam_delays = beam_delays
         self._threshold = threshold
         self._trigger_delays = trigger_delays
         self._sec_trigger_delays = sec_trigger_delays
@@ -605,11 +614,11 @@ class EnvelopeTrigger(Trigger):
         self._number_of_coincidences = number_of_coincidences
         self._coinc_window = channel_coincidence_window
 
-class RNOGSurfaceTrigger(Trigger):
+class DiodeTrigger(Trigger):
 
     def __init__(self, name, threshold, number_of_coincidences=1,
                  channel_coincidence_window=60*units.ns, channels=[13, 16, 19],
-                 temperature=250*units.kelvin, Vbias=2*units.volt, pre_trigger_times=55 * units.ns):
+                 pre_trigger_times=55 * units.ns):
         """
         initialize trigger class
 
@@ -638,9 +647,7 @@ class RNOGSurfaceTrigger(Trigger):
             if only a float is given, the same pre_trigger_time is used for all channels
 
         """
-        Trigger.__init__(self, name, channels, 'rnog_surface_trigger', pre_trigger_times=pre_trigger_times)
+        Trigger.__init__(self, name, channels, 'diode_trigger', pre_trigger_times=pre_trigger_times)
         self._threshold = threshold
         self._number_of_coincidences = number_of_coincidences
         self._coinc_window = channel_coincidence_window
-        self._temperature = temperature
-        self._Vbias = Vbias
