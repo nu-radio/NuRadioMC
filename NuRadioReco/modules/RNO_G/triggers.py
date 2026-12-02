@@ -173,7 +173,7 @@ class rnogFlowerHiLoTrigger:
     def begin(self):
         self.trigger_sim.begin()
 
-    def run(self, evt, station, det, threshold_high, threshold_low, triggered_channels=RNOG_PA_CHANNELS, trigger_name="RNOG-FLOWER-HILO", pre_tigger_time=250*units.ns):
+    def run(self, evt, station, det, threshold_high, threshold_low, triggered_channels=RNOG_PA_CHANNELS, trigger_name="RNOG-FLOWER-HILO", pre_trigger_time=250*units.ns):
         '''
         Parameters
         ----------
@@ -199,7 +199,7 @@ class rnogFlowerHiLoTrigger:
                              high_low_window=(1/.472)*6*units.ns, coinc_window=(1/.472)*20*units.ns,
                              number_concidences=2, trigger_adc=True, trigger_name=trigger_name,
                              threshold_high=threshold_high, threshold_low=threshold_low,
-                             step=4, align_strides_to_start=True, pre_trigger_time=pre_tigger_time
+                             step=4, align_strides_to_start=True, pre_trigger_time=pre_trigger_time
                              )
         return triggered
 
