@@ -1373,8 +1373,9 @@ class ray_tracing_2D():
 
                 attenuation_factor_segment = np.ones_like(frequency)
                 attenuation_factor_segment[mask] = np.interp(frequency[mask], freqs, attenuation_factor_segment_tmp)
-                self.__logger.info("calculating attenuation from ({:.0f}, {:.0f}) to ({:.0f}, {:.0f}) = ({:.0f}, {:.0f}) =  a factor {}".format(
-                    x1[0], x1[1], x2[0], x2[1], x2_mirrored[0], x2_mirrored[1],  attenuation_factor_segment))
+                self.__logger.info(
+                    "calculating attenuation from (%.0f, %.0f) to (%.0f, %.0f) = (%.0f, %.0f) =  a factor %s",
+                    x1[0], x1[1], x2[0], x2[1], x2_mirrored[0], x2_mirrored[1], attenuation_factor_segment)
 
             iF = len(frequency) // 3
             output += "adding attenuation for path segment {:d} -> {:.2g} at {:.0f} MHz, ".format(
