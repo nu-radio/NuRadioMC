@@ -61,8 +61,10 @@ class correlationDirectionFitter:
         det: Detector
             The detector description
         n_index: float, optional
-            the index of refraction. Default: the station's refractive index at the mean depth of the
-            channels in ``channel_pairs`` (see `NuRadioMC.utilities.medium.get_station_refractive_index`)
+            the index of refraction for the signal propagation between the antennas. Default: the station's air
+            value (`NuRadioMC.utilities.medium.get_station_n_air`) if ``ZenLim`` lies above the horizon (signal
+            from above, fitted with the in-air zenith), else the refractive index at the mean depth of the
+            channels in ``channel_pairs`` (`NuRadioMC.utilities.medium.get_station_refractive_index`)
         ZenLim: 2-dim array/list of floats (default: [0 * units.deg, 90 * units.deg])
             the zenith angle limits for the fit
         AziLim: 2-dim array/list of floats (default: [0 * units.deg, 360 * units.deg])
@@ -157,8 +159,11 @@ class correlationDirectionFitter:
         positions_pairs = [[det.get_relative_position(station_id, channel_pairs[0][0]), det.get_relative_position(station_id, channel_pairs[0][1])],
                            [det.get_relative_position(station_id, channel_pairs[1][0]), det.get_relative_position(station_id, channel_pairs[1][1])]]
         if n_index is None:
-            z_mean = np.mean([position[2] for pair in positions_pairs for position in pair])
-            n_index = medium.get_station_refractive_index(det, station_id, z_mean, self.__ice_model)
+            if ZenLim[1] <= 90 * units.deg:
+                n_index = medium.get_station_n_air(det, station_id, self.__ice_model)
+            else:
+                z_mean = np.mean([position[2] for pair in positions_pairs for position in pair])
+                n_index = medium.get_station_refractive_index(det, station_id, z_mean, self.__ice_model)
         sampling_rate = station.get_channel(channel_pairs[0][0]).get_sampling_rate()  # assume that channels have the same sampling rate
         trace_start_time_pairs = [[station.get_channel(channel_pairs[0][0]).get_trace_start_time(), station.get_channel(channel_pairs[0][1]).get_trace_start_time()],
                                   [station.get_channel(channel_pairs[1][0]).get_trace_start_time(), station.get_channel(channel_pairs[1][1]).get_trace_start_time()]]
