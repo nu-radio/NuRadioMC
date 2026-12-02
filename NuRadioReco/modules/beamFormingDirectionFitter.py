@@ -16,8 +16,6 @@ from NuRadioMC.utilities import medium
 
 
 electricFieldBandPassFilter = NuRadioReco.modules.electricFieldBandPassFilter.electricFieldBandPassFilter()
-voltageToEfieldConverterPerChannel = NuRadioReco.modules.voltageToEfieldConverterPerChannel.voltageToEfieldConverterPerChannel()
-voltageToEfieldConverterPerChannel.begin()
 
 
 def get_array_of_channels(station, det, zenith, azimuth, polarization, n_index=None, ice_model=None):
@@ -103,6 +101,8 @@ class beamFormingDirectionFitter:
         self.__debug = None
         self.__ice_model = None
         self.logger = logging.getLogger("NuRadioReco.beamFormingDirectionFitter")
+        # own instance: begin() sets its ice model, which must not change other fitters
+        self.__voltage_to_efield = NuRadioReco.modules.voltageToEfieldConverterPerChannel.voltageToEfieldConverterPerChannel()
         self.begin()
 
     def begin(self, debug=False, log_level=logging.NOTSET, ice_model=None):
@@ -122,7 +122,7 @@ class beamFormingDirectionFitter:
         self.logger.setLevel(log_level)
         self.__debug = debug
         self.__ice_model = ice_model
-        voltageToEfieldConverterPerChannel.begin(ice_model=ice_model)
+        self.__voltage_to_efield.begin(ice_model=ice_model)
 
     @register_run()
     def run(self, evt, station, det, polarization, n_index=None, channels=None, ZenLim=None,
@@ -173,7 +173,7 @@ class beamFormingDirectionFitter:
             station.set_parameter(stnp.zenith, zenith)
             station.set_parameter(stnp.azimuth, azimuth)
             station.set_electric_fields([])     # resets EFields, necessary
-            voltageToEfieldConverterPerChannel.run(evt, station, det, pol=polarization)  # Antenna response
+            self.__voltage_to_efield.run(evt, station, det, pol=polarization)  # Antenna response
             electricFieldBandPassFilter.run(evt, station, det, passband=[120 * units.MHz, 300 * units.MHz], filter_type='butterabs')
 
             Efields_object = get_array_of_channels(
