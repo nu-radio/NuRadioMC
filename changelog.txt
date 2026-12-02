@@ -50,6 +50,15 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   options for the models of the RNO-G multimessenger figure and no side effects on import (no data loading, no change of
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
+- New helpers in `NuRadioMC.utilities.medium` for the refractive index at a station: `medium.get_station_ice_model`
+  (ice model from an explicit argument, the detector, or the site default `medium.SITE_ICE_MODELS`:
+  greenland_3exp_timing_2025 for Summit/Greenland, southpole_2015, mooresbay_simple; error for other in-ice sites),
+  `medium.get_refractive_index` / `medium.get_station_refractive_index` (n(z) of the model; above the surface the
+  model's air layer or the site's air value), `medium.get_station_n_air` / `medium.get_station_n_ice_surface` (just
+  above / below the surface) and `medium.get_n_air` (`medium_base.N_AIR_SEA_LEVEL` = 1.00027 scaled to
+  the site elevation of ``NuRadioReco/detector/coordinates.json``, e.g. Auger 1.000222; measured `medium.N_AIR_SUMMIT`
+  at Summit).
+
 bugfixes:
 - `ray_tracing.get_time_difference_plane_wave` no longer raises a ZeroDivisionError for a vertical plane wave (zenith 0).
   The zenith angle is the one in air at the surface (ray parameter p = n_air * sin(zenith), n_air of the model's air layer).

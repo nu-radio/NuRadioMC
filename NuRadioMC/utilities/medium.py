@@ -10,8 +10,10 @@ from NuRadioMC.utilities import medium_base
 import numpy as np
 import os
 from NuRadioReco.utilities import units
+import NuRadioReco
 
 import functools
+import json
 
 logger = medium_base.logger
 
@@ -519,3 +521,247 @@ class greenland_3exp_timing_2025(medium_base.IceModelContinuousExpLayers):
             n_air_surface = N_AIR_SUMMIT,
             air_scale_height = AIR_SCALE_HEIGHT_SUMMIT
         )
+
+
+#: Default ice model per detector site (lower-case site name as returned by ``Detector.get_site``),
+#: used by `get_station_ice_model` when neither the caller nor the detector provides one.
+SITE_ICE_MODELS = {
+    'summit': 'greenland_3exp_timing_2025',
+    'greenland': 'greenland_3exp_timing_2025',
+    'southpole': 'southpole_2015',
+    'sp': 'southpole_2015',
+    'mooresbay': 'mooresbay_simple',
+}
+
+#: Sites without ice: the antennas are in air (`get_station_ice_model` returns None).
+AIR_SITES = ('lofar', 'auger', 'ska')
+
+#: Measured refractive index of air at the surface per site; overrides the elevation scaling in `get_n_air`.
+SITE_N_AIR = {
+    'summit': N_AIR_SUMMIT,
+    'greenland': N_AIR_SUMMIT,
+}
+
+#: Site names that ``NuRadioReco/detector/coordinates.json`` lists under another name.
+_SITE_ALIASES = {'greenland': 'summit', 'sp': 'southpole'}
+
+
+@functools.lru_cache(maxsize=None)
+def _get_site_elevations():
+    path = os.path.join(os.path.dirname(NuRadioReco.__file__), 'detector', 'coordinates.json')
+    with open(path) as f:
+        return {site: coords['elevation'] * units.m for site, coords in json.load(f).items()}
+
+
+def get_n_air(site):
+    """
+    Returns the refractive index of air at the surface of a site.
+
+    Measured values (`SITE_N_AIR`) take precedence. Otherwise the sea-level value ``medium_base.N_AIR_SEA_LEVEL`` (1.00027)
+    is scaled to the site elevation (``NuRadioReco/detector/coordinates.json``, as ``Detector.get_site_elevation``)
+    with the exponential atmosphere of `NuRadioMC.utilities.medium_base.exponential_air_layer`:
+    n = 1 + (N_AIR_SEA_LEVEL - 1) * exp(-elevation / AIR_SCALE_HEIGHT_DEFAULT). This ignores the site temperature,
+    so it underestimates n - 1 at cold sites (Summit: 1.81e-4 instead of the measured 2.14e-4).
+    Sites without a known elevation (also an empty or missing site name, None) get the sea-level value.
+
+    Parameters
+    ----------
+    site: str or None
+        Site name (case insensitive), e.g. from ``Detector.get_site``
+
+    Returns
+    -------
+    n_air: float
+    """
+    site = (site or "").lower()
+    if site in SITE_N_AIR:
+        return SITE_N_AIR[site]
+
+    elevation = _get_site_elevations().get(_SITE_ALIASES.get(site, site), 0)
+    return 1 + (medium_base.N_AIR_SEA_LEVEL - 1) * np.exp(-elevation / medium_base.AIR_SCALE_HEIGHT_DEFAULT)
+
+
+@functools.lru_cache(maxsize=None)
+def _get_cached_ice_model(name):
+    return get_ice_model(name)
+
+
+def get_station_ice_model(det, station_id, ice_model=None):
+    """
+    Returns the ice model for a station.
+
+    The model is taken, in this order, from:
+
+    1. the argument ``ice_model`` (name of a model in this module, or a `NuRadioMC.utilities.medium_base.IceModel` object),
+    2. the detector, if it provides ``get_ice_model(station_id)`` and a model is attached to the station,
+    3. the default model of the station's site (`SITE_ICE_MODELS`).
+
+    Parameters
+    ----------
+    det: Detector
+        Detector description; uses ``det.get_site(station_id)`` and, if present, ``det.get_ice_model(station_id)``
+    station_id: int
+        Station id
+    ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+        Overrides the detector and site defaults
+
+    Returns
+    -------
+    ice_model: `NuRadioMC.utilities.medium_base.IceModel` or None
+        None for sites without ice (`AIR_SITES`). Shared between calls when resolved by name (see Warnings).
+
+    Raises
+    ------
+    ValueError
+        If no model is given and the site has no default (e.g. "simulation", an empty or unknown site)
+
+    Warnings
+    --------
+    **Do not modify the returned model.** Models resolved by name (a string ``ice_model`` or the site default)
+    are cached: every call returns the same object, shared by all modules and stations in the process. Changing
+    it (e.g. ``_set_params``, ``add_reflective_bottom``, setting attributes) silently changes the refractive
+    index used everywhere afterwards. For a modified model, create your own (`get_ice_model`) and pass it
+    as ``ice_model``.
+    """
+    if isinstance(ice_model, str):
+        return _get_cached_ice_model(ice_model)
+    if ice_model is not None:
+        return ice_model
+
+    if hasattr(det, "get_ice_model"):
+        try:
+            det_ice_model = det.get_ice_model(station_id)
+        except KeyError:
+            det_ice_model = None  # no model attached to this station
+        if det_ice_model is not None:
+            return det_ice_model
+
+    site = (det.get_site(station_id) or "").lower()
+    if site in AIR_SITES:
+        return None
+    if site not in SITE_ICE_MODELS:
+        raise ValueError(
+            f"No default ice model for site '{site}' (station {station_id}). "
+            f"Pass an ice model explicitly (`ice_model`, e.g. one of {sorted(set(SITE_ICE_MODELS.values()))}).")
+
+    return _get_cached_ice_model(SITE_ICE_MODELS[site])
+
+
+def _has_air_layer(ice_model):
+    # Air layers built by `NuRadioMC.utilities.medium_base.exponential_air_layer` (IceModelContinuousExpLayers,
+    # IceModelExpLayers.from_IceModel) are physical; other layer definitions may carry an n ~ 1 placeholder.
+    return isinstance(ice_model, medium_base.IceModelExpLayers) and any(
+        layer.get("region") == "air" for layer in ice_model.layers)
+
+
+def get_refractive_index(z, ice_model, site):
+    """
+    Returns the refractive index at height ``z`` of a station.
+
+    Below the surface (``z <= ice_model.z_air_boundary``), this is the ice model's n(z). Above it, the model's
+    air layer if it has a physical one (built by
+    `NuRadioMC.utilities.medium_base.exponential_air_layer`), else the site's air value (`get_n_air`);
+    most ice models themselves return n = 1 in air.
+
+    Parameters
+    ----------
+    z: float
+        Height relative to the surface (negative: in the ice)
+    ice_model: `NuRadioMC.utilities.medium_base.IceModel` or None
+        Ice model, e.g. from `get_station_ice_model`. None means no ice (air everywhere).
+    site: str
+        Site name, used for the air value
+
+    Returns
+    -------
+    n: float
+    """
+    if ice_model is None:
+        return get_n_air(site)
+
+    if z > ice_model.z_air_boundary and not _has_air_layer(ice_model):
+        return get_n_air(site)
+
+    return float(ice_model.get_index_of_refraction(np.array([0, 0, z])))
+
+
+def get_station_refractive_index(det, station_id, z, ice_model=None):
+    """
+    Returns the refractive index at height ``z`` of a station.
+
+    Combines `get_station_ice_model` and `get_refractive_index`. If the station's site has no default ice model
+    (e.g. "simulation") and none is given, the site's air value (`get_n_air`) is returned above the surface
+    (``z > 0``); below it, the `ValueError` of `get_station_ice_model` is raised.
+
+    Parameters
+    ----------
+    det: Detector
+        Detector description (see `get_station_ice_model`)
+    station_id: int
+        Station id
+    z: float
+        Height relative to the surface (negative: in the ice)
+    ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+        Overrides the detector and site defaults
+
+    Returns
+    -------
+    n: float
+    """
+    site = det.get_site(station_id)
+    try:
+        station_ice_model = get_station_ice_model(det, station_id, ice_model)
+    except ValueError:
+        if z > 0:
+            return get_n_air(site)
+        raise
+
+    return get_refractive_index(z, station_ice_model, site)
+
+
+def get_station_n_air(det, station_id, ice_model=None):
+    """
+    Returns the refractive index of air at the surface of a station (`get_station_refractive_index` at z = +1 cm).
+
+    Needs no ice model for sites without a default (e.g. "simulation"): then the site's air value (`get_n_air`).
+
+    Parameters
+    ----------
+    det: Detector
+        Detector description (see `get_station_ice_model`)
+    station_id: int
+        Station id
+    ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+        Overrides the detector and site defaults
+
+    Returns
+    -------
+    n_air: float
+    """
+    return get_station_refractive_index(det, station_id, 0.01 * units.m, ice_model)
+
+
+def get_station_n_ice_surface(det, station_id, ice_model=None):
+    """
+    Returns the refractive index of the ice at the surface of a station (`get_station_refractive_index` at
+    z = -1 cm). For sites without ice (`AIR_SITES`), this is the air value.
+
+    Parameters
+    ----------
+    det: Detector
+        Detector description (see `get_station_ice_model`)
+    station_id: int
+        Station id
+    ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+        Overrides the detector and site defaults
+
+    Returns
+    -------
+    n_ice_surface: float
+
+    Raises
+    ------
+    ValueError
+        If no model is given and the station's site has no default (see `get_station_ice_model`)
+    """
+    return get_station_refractive_index(det, station_id, -0.01 * units.m, ice_model)
