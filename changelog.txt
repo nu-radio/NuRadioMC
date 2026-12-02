@@ -59,6 +59,32 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   the site elevation of ``NuRadioReco/detector/coordinates.json``, e.g. Auger 1.000222; measured `medium.N_AIR_SUMMIT`
   at Summit).
 
+- Replaced the legacy `NuRadioReco.utilities.ice.get_refractive_index` (n = 1.3 at any depth in ice, n = 1.000293 in air;
+  now deprecated) by the ice models of `NuRadioMC.utilities.medium` (helpers above).
+  voltageToEfieldConverter, efieldToVoltageConverter, beamFormingDirectionFitter, templateDirectionFitter,
+  efieldTimeDirectionFitter (new `ice_model` argument in `begin`), channel/efieldGalacticNoiseAdder and
+  `geometryUtilities.fresnel_factors_and_signal_zenith` / `signal_processing.get_efield_antenna_factor` (new `ice_model`
+  argument) use them. This changes outputs: e.g. surface n at Summit 1.3 -> 1.272, n at -100 m 1.3 -> 1.743,
+  n in air 1.000293 -> `medium.get_n_air` (e.g. Auger 1.000222, Summit 1.000214).
+  beamFormingDirectionFitter uses its `n_index` argument (was ignored, n = 1.353 was hard-coded).
+  `fresnel_factors_and_signal_zenith` uses the site air instead of n = 1; impulsiveSignalReconstructor (`n_index` default
+  and refraction into air) and voltageToAnalyticEfieldConverter (time shifts, new `ice_model` argument in `begin`) use
+  the station's refractive index. New `ice_model` argument also in voltageToEfieldConverterPerChannel(Group),
+  efieldToVoltageConverterPerEfield, neutrino3DVertexReconstructor, iftElectricFieldReconstructor (`begin`) and
+  `signal_processing.get_channel_voltage_from_efield`; efieldToVoltageConverter and beamFormingDirectionFitter pass
+  theirs on to the Fresnel factors. New `NuRadioReco.utilities.constants.n_air_sea_level` (1.00027, also
+  `medium_base.N_AIR_SEA_LEVEL`) replaces the 1.000293 / 1.000292 defaults of `get_time_delay_from_direction`,
+  `analytic_plane_wave_fit`, `interfere_traces_plane` and `get_dt_correlation`. Without
+  `n_index` (was None, which raised a TypeError), correlationDirectionFitter uses for `ZenLim` above the horizon and
+  in-ice channels the delays of a plane wave refracted at the surface (`ray_tracing.get_time_difference_plane_wave`;
+  single-layer models and multilayer models with an air layer), else straight paths with the air value (from above) or n at the mean channel depth (from below); sphericalWaveFitter
+  uses n at the mean channel depth (new `ice_model` argument in `begin`). The defaults n_2 = 1.3 and n_1 = 1 of the
+  `geometryUtilities` Fresnel functions (`get_fresnel_angle`, `get_fresnel_t_p/t_s/r_p/r_s`) are deprecated: pass both
+  refractive indices. In-ice values at sites without a default ice model ("simulation" or an empty site name, e.g.
+  ``dummy_detector.json``, ``arianna_detector_200.json``) raise a `ValueError` asking for an `ice_model`
+  (`ice.get_refractive_index` returned 1.3); values in air and the cosmic-ray fits of templateDirectionFitter and
+  efieldTimeDirectionFitter need none.
+
 bugfixes:
 - `ray_tracing.get_time_difference_plane_wave` no longer raises a ZeroDivisionError for a vertical plane wave (zenith 0).
   The zenith angle is the one in air at the surface (ray parameter p = n_air * sin(zenith), n_air of the model's air layer).
