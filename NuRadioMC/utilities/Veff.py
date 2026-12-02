@@ -812,15 +812,13 @@ def get_Veff_Aeff_array(data):
                 f"The files {duplicates} appear more than once in the same energy and zenith bin (e.g. `data` "
                 "concatenated from several `get_Veff_Aeff` calls on the same files); each file can enter only once.")
 
-        # all trigger names of the files in this bin (files can have different triggers when `data` joins the
-        # results of several `get_Veff_Aeff` calls with other trigger combinations)
-        triggernames = set()
-        for d in entries:
-            triggernames.update(d[veff_aeff])
-
-        for triggername in triggernames:
-            # only the files that contain this trigger contribute to its counts and exposure
+        for triggername in utrigger_names:
+            # only the files that contain this trigger contribute to its counts and exposure (files can have
+            # different triggers when `data` joins the results of several `get_Veff_Aeff` calls)
             with_trigger = [d for d in entries if triggername in d[veff_aeff]]
+            if not with_trigger:
+                continue
+
             counts = sum(d[veff_aeff][triggername][2] for d in with_trigger)
             exposure = sum(d['n_events'] / d['volume_proj_area'] for d in with_trigger)
             output[iE, iT, get_index(triggername, utrigger_names)] = get_veff_output(1, counts, exposure)
