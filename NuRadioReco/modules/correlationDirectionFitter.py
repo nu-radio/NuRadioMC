@@ -2,6 +2,7 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 from NuRadioReco.modules.base.module import register_run
 from scipy import signal, fftpack
 import matplotlib.pyplot as plt
+import copy
 import numpy as np
 from NuRadioReco.utilities import geometryUtilities as geo_utl
 from NuRadioReco.utilities import units
@@ -11,6 +12,34 @@ from NuRadioReco.framework.parameters import electricFieldParameters as efp
 import scipy.optimize as opt
 from radiotools import helper as hp
 import logging
+
+
+def _get_plane_wave_tracers(ice_model, n_air, positions_pairs):
+    """
+    Ray tracers set up for the plane-wave time delays of each channel pair (second minus first channel).
+
+    `ray_tracing.get_time_difference_plane_wave` needs a multilayer model: single-layer models are converted
+    with an air layer of the station's air value.
+    """
+    from NuRadioMC.SignalProp import analyticraytracing  # only needed for this default (heavy import)
+    from NuRadioMC.utilities import medium_base
+
+    if not isinstance(ice_model, medium_base.IceModelExpLayers):
+        if not isinstance(ice_model, medium_base.IceModelSimple):
+            raise ValueError(
+                f"The default n_index of correlationDirectionFitter needs a single- or multilayer exponential ice "
+                f"model, got {type(ice_model).__name__}; pass n_index.")
+        ice_model = copy.copy(ice_model)  # do not change the (possibly shared) model
+        ice_model.reflection = None  # not supported by from_IceModel, irrelevant for rays from the surface
+        ice_model = medium_base.IceModelExpLayers.from_IceModel(ice_model, n_air_surface=n_air)
+
+    tracers = []
+    for pos_first, pos_second in positions_pairs:
+        tracer = analyticraytracing.ray_tracing(ice_model)
+        # without the swap (deeper point first), the result is t(x1) - t(x2)
+        tracer.set_start_and_end_point(pos_second, pos_first, autoswap=False)
+        tracers.append(tracer)
+    return tracers
 
 
 class correlationDirectionFitter:
@@ -61,10 +90,12 @@ class correlationDirectionFitter:
         det: Detector
             The detector description
         n_index: float, optional
-            the index of refraction for the signal propagation between the antennas. Default: the station's air
-            value (`NuRadioMC.utilities.medium.get_station_n_air`) if ``ZenLim`` lies above the horizon (signal
-            from above, fitted with the in-air zenith), else the refractive index at the mean depth of the
-            channels in ``channel_pairs`` (`NuRadioMC.utilities.medium.get_station_refractive_index`)
+            The index of refraction for a straight signal path between the antennas. Default (None): from the
+            station's ice model (see `begin`). If ``ZenLim`` lies above the horizon and all channels are in the
+            ice, the time delays of a plane wave refracted at the surface (zenith in air; see
+            `NuRadioMC.SignalProp.analyticraytracing.ray_tracing.get_time_difference_plane_wave`); else straight
+            paths with the air value (``ZenLim`` above the horizon) or the refractive index at the mean depth of
+            the channels.
         ZenLim: 2-dim array/list of floats (default: [0 * units.deg, 90 * units.deg])
             the zenith angle limits for the fit
         AziLim: 2-dim array/list of floats (default: [0 * units.deg, 360 * units.deg])
@@ -89,15 +120,9 @@ class correlationDirectionFitter:
 
             zenith = angles[0]
             azimuth = angles[1]
-            times = []
-
-            for pos in positions:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index),
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)]
-                times.append(tmp)
-
-            delta_t_02 = times[0][1] - times[0][0]
-            delta_t_13 = times[1][1] - times[1][0]
+            if plane_wave_tracers is not None and not 0 <= zenith <= 0.5 * np.pi:
+                return np.inf  # refracted plane waves only from above (fmin may step outside ZenLim)
+            delta_t_02, delta_t_13 = get_pair_delays(zenith, azimuth, positions)
             # take different trace start times into account
             delta_t_02 -= (trace_start_times[0][1] - trace_start_times[0][0])
             delta_t_13 -= (trace_start_times[1][1] - trace_start_times[1][0])
@@ -129,15 +154,12 @@ class correlationDirectionFitter:
 
             zenith = angles[0]
             azimuth = angles[1]
-            times = []
+            if plane_wave_tracers is not None and not 0 <= zenith <= 0.5 * np.pi:
+                return np.inf  # refracted plane waves only from above (fmin may step outside ZenLim)
+            delays = get_pair_delays(zenith, azimuth, positions)
 
-            for pos in positions:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index) * sampling_rate,
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index) * sampling_rate]
-                times.append(tmp)
-
-            delta_t_02 = (times[0][1] + trace_start_times[0][1] * sampling_rate) - (times[0][0] + trace_start_times[0][0] * sampling_rate)
-            delta_t_13 = (times[1][1] + trace_start_times[1][1] * sampling_rate) - (times[1][0] + trace_start_times[1][0] * sampling_rate)
+            delta_t_02 = (delays[0] + trace_start_times[0][1] - trace_start_times[0][0]) * sampling_rate
+            delta_t_13 = (delays[1] + trace_start_times[1][1] - trace_start_times[1][0]) * sampling_rate
 
             if delta_t_02 < 0:
                 pos_02 = int(delta_t_02 + corr_02_fft.shape[0])
@@ -158,12 +180,26 @@ class correlationDirectionFitter:
         station_id = station.get_id()
         positions_pairs = [[det.get_relative_position(station_id, channel_pairs[0][0]), det.get_relative_position(station_id, channel_pairs[0][1])],
                            [det.get_relative_position(station_id, channel_pairs[1][0]), det.get_relative_position(station_id, channel_pairs[1][1])]]
+        plane_wave_tracers = None
         if n_index is None:
-            if ZenLim[1] <= 90 * units.deg:
-                n_index = medium.get_station_n_air(det, station_id, self.__ice_model)
+            z_channels = [position[2] for pair in positions_pairs for position in pair]
+            if ZenLim[1] > 90 * units.deg:
+                n_index = medium.get_station_refractive_index(det, station_id, np.mean(z_channels), self.__ice_model)
             else:
-                z_mean = np.mean([position[2] for pair in positions_pairs for position in pair])
-                n_index = medium.get_station_refractive_index(det, station_id, z_mean, self.__ice_model)
+                ice_model = medium.get_station_ice_model(det, station_id, self.__ice_model)
+                if ice_model is not None and max(z_channels) <= 0:
+                    plane_wave_tracers = _get_plane_wave_tracers(
+                        ice_model, medium.get_station_n_air(det, station_id, ice_model), positions_pairs)
+                else:
+                    n_index = medium.get_station_n_air(det, station_id, self.__ice_model)
+
+        def get_pair_delays(zenith, azimuth, positions):
+            # arrival time of the second minus the first channel of each pair (signal from zenith, azimuth)
+            if plane_wave_tracers is not None:
+                return [tracer.get_time_difference_plane_wave(zenith, azimuth) for tracer in plane_wave_tracers]
+            return [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)
+                    - geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index) for pos in positions]
+
         sampling_rate = station.get_channel(channel_pairs[0][0]).get_sampling_rate()  # assume that channels have the same sampling rate
         trace_start_time_pairs = [[station.get_channel(channel_pairs[0][0]).get_trace_start_time(), station.get_channel(channel_pairs[0][1]).get_trace_start_time()],
                                   [station.get_channel(channel_pairs[1][0]).get_trace_start_time(), station.get_channel(channel_pairs[1][1]).get_trace_start_time()]]
@@ -211,15 +247,7 @@ class correlationDirectionFitter:
             import peakutils
             zenith = ll[0][0]
             azimuth = ll[0][1]
-            times = []
-
-            for pos in positions_pairs:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index),
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)]
-                times.append(tmp)
-
-            delta_t_02 = times[0][1] - times[0][0]
-            delta_t_13 = times[1][1] - times[1][0]
+            delta_t_02, delta_t_13 = get_pair_delays(zenith, azimuth, positions_pairs)
             # take different trace start times into account
             delta_t_02 -= (trace_start_time_pairs[0][1] - trace_start_time_pairs[0][0])
             delta_t_13 -= (trace_start_time_pairs[1][1] - trace_start_time_pairs[1][0])
