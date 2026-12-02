@@ -272,6 +272,11 @@ jobs:
       run: |
         python NuRadioMC/test/utilities/test_medium_site_defaults.py
 
+    - name: "Test correlationDirectionFitter default n_index"
+      if: always()
+      run: |
+        python NuRadioReco/test/correlationDirectionFitter/test_correlation_direction_fitter.py
+
     - name: "Test limit plot"
       if: always()
       run: |
