@@ -21,7 +21,7 @@
 | NuRadioMC/SignalGen/ARZ/\_\_init\_\_.py                                                                  |        0 |        0 |    100% |           |
 | NuRadioMC/SignalGen/HCRB2017.py                                                                          |      127 |      127 |      0% |     1-296 |
 | NuRadioMC/SignalGen/\_\_init\_\_.py                                                                      |        0 |        0 |    100% |           |
-| NuRadioMC/SignalGen/askaryan.py                                                                          |       56 |       21 |     62% |105-119, 124, 127, 134-139 |
+| NuRadioMC/SignalGen/askaryan.py                                                                          |       56 |       22 |     61% |96, 105-119, 124, 127, 134-139 |
 | NuRadioMC/SignalGen/emitter.py                                                                           |      150 |       63 |     58% |86-89, 91-92, 94-97, 100, 103, 112-114, 116-121, 123-153, 156, 162, 181, 186-187, 212-216, 225-229, 244 |
 | NuRadioMC/SignalGen/parametrizations.py                                                                  |      146 |       26 |     82% |93-108, 130, 147, 163, 165-169, 175, 179, 189, 202, 237, 265, 278 |
 | NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing/\_\_init\_\_.py                        |        0 |        0 |    100% |           |
@@ -251,7 +251,7 @@
 | NuRadioReco/modules/trigger/powerIntegration.py                                                          |       62 |       45 |     27% |33-39, 87-134, 137 |
 | NuRadioReco/modules/trigger/rnog\_surface\_trigger.py                                                    |      104 |       86 |     17% |39-83, 91, 94, 127-191, 194 |
 | NuRadioReco/modules/trigger/simpleThreshold.py                                                           |       60 |        3 |     95% |102, 107, 129 |
-| NuRadioReco/modules/voltageToAnalyticEfieldConverter.py                                                  |      479 |      224 |     53% |77-81, 84, 87-89, 92-133, 139-221, 230-237, 301-304, 307-310, 320-323, 340-341, 343-345, 382, 398-401, 404-406, 416, 432, 434, 438, 441-451, 454-456, 466, 482, 484, 488, 491-500, 502-509, 512-514, 558, 573, 661-739 |
+| NuRadioReco/modules/voltageToAnalyticEfieldConverter.py                                                  |      479 |      225 |     53% |77-81, 84, 87-89, 92-133, 139-221, 230-237, 301-304, 307-310, 320-323, 340-341, 343-345, 382, 398-401, 404-406, 416, 432, 434, 438, 441-451, 454-456, 466, 482, 484, 488, 491-500, 502-509, 512-514, 529, 558, 573, 661-739 |
 | NuRadioReco/modules/voltageToEfieldConverter.py                                                          |      122 |       11 |     91% |57, 78, 148, 203-206, 208-211, 236, 238 |
 | NuRadioReco/modules/voltageToEfieldConverterPerChannel.py                                                |       46 |        3 |     93% |     55-57 |
 | NuRadioReco/modules/voltageToEfieldConverterPerChannelGroup.py                                           |       62 |       47 |     24% |22-25, 36-37, 55-103, 106 |
@@ -284,7 +284,7 @@
 | NuRadioReco/utilities/trace\_utilities.py                                                                |      272 |      167 |     39% |40-42, 49-51, 57-59, 66-68, 75-77, 84-86, 154-190, 230-285, 321-345, 411, 413, 423, 499-506, 637-659, 726-729, 753-763, 793-862 |
 | NuRadioReco/utilities/units.py                                                                           |      166 |        0 |    100% |           |
 | NuRadioReco/utilities/version.py                                                                         |       27 |        5 |     81% |16, 25-27, 47 |
-| **TOTAL**                                                                                                | **32442** | **16133** | **50%** |           |
+| **TOTAL**                                                                                                | **32442** | **16135** | **50%** |           |
 
 
 ## Setup coverage badge
