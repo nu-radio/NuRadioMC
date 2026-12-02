@@ -88,8 +88,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - Ice models have an `n_air` attribute, the refractive index above the surface of models without an air layer (default
   `medium_base.N_AIR_SEA_LEVEL`; South Pole and Moore's Bay models: `medium.get_n_air` of their site; single-layer
   Greenland models: `medium.N_AIR_SUMMIT`; models with an air layer: its value at the surface). The single-layer
-  analytic ray tracer uses it instead of n = 1 for paths through air, and the Fresnel coefficients at the surface
-  (`ray_tracing.get_fresnel_coefficients`, voltageToEfieldAnalyticConverterForNeutrinos) instead of n = 1.000293.
+  analytic ray tracer (paths through air, analytic focusing) and the Fresnel coefficients at the surface
+  (`ray_tracing.get_fresnel_coefficients`, voltageToEfieldAnalyticConverterForNeutrinos) use it instead of n = 1;
+  `single_layer_analytic_raytracer.N_AIR` (= 1) is deprecated.
   This changes the amplitudes of surface-reflected rays (single-event references: up to 1 % at the South Pole, 9 % at
   Moore's Bay for single rays) and C0, focusing and transmission of ice-air rays (~2e-4).
 
