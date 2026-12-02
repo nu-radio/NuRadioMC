@@ -76,8 +76,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   `medium_base.N_AIR_SEA_LEVEL`) replaces the 1.000293 / 1.000292 defaults of `get_time_delay_from_direction`,
   `analytic_plane_wave_fit`, `interfere_traces_plane` and `get_dt_correlation`. Without
   `n_index` (was None, which raised a TypeError), correlationDirectionFitter uses for `ZenLim` above the horizon and
-  in-ice channels the delays of a plane wave refracted at the surface (`ray_tracing.get_time_difference_plane_wave`),
-  else straight paths with the air value (from above) or n at the mean channel depth (from below); sphericalWaveFitter
+  in-ice channels the delays of a plane wave refracted at the surface (`ray_tracing.get_time_difference_plane_wave`;
+  single-layer models and multilayer models with an air layer), else straight paths with the air value (from above) or n at the mean channel depth (from below); sphericalWaveFitter
   uses n at the mean channel depth (new `ice_model` argument in `begin`). The defaults n_2 = 1.3 and n_1 = 1 of the
   `geometryUtilities` Fresnel functions (`get_fresnel_angle`, `get_fresnel_t_p/t_s/r_p/r_s`) are deprecated: pass both
   refractive indices. In-ice values at sites without a default ice model ("simulation" or an empty site name, e.g.
