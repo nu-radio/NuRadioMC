@@ -113,7 +113,6 @@ def get_n_air(site):
     return 1 + (medium_base.N_AIR_SEA_LEVEL - 1) * np.exp(-elevation / medium_base.AIR_SCALE_HEIGHT_DEFAULT)
 
 
-
 class southpole_simple(medium_base.IceModelSimple):
     """RICE2014/SP model from https://doi.org/10.1088/1475-7516/2018/07/055"""
     n_air = get_n_air('southpole')  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
@@ -281,7 +280,6 @@ class greenland_simple(medium_base.IceModelSimple):
 
 class greenland_simple_nils(medium_base.IceModelSimple):
     n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
-
 
     def __init__(self):
         super().__init__(
@@ -549,7 +547,6 @@ class greenland_firn_layered(medium_base.IceModelExpLayers):
         super().__init__(
             layers=layers
         )
-
 
 
 class greenland_3exp_density(medium_base.IceModelContinuousExpLayers):

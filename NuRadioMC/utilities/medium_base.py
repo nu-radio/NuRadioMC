@@ -33,6 +33,7 @@ class IceModel():
     #: The site models in `medium` set it for their site (`medium.get_n_air`); models with an air layer
     #: (`exponential_air_layer`) use the layer's value at the surface.
     n_air = N_AIR_SEA_LEVEL
+
     def __init__(self, z_air_boundary=0*units.meter, z_bottom=None):
         """
         initiaion of a basic ice model
@@ -851,7 +852,6 @@ if radiopropa_is_imported:
             pos = np.array([position.x, position.y, position.z]) / nu2rp_meter
             gradient = self.__ice_model_nuradio.get_gradient_of_index_of_refraction(pos) / nu2rp_meter
             return RP.Vector3d(*gradient)
-
 
 
 def exponential_air_layer(n_air_surface, air_scale_height, z_surface=0.0):
