@@ -517,9 +517,9 @@ class greenland_firn_layered(medium_base.IceModelExpLayers):
     Two-layer refractive index model.
      
     values taken from greenland_firn and adapted to match the expected medium definition needed for the multi layer analytic raytracer.
-    Combination of firn layer (settling and freezing of snow in shallow ice) and bubbly ice.
+    Combination of firn layer (settling and freezing of snow in shallow ice) and bubbly ice, plus the air at Summit
+    (`NuRadioMC.utilities.medium_base.exponential_air_layer`).
     """
-    n_air = N_AIR_SUMMIT  #: air above the surface (`NuRadioMC.utilities.medium_base.IceModel.n_air`)
 
     def __init__(self):
         
@@ -541,7 +541,8 @@ class greenland_firn_layered(medium_base.IceModelExpLayers):
                 "z_0": 40.9,
                 "region": "ice",
                 "region_name": "Ice"
-            }
+            },
+            medium_base.exponential_air_layer(N_AIR_SUMMIT, AIR_SCALE_HEIGHT_SUMMIT)
         ]
 
         super().__init__(

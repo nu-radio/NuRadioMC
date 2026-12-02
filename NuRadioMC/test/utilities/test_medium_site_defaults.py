@@ -144,6 +144,10 @@ def test_model_n_air():
     # air layer: n_air is the layer's value at the surface
     greenland = medium.greenland_3exp_timing_2025()
     np.testing.assert_allclose(greenland.n_air, medium.N_AIR_SUMMIT, rtol=1e-9)
+    firn_layered = medium.greenland_firn_layered()
+    assert medium._has_air_layer(firn_layered)
+    np.testing.assert_allclose(firn_layered.n_air, medium.N_AIR_SUMMIT, rtol=1e-9)
+    np.testing.assert_allclose(n_model(firn_layered, 1e-6), medium.N_AIR_SUMMIT, rtol=1e-9)
     converted = medium_base.IceModelExpLayers.from_IceModel(medium.southpole_2015())
     np.testing.assert_allclose(converted.n_air, medium.get_n_air("southpole"), rtol=1e-12)
     np.testing.assert_allclose(n_model(converted, 1e-6), medium.get_n_air("southpole"), rtol=1e-12)
