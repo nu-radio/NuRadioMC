@@ -11,7 +11,7 @@ One repository, two interdependent Python packages:
 - **NuRadioReco** – event data framework, detector description, processing modules, I/O. Used for both simulated and measured data (RNO-G, ARIANNA, ARA, LOFAR, ...).
 - **NuRadioMC** – Monte Carlo simulation of in-ice radio neutrino (and emitter) detection: event generation, signal generation, ray tracing, end-to-end detector simulation. Builds on NuRadioReco.
 
-The general structure is that NuRadioMC imports NuRadioReco, the opposite way should be backed by good arguments.
+The general structure is that NuRadioMC imports NuRadioReco, the opposite way should be backed by good arguments, f.ex. importing helper tools from `NuRadioMC.utilities`.
 
 ## Setup and tests
 
