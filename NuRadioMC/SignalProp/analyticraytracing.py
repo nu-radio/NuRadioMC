@@ -1178,8 +1178,8 @@ class ray_tracing(ray_tracing_base):
         -----
         The calculation is only supported for incoming signals
         propagating from air into ice, corresponding to zenith angles between
-        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the
-        model's air layer at the surface.
+        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air = `IceModel.n_air` (the
+        value of the model's air layer at the surface, or the constant air of models without an air layer).
         It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.
         """
 

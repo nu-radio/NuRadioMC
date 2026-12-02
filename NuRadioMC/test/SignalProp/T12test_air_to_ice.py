@@ -109,6 +109,24 @@ def test_plane_wave():
                                     err_msg=f"plane wave, zenith {zenith / units.deg} deg, numba {compile_numba}")
 
 
+def test_plane_wave_without_air_layer():
+    """
+    Multilayer model without an air layer: the plane wave uses the model's constant n_air, which gives the same delays
+    as an air layer with this value at the surface (the air enters only through n_air at the surface).
+    """
+    ice_layers = [layer for layer in medium.greenland_firn_layered().layers if layer.get("region") != "air"]
+    no_air = medium_base.IceModelExpLayers(ice_layers)
+    with_air = medium_base.IceModelExpLayers(
+        ice_layers + [medium_base.exponential_air_layer(no_air.n_air, medium.AIR_SCALE_HEIGHT_SUMMIT)])
+    for x1, x2 in [([0, 0, -95.], [10, 0, -100.]), ([0, 0, -1.], [3, 4, -60.])]:
+        dts = []
+        for model in (no_air, with_air):
+            r = ray.ray_tracing(model)
+            r.set_start_and_end_point(np.array(x1) * units.m, np.array(x2) * units.m, autoswap=False)
+            dts.append([r.get_time_difference_plane_wave(zenith, 1.) for zenith in np.array([0, 30, 70]) * units.deg])
+        testing.assert_allclose(dts[0], dts[1], rtol=0, atol=1e-6 * units.ns, err_msg=f"{x1} {x2}")
+
+
 def test_plane_wave_receiver_above_surface():
     r = ray.ray_tracing(ice)
     r.set_start_and_end_point(np.array([0., 0, -97]), np.array([0., 0, 2]))
