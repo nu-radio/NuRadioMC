@@ -1,3 +1,34 @@
+"""
+Logging setup of NuRadioReco and NuRadioMC: formatters, the custom ``STATUS`` level, deprecation helpers
+and two opt-in handlers for long runs.
+
+Shortening the log of long runs
+-------------------------------
+`enable_log_deduplication` replaces the stream handler of the NuRadio loggers:
+
+- `DeduplicatingStreamHandler` prints each distinct warning or error once; at exit, it lists how
+  often each was repeated, per station (with runs, events and channels).
+- `ErrorRecapHandler` (with ``recap_errors=True``) prints nothing while the program runs; at exit,
+  after that summary, it lists all errors once more, each distinct one with its count.
+
+Enable them after importing NuRadioReco/NuRadioMC::
+
+    from NuRadioReco.utilities.logging import enable_log_deduplication, log_context
+
+    enable_log_deduplication(recap_errors=True)
+
+Repeats are recognized only with deferred formatting (``%``-style arguments, not f-strings); pass the
+context the summary groups by as ``extra``::
+
+    logger.warning("Channel %d is saturated", channel_id, extra=log_context(event, station, channel_id))
+
+At exit, this prints e.g.::
+
+    'Channel %d is saturated' was repeated 929 more time(s):
+        station 11: 929x, 930 run(s) 0..1023, 3 event(s) 0..2, channel(s) [0, 1]
+    1 distinct error(s) occurred:
+        3x NuRadioReco.someModule - Something broke in run 100
+"""
 import logging
 import warnings
 from collections import defaultdict
@@ -289,7 +320,64 @@ class DeduplicatingStreamHandler(logging.StreamHandler):
         super().close()
 
 
-def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", "NuRadioMC")):
+class ErrorRecapHandler(logging.StreamHandler):
+    """
+    A `logging.StreamHandler` which collects errors and lists them once more at the end.
+
+    Records at or above ``level`` are only stored while the program runs. `emit_recap` writes
+    one record listing each distinct error (identified as in `DeduplicatingStreamHandler`)
+    with its first message and its count. It runs automatically when the handler is closed
+    (by `logging.shutdown` at interpreter exit). A logger passes each record to all its
+    handlers, so this handler sees every error, also those another handler suppresses.
+
+    Parameters
+    ----------
+    stream : file-like, optional
+        Stream to write to; defaults to ``sys.stderr``.
+    level : int, default: logging.ERROR
+        Records below this level are ignored.
+    """
+
+    def __init__(self, stream=None, level=logging.ERROR):
+        super().__init__(stream)
+        self.setLevel(level)
+        self._errors = {}  # (name, level, msg) -> [first record, count]
+        self._recapped = False
+
+    def emit(self, record):
+        key = (record.name, record.levelno, str(record.msg))
+        if key in self._errors:
+            self._errors[key][1] += 1
+        else:
+            self._errors[key] = [record, 1]
+
+    def emit_recap(self):
+        """ Emit one record listing the collected errors (if any), then reset the handler. """
+        if not self._errors:
+            return
+
+        lines = "".join(
+            f"\n\t{count}x {record.name} - {record.getMessage()}" for record, count in self._errors.values())
+        levelno = max(record.levelno for record, _ in self._errors.values())
+        super().emit(logging.LogRecord(
+            "NuRadioReco.logging", levelno, __file__, 0, "%d distinct error(s) occurred:%s",
+            (len(self._errors), lines), None))
+
+        self._errors.clear()
+
+    def close(self):
+        """ Emit the recap (once; errors are ignored so they cannot disrupt shutdown) and close. """
+        if not self._recapped:
+            self._recapped = True
+            try:
+                self.emit_recap()
+            except Exception:
+                pass
+
+        super().close()
+
+
+def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", "NuRadioMC"), recap_errors=False):
     """
     Replace the stream handler of the NuRadio loggers by one shared `DeduplicatingStreamHandler`.
 
@@ -302,15 +390,26 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
         Records below this level are always emitted.
     names : sequence of str, default: ("NuRadioReco", "NuRadioMC")
         The loggers to change.
+    recap_errors : bool, default: False
+        Also add an `ErrorRecapHandler`, which lists all errors once more at interpreter exit,
+        after the summary of the repeats (`logging.shutdown` closes handlers in reverse order
+        of creation).
 
     Returns
     -------
     handler : DeduplicatingStreamHandler
         Call its `emit_summary` to report the repeats before interpreter exit.
     """
+    handlers = []
+    if recap_errors:  # created first, so that it is closed (and recaps) last
+        handlers.append(ErrorRecapHandler())
+
     handler = DeduplicatingStreamHandler(dedup_level=dedup_level)
-    handler.setFormatter(get_fancy_formatter())
     handler.setLevel(1)
+    handlers.append(handler)
+
+    for new in handlers:
+        new.setFormatter(get_fancy_formatter())
 
     for name in names:
         logger = logging.getLogger(name)
@@ -318,10 +417,11 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
             continue
 
         for old in list(logger.handlers):
-            if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler):
+            if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler, ErrorRecapHandler):
                 logger.removeHandler(old)
 
-        logger.addHandler(handler)
+        for new in handlers:
+            logger.addHandler(new)
 
     return handler
 

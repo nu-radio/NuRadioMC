@@ -6,7 +6,7 @@ import logging
 
 import pytest
 
-from NuRadioReco.utilities.logging import DeduplicatingStreamHandler, enable_log_deduplication
+from NuRadioReco.utilities.logging import DeduplicatingStreamHandler, ErrorRecapHandler, enable_log_deduplication
 
 
 @pytest.fixture
@@ -90,6 +90,72 @@ def test_close_emits_summary_once(logged):
     handler.close()
 
     assert stream.getvalue().count("was repeated") == 1
+
+
+@pytest.fixture
+def recapped():
+    """Yield a logger writing through a fresh ``ErrorRecapHandler`` and its output stream."""
+    stream = io.StringIO()
+    handler = ErrorRecapHandler(stream)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+
+    logger = logging.getLogger("NuRadioReco.test_logging_recap")
+    logger.propagate = False
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+
+    yield logger, handler, stream
+
+    logger.removeHandler(handler)
+
+
+def test_errors_are_recapped_with_counts(recapped):
+    logger, handler, stream = recapped
+    logger.warning("Only a warning")
+    for channel in (3, 4, 5):
+        logger.error("Channel %d is broken", channel)
+    logger.critical("Giving up")
+
+    assert stream.getvalue() == ""  # nothing is written before the recap
+
+    handler.emit_recap()
+    assert stream.getvalue().splitlines() == [
+        "2 distinct error(s) occurred:",
+        "\t3x NuRadioReco.test_logging_recap - Channel 3 is broken",
+        "\t1x NuRadioReco.test_logging_recap - Giving up",
+    ]
+
+
+def test_close_emits_recap_once(recapped):
+    logger, handler, stream = recapped
+    handler.close()  # no errors: no recap
+    assert stream.getvalue() == ""
+
+    logger.error("Broken")
+    handler.close()  # already closed once: no recap
+    assert stream.getvalue() == ""
+
+
+def test_recap_after_summary_at_shutdown(capsys):
+    logger = logging.getLogger("NuRadioReco")
+    old_handlers = list(logger.handlers)
+
+    try:
+        enable_log_deduplication(names=("NuRadioReco",), recap_errors=True)
+        ours = [h for h in logger.handlers if type(h) in (DeduplicatingStreamHandler, ErrorRecapHandler)]
+        assert len(ours) == 2
+
+        for _ in range(2):
+            logging.getLogger("NuRadioReco.test_logging_shutdown").error("Broken")
+
+        # what logging.shutdown does at exit, restricted to our handlers
+        logging.shutdown([wr for wr in logging._handlerList if wr() in ours])
+    finally:
+        logger.handlers = old_handlers
+
+    err = capsys.readouterr().err
+    assert err.count("Broken") == 3  # emitted once, in the summary, in the recap
+    assert err.index("was repeated") < err.index("distinct error(s) occurred")
 
 
 def test_enable_log_deduplication():
