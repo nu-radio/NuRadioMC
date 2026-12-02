@@ -256,16 +256,10 @@ class multi_layer_ray_tracing_2D():
             solver_chain = [find_solutions, find_solutions_bulk]
 
         solutions = []
-        dropped = []
         for solver in solver_chain:
-            solutions = solver(x1, x2, self._layers_arr, dropped=dropped)
+            solutions = solver(x1, x2, self._layers_arr)
             if solutions:
                 break
-
-        if not solutions and dropped:
-            self._logger.warning(
-                "find_solutions | x1=%s x2=%s: only rays that turn in the air reach the receiver; these are not "
-                "supported (beyond the horizontal reach of the direct ray), returning no solution", x1, x2)
 
         self._logger.info(
             "find_solutions | x1=%s x2=%s solutions=%s",
