@@ -557,9 +557,9 @@ def get_n_air(site):
     """
     Returns the refractive index of air at the surface of a site.
 
-    Measured values (`SITE_N_AIR`) take precedence. Otherwise the sea-level value `medium_base.N_AIR_SEA_LEVEL`
+    Measured values (`SITE_N_AIR`) take precedence. Otherwise the sea-level value ``medium_base.N_AIR_SEA_LEVEL`` (1.00027)
     is scaled to the site elevation (``NuRadioReco/detector/coordinates.json``, as ``Detector.get_site_elevation``)
-    with the exponential atmosphere of `medium_base.exponential_air_layer`:
+    with the exponential atmosphere of `NuRadioMC.utilities.medium_base.exponential_air_layer`:
     n = 1 + (N_AIR_SEA_LEVEL - 1) * exp(-elevation / AIR_SCALE_HEIGHT_DEFAULT). This ignores the site temperature,
     so it underestimates n - 1 at cold sites (Summit: 1.81e-4 instead of the measured 2.14e-4).
     Sites without a known elevation (also an empty or missing site name, None) get the sea-level value.
@@ -648,7 +648,7 @@ def get_station_ice_model(det, station_id, ice_model=None):
 
 
 def _has_air_layer(ice_model):
-    # Air layers built by `medium_base.exponential_air_layer` (IceModelContinuousExpLayers,
+    # Air layers built by `NuRadioMC.utilities.medium_base.exponential_air_layer` (IceModelContinuousExpLayers,
     # IceModelExpLayers.from_IceModel) are physical; other layer definitions may carry an n ~ 1 placeholder.
     return isinstance(ice_model, medium_base.IceModelExpLayers) and any(
         layer.get("region") == "air" for layer in ice_model.layers)
@@ -659,7 +659,7 @@ def get_refractive_index(z, ice_model, site):
     Returns the refractive index at height ``z`` of a station.
 
     Below the surface (``z <= ice_model.z_air_boundary``), this is the ice model's n(z). Above it, the model's
-    air layer if it has a physical one (built by `medium_base.exponential_air_layer`), else the site's air value (`get_n_air`);
+    air layer if it has a physical one (built by `NuRadioMC.utilities.medium_base.exponential_air_layer`), else the site's air value (`get_n_air`);
     most ice models themselves return n = 1 in air.
 
     Parameters
