@@ -1170,8 +1170,9 @@ class ray_tracing_2D():
                 w_theta += theta_focusing_width(0) - theta_focusing_width(z1)
                 w_phi += phi_focusing_width(0) - phi_focusing_width(z1)
 
-                w_theta += z2 / (np.cos(receive_angle)**3)
-                w_phi += z2 / np.cos(receive_angle)
+                # straight segment in air: the in-ice widths for constant n (delta_n = 0) with n = n_air
+                w_theta += z2 / (self.medium.n_air * np.cos(receive_angle)**3)
+                w_phi += z2 / (self.medium.n_air * np.cos(receive_angle))
 
             else:
                 if(solution_type == 1):
