@@ -10,6 +10,7 @@ from functools import lru_cache
 import numpy as np
 import copy
 import logging
+import warnings
 logger = logging.getLogger("NuRadioMC.analytic_ray_tracing")
 
 # check if CPP implementation is available
@@ -49,6 +50,17 @@ except ImportError:
 SPEED_OF_LIGHT = nu_constants.c
 # The standalone functions below take the refractive index of the air above the ice (``n_air``) as an argument;
 # `ray_tracing_2D` passes the ice model's value (`medium_base.IceModel.n_air`).
+
+
+def __getattr__(name):
+    # N_AIR (= 1) was the refractive index of air of this module; deprecated, no longer used
+    if name == "N_AIR":
+        warnings.warn(
+            "single_layer_analytic_raytracer.N_AIR is deprecated and no longer used; the ray tracer uses the "
+            "ice model's n_air (NuRadioMC.utilities.medium_base.IceModel.n_air).", DeprecationWarning, stacklevel=2)
+        return 1
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 """
 Models in the following list will use the speed-optimized algorithm to calculate the attenuation along the path.
