@@ -7,7 +7,7 @@ Air-to-ice propagation with the analytic ray tracers, compared with numerical in
 - travel times from emitters in air to receivers in ice (multilayer ray tracer)
 - geometries without support: beyond the direct reach, plane wave with a receiver above the surface
 - the single-layer ray tracer (constant n = n_air of the model in air): numba and python backends, the C++ backend raises; focusing and
-  fresnel coefficients against reference values
+  fresnel coefficients against reference values; analytic against numerical focusing of ice-to-air rays
 
 Runs as a script (all tests) or with pytest.
 """
@@ -240,7 +240,7 @@ def test_single_layer_focusing_fresnel_regression():
 
 def test_single_layer_focusing_analytic_vs_numerical():
     """
-    Single-layer ray tracer (python backend, southpole_simple): the analytic focusing factor of ice-to-air rays
+    Single-layer ray tracer (python/numba backend, use_cpp=False; southpole_simple): the analytic focusing factor of ice-to-air rays
     (straight segment in air with the model's n_air) agrees with the numerical one for the geometries of
     ``NuRadioMC/examples/SignalProp/E02ToAir.py``.
     """
@@ -250,6 +250,10 @@ def test_single_layer_focusing_analytic_vs_numerical():
         r.set_start_and_end_point(x_ice, np.array([distance, 0., 100]) * units.m)
         r.find_solutions()
         assert r.get_number_of_solutions() == 1, distance
+        # get_focusing falls back to the numerical solution if the analytic one is NaN
+        res = r.get_results()[0]
+        assert np.isfinite(r._r2d.get_focusing_analytic(r._x1, r._x2, res['C0'], res['reflection'],
+                                                        res['reflection_case'])), distance
         testing.assert_allclose(r.get_focusing(0, analytic=True), r.get_focusing(0, analytic=False), rtol=5e-5,
                                 err_msg=f"distance {distance} m")
 
