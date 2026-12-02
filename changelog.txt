@@ -52,9 +52,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
-- `NuRadioMC.utilities.Veff.get_Veff_Aeff_array` combines files of the same energy and zenith bin (summed triggered
-  and simulated events) instead of keeping only the last file (#490). Bins now match both zenith edges and the energy
-  range, so e.g. 0-90 deg and 0-180 deg files, or a 1e17-1e19 eV and a mono-energetic 1e18 eV file, are no longer mixed.
+- `Veff.get_Veff_Aeff_array` combines all files of a bin instead of keeping only the last one (#490); bins no longer
+  mix files with different zenith or energy ranges.
 - The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
   (failed e.g. when calling an environment's interpreter directly without activating it).
 - Fixed off-by-one in `get_high_low_triggers` and `get_majority_logic` (modules.trigger.highLowThreshold): the last strided
