@@ -39,12 +39,12 @@ def test_repeats_are_suppressed_and_summarized(logged):
 
     assert stream.getvalue() == "Channel 0 is saturated\n"
 
+    handler.setFormatter(logging.Formatter("%(name)s: %(message)s"))
     handler.emit_summary()
     summary = stream.getvalue().splitlines()[1:]
     assert summary == [
-        "'Channel %d is saturated' was repeated 11 more time(s):",
-        "\tstation 11, run 100: 5x, 3 event(s) 0..2, channel(s) [0, 5]",
-        "\tstation 11, run 101: 6x, 3 event(s) 0..2, channel(s) [0, 5]",
+        "NuRadioReco.test_logging: 'Channel %d is saturated' was repeated 11 more time(s):",
+        "\tstation 11: 11x, 2 run(s) 100..101, 3 event(s) 0..2, channel(s) [0, 5]",
     ]
 
 
@@ -56,8 +56,8 @@ def test_optional_and_missing_context(logged):
 
     handler.emit_summary()
     lines = stream.getvalue().splitlines()
-    assert "\tstation 11, run 100: 2x" in lines
-    assert "\tno station/run given: 2x" in lines
+    assert "\tstation 11: 2x, 1 run(s) 100..100" in lines
+    assert "\tno station given: 2x" in lines
 
 
 def test_below_dedup_level_is_always_emitted(logged):
@@ -79,7 +79,7 @@ def test_summary_resets(logged):
     logger.warning("Repeated")  # emitted again after the reset
 
     assert stream.getvalue().splitlines() == [
-        "Repeated", "Repeated", "'Repeated' was repeated 1 more time(s):", "\tno station/run given: 1x", "Repeated"]
+        "Repeated", "Repeated", "'Repeated' was repeated 1 more time(s):", "\tno station given: 1x", "Repeated"]
 
 
 def test_close_emits_summary_once(logged):

@@ -1,6 +1,7 @@
 from NuRadioReco.modules.base.module import register_run
 import NuRadioReco.framework.channel
 from NuRadioReco.utilities import units, signal_processing
+from NuRadioReco.utilities.logging import log_context
 
 import numpy as np
 from numpy.random import Generator, Philox
@@ -131,25 +132,27 @@ class channelReadoutWindowCutter:
                 logger.error(msg)
                 raise AttributeError(msg)
             elif pre_trigger_time_channel < 0:
-                msg = ("Start of the readout window is before the start of the trace for station.channel {}.{}. "
-                       "This can happen with an accidental noise trigger but should not happen otherwise. "
-                       "(trigger time = {:.2f}ns, pre-trigger time = {:.2f}ns, start of trace {:.2f}ns, "
-                       "requested time before trace = {:.2f}ns), the trace will be rolled over the edge to "
-                       "fit in the readout window (Run: {}, Event: {})").format(
-                        station.get_id(), channel_id, trigger_time, pre_trigger_time,
-                        channel.get_trace_start_time(), pre_trigger_time_channel,
-                        event.get_run_number(), event.get_id())
-                logger.warning(msg)
+                logger.warning(
+                    "Start of the readout window is before the start of the trace for station.channel %s.%s. "
+                    "This can happen with an accidental noise trigger but should not happen otherwise. "
+                    "(trigger time = %.2fns, pre-trigger time = %.2fns, start of trace %.2fns, "
+                    "requested time before trace = %.2fns), the trace will be rolled over the edge to "
+                    "fit in the readout window (Run: %s, Event: %s)",
+                    station.get_id(), channel_id, trigger_time, pre_trigger_time,
+                    channel.get_trace_start_time(), pre_trigger_time_channel,
+                    event.get_run_number(), event.get_id(),
+                    extra=log_context(event, station, channel_id))
             elif pre_trigger_time_channel + number_of_samples / sampling_rate > trace_length / sampling_rate:
-                msg = ("End of the readout window is outside the end of the trace for station.channel {}.{}. "
-                       "(trigger time = {:.2f}ns, pre-trigger time = {:.2f}ns, start of sim. trace = {:.2f}ns, "
-                       "end of sim. trace {:.2f}, length of readout window {:.2f}ns, requested time after trace = "
-                       "{:.2f}ns), the trace will be rolled over the edge to fit in the readout window (Run: {}, Event: {})").format(
-                        station.get_id(), channel_id, trigger_time, pre_trigger_time, channel.get_trace_start_time(),
-                        channel.get_trace_start_time() + trace_length / sampling_rate, number_of_samples / sampling_rate,
-                        pre_trigger_time_channel + number_of_samples / sampling_rate - trace_length / sampling_rate,
-                        event.get_run_number(), event.get_id())
-                logger.warning(msg)
+                logger.warning(
+                    "End of the readout window is outside the end of the trace for station.channel %s.%s. "
+                    "(trigger time = %.2fns, pre-trigger time = %.2fns, start of sim. trace = %.2fns, "
+                    "end of sim. trace %.2f, length of readout window %.2fns, requested time after trace = "
+                    "%.2fns), the trace will be rolled over the edge to fit in the readout window (Run: %s, Event: %s)",
+                    station.get_id(), channel_id, trigger_time, pre_trigger_time, channel.get_trace_start_time(),
+                    channel.get_trace_start_time() + trace_length / sampling_rate, number_of_samples / sampling_rate,
+                    pre_trigger_time_channel + number_of_samples / sampling_rate - trace_length / sampling_rate,
+                    event.get_run_number(), event.get_id(),
+                    extra=log_context(event, station, channel_id))
 
             # "roll" the start of the readout window to the start of the trace
             channel.apply_time_shift(-pre_trigger_time_channel, silent=True)

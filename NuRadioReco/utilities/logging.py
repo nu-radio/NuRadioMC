@@ -202,13 +202,14 @@ class DeduplicatingStreamHandler(logging.StreamHandler):
 
     Records at or above ``dedup_level`` are identified by logger name, level and the
     *unformatted* message. The first record of each message is emitted, repeats are only
-    stored. `emit_summary` reports them per station and run, with the events and channels
-    they occurred in. It runs automatically when the handler is closed (by `logging.shutdown`
+    stored. `emit_summary` reports them per station, with the runs, events and channels
+    they occurred in (runs and events as count and range: in simulations, every event
+    group is a run). It runs automatically when the handler is closed (by `logging.shutdown`
     at interpreter exit). Enable it with `enable_log_deduplication`.
 
     Repeats are recognized only with deferred formatting, and the summary knows only the
     context passed as ``extra`` (keys: `DEDUPLICATION_CONTEXT`; ``event`` and
-    ``channel`` are optional)::
+    ``channel`` are optional; `log_context` builds it from framework objects)::
 
         logger.warning("Channel %d is saturated", channel_id, extra=dict(
             station=station_id, run=run_number, event=event_id, channel=channel_id))
@@ -254,18 +255,19 @@ class DeduplicatingStreamHandler(logging.StreamHandler):
 
             groups = defaultdict(list)
             for station, run, event, channel in contexts:
-                groups[(station, run)].append((event, channel))
+                groups[station].append((run, event, channel))
 
             lines = ""
-            for (station, run), entries in groups.items():
-                label = ", ".join(f"{k} {v}" for k, v in [("station", station), ("run", run)] if v is not None)
-                lines += f"\n\t{label or 'no station/run given'}: {len(entries)}x"
+            for station, entries in groups.items():
+                label = "no station given" if station is None else f"station {station}"
+                lines += f"\n\t{label}: {len(entries)}x"
 
-                events = {event for event, _ in entries if event is not None}
-                if events:
-                    lines += f", {len(events)} event(s) {min(events)}..{max(events)}"
+                runs, events, channels = (
+                    {value for value in values if value is not None} for values in zip(*entries))
+                for kind, values in (("run", runs), ("event", events)):
+                    if values:
+                        lines += f", {len(values)} {kind}(s) {min(values)}..{max(values)}"
 
-                channels = {channel for _, channel in entries if channel is not None}
                 if channels:
                     lines += f", channel(s) {sorted(channels)}"
 
@@ -322,6 +324,30 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
         logger.addHandler(handler)
 
     return handler
+
+
+def log_context(event=None, station=None, channel_id=None):
+    """
+    Return the ``extra`` dict by which `DeduplicatingStreamHandler` summarizes repeats.
+
+    Parameters
+    ----------
+    event : `NuRadioReco.framework.event.Event` | None
+        Provides the run number and event id.
+    station : `NuRadioReco.framework.base_station.BaseStation` | None
+        Provides the station id.
+    channel_id : int | None
+
+    Returns
+    -------
+    extra : dict
+        Pass it as ``extra`` to a logging call; missing context is ``None``.
+    """
+    return dict(
+        station=station.get_id() if station is not None else None,
+        run=event.get_run_number() if event is not None else None,
+        event=event.get_id() if event is not None else None,
+        channel=channel_id)
 
 
 try:
