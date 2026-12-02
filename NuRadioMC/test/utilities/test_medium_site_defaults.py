@@ -1,6 +1,7 @@
 """
 Tests of the site defaults and refractive-index helpers in NuRadioMC.utilities.medium
-(get_station_ice_model, get_refractive_index, get_n_air).
+(get_station_ice_model, get_refractive_index, get_station_refractive_index, get_station_n_air,
+get_station_n_ice_surface, get_n_air).
 """
 import numpy as np
 
@@ -140,10 +141,30 @@ def test_station_refractive_index():
         n_model(southpole, -1 * units.m)
 
 
+def test_station_surface_indices():
+    greenland = medium.greenland_3exp_timing_2025()
+    assert medium.get_station_n_air(SiteDetector("summit"), 1) == medium.get_refractive_index(0.01 * units.m, greenland, "summit")
+    assert medium.get_station_n_ice_surface(SiteDetector("summit"), 1) == n_model(greenland, -0.01 * units.m)
+    # air-only site: air value for both
+    assert medium.get_station_n_air(SiteDetector("lofar"), 1) == medium.get_n_air("lofar")
+    assert medium.get_station_n_ice_surface(SiteDetector("lofar"), 1) == medium.get_n_air("lofar")
+    # site without default: air value, but no in-ice value without a model
+    assert medium.get_station_n_air(SiteDetector("simulation"), 1) == medium_base.N_AIR_SEA_LEVEL
+    try:
+        medium.get_station_n_ice_surface(SiteDetector("simulation"), 1)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("n_ice_surface for site 'simulation' did not raise")
+    southpole = medium.southpole_2015()
+    assert medium.get_station_n_ice_surface(SiteDetector("simulation"), 1, southpole) == n_model(southpole, -0.01 * units.m)
+
+
 if __name__ == "__main__":
     test_site_defaults()
     test_resolution_order()
     test_n_air()
     test_refractive_index()
     test_station_refractive_index()
+    test_station_surface_indices()
     print("OK")
