@@ -498,6 +498,7 @@ class multi_layer_ray_tracing_2D():
 
     def get_time_difference_plane_wave_analytic(self, x1, x2, src_zenith, src_azimuth):
 
-        dt = get_time_difference_plane_wave_analytic(x1, x2, src_zenith, src_azimuth, self._layers_arr)
+        dt = get_time_difference_plane_wave_analytic(x1, x2, src_zenith, src_azimuth, self._layers_arr,
+                                                     self.medium.n_air)
 
         return dt
