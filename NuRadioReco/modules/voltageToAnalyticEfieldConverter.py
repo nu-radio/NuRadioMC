@@ -650,7 +650,9 @@ class voltageToAnalyticEfieldConverter:
         second_order_correction = res_amp_second_order.x[2]
         electric_field.set_parameter(efp.cr_spectrum_quadratic_term, second_order_correction)
         # figure out the timing of the electric field
-        voltages_from_efield = signal_processing.get_channel_voltage_from_efield(station, electric_field, use_channels, det, zenith, azimuth, self.antenna_provider, False)
+        voltages_from_efield = signal_processing.get_channel_voltage_from_efield(
+            station, electric_field, use_channels, det, zenith, azimuth, self.antenna_provider, False,
+            ice_model=self.__ice_model)
         correlation = np.zeros(voltages_from_efield.shape[1] + station.get_channel(use_channels[0]).get_trace().shape[0] - 1)
         channel_trace_start_times = []
         for channel_id in use_channels:
@@ -659,8 +661,11 @@ class voltageToAnalyticEfieldConverter:
         for i_trace, v_trace in enumerate(voltages_from_efield):
             channel = station.get_channel(use_channels[i_trace])
             antenna_position = det.get_relative_position(station.get_id(), use_channels[i_trace])
-            # as in voltageToEfieldConverter.get_array_of_channels: air for signals from above, else n at the antenna
-            z = antenna_position[2] if zenith > 0.5 * np.pi else 1 * units.m
+            # as in voltageToEfieldConverter.get_array_of_channels: n at the antenna for neutrinos and for cosmic
+            # rays from below, else air
+            z = 1 * units.m
+            if station.is_neutrino() or (station.is_cosmic_ray() and zenith > 0.5 * np.pi):
+                z = antenna_position[2]
             refractive_index = medium.get_station_refractive_index(det, station.get_id(), z, self.__ice_model)
             time_shift = geo_utl.get_time_delay_from_direction(zenith, azimuth, antenna_position, n=refractive_index) - (channel.get_trace_start_time() - average_trace_start_time)
             voltage_trace = np.roll(np.copy(v_trace), int(time_shift * electric_field.get_sampling_rate()))
