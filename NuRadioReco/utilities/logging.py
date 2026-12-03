@@ -1,6 +1,43 @@
+"""
+Logging setup of NuRadioReco and NuRadioMC: formatters, the custom ``STATUS`` level, deprecation helpers
+and two opt-in handlers for long runs.
+
+Shortening the log of long runs
+-------------------------------
+`enable_log_deduplication` replaces the stream handler of the NuRadio loggers:
+
+- `DeduplicatingStreamHandler` prints each distinct warning or error once; at exit, it lists how
+  often each was repeated, per station (with runs, events and channels).
+- `ErrorRecapHandler` (with ``recap_errors=True``) prints nothing while the program runs; at exit,
+  after that summary, it lists all errors once more, each distinct one with its count.
+
+Enable them after importing NuRadioReco/NuRadioMC::
+
+    from NuRadioReco.utilities.logging import enable_log_deduplication, log_context, log_context_scope
+
+    enable_log_deduplication(recap_errors=True)
+
+Repeats are recognized only with deferred formatting (``%``-style arguments, not f-strings). The summary
+groups them by the station, run, event and channel of each record: `register_run` attaches event and
+station to everything logged during a module's ``run``; add the channel (or context outside modules)
+with `log_context_scope` or ``extra``::
+
+    with log_context_scope(channel_id=channel_id):
+        logger.warning("Channel %d is saturated", channel_id)
+
+    logger.warning("Channel %d is saturated", channel_id, extra=log_context(event, station, channel_id))
+
+At exit, this prints e.g.::
+
+    'Channel %d is saturated' was repeated 929 more time(s):
+        station 11: 929x, 465 run(s) 0..1023, 470 event(s) 0..2, channel(s) [0, 1]
+    1 distinct error(s) occurred:
+        3x NuRadioReco.someModule - Something broke in run 100
+"""
+import contextlib
+import contextvars
 import logging
 import warnings
-from collections import defaultdict
 from functools import wraps
 
 LOGGING_STATUS = 25
@@ -196,19 +233,63 @@ def set_general_log_level(level):
 DEDUPLICATION_CONTEXT = ("station", "run", "event", "channel")
 
 
-class DeduplicatingStreamHandler(logging.StreamHandler):
+#: Context attached to the records logged in the current `log_context_scope`
+_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default={})
+
+
+def _record_context(record):
+    """ The `DEDUPLICATION_CONTEXT` of a record: from its ``extra``, else from the current `log_context_scope`. """
+    scope = _LOG_CONTEXT.get()
+    values = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
+    return tuple(scope.get(key) if value is None else value for key, value in zip(DEDUPLICATION_CONTEXT, values))
+
+
+def _message_key(record):
+    """ Identify a record by logger name, level and the *unformatted* message. """
+    return record.name, record.levelno, str(record.msg)
+
+
+class ReportingStreamHandler(logging.StreamHandler):
+    """
+    Base class: a `logging.StreamHandler` which writes a final report once, when it is closed
+    (by `logging.shutdown` at interpreter exit). Subclasses implement ``_report``.
+    """
+
+    def __init__(self, stream=None):
+        super().__init__(stream)
+        self._reported = False
+
+    def _report(self):
+        raise NotImplementedError
+
+    def close(self):
+        """ Report (once; errors are ignored so they cannot disrupt shutdown) and close. """
+        if not self._reported:
+            self._reported = True
+            try:
+                self._report()
+            except Exception:
+                pass
+
+        super().close()
+
+
+class DeduplicatingStreamHandler(ReportingStreamHandler):
     """
     A `logging.StreamHandler` which emits each distinct message once and summarizes the repeats.
 
     Records at or above ``dedup_level`` are identified by logger name, level and the
     *unformatted* message. The first record of each message is emitted, repeats are only
-    stored. `emit_summary` reports them per station and run, with the events and channels
-    they occurred in. It runs automatically when the handler is closed (by `logging.shutdown`
+    counted. `emit_summary` reports them per station, with the runs, events and channels
+    they occurred in (runs and events as count and range of ids; events are counted as
+    distinct (run, event) pairs, since event ids restart in every run; in simulations,
+    every event group is a run). It runs automatically when the handler is closed (by `logging.shutdown`
     at interpreter exit). Enable it with `enable_log_deduplication`.
 
-    Repeats are recognized only with deferred formatting, and the summary knows only the
-    context passed as ``extra`` (keys: `DEDUPLICATION_CONTEXT`; ``event`` and
-    ``channel`` are optional)::
+    Repeats are recognized only with deferred formatting. The summary knows the context passed
+    as ``extra`` (keys: `DEDUPLICATION_CONTEXT`, all optional; `log_context` builds it from
+    framework objects); keys missing there (or ``None``) are taken from the enclosing
+    `log_context_scope`, which `register_run` opens for every module call::
 
         logger.warning("Channel %d is saturated", channel_id, extra=dict(
             station=station_id, run=run_number, event=event_id, channel=channel_id))
@@ -226,20 +307,34 @@ class DeduplicatingStreamHandler(logging.StreamHandler):
     def __init__(self, stream=None, dedup_level=logging.WARNING):
         super().__init__(stream)
         self.dedup_level = dedup_level
-        self._repeats = {}  # (name, level, msg) -> context tuples of the suppressed records
-        self._summarized = False
+        # message key -> {station: [count, runs, (run, event) pairs, channels]} of the suppressed repeats
+        # (aggregated on arrival, so memory does not grow with the number of repeats)
+        self._repeats = {}
 
     def emit(self, record):
         if record.levelno < self.dedup_level:
             super().emit(record)
             return
 
-        key = (record.name, record.levelno, str(record.msg))
-        if key in self._repeats:
-            self._repeats[key].append(tuple(getattr(record, k, None) for k in DEDUPLICATION_CONTEXT))
-        else:
-            self._repeats[key] = []
+        key = _message_key(record)
+        groups = self._repeats.get(key)
+        if groups is None:
+            self._repeats[key] = {}
             super().emit(record)
+            return
+
+        station, run, event, channel = _record_context(record)
+        group = groups.get(station)
+        if group is None:
+            group = groups[station] = [0, set(), set(), set()]
+
+        group[0] += 1
+        if run is not None:
+            group[1].add(run)
+        if event is not None:
+            group[2].add((run, event))
+        if channel is not None:
+            group[3].add(channel)
 
     def emit_summary(self):
         """
@@ -248,51 +343,95 @@ class DeduplicatingStreamHandler(logging.StreamHandler):
         Call it at a natural boundary (e.g. after each run) in processes that never close the
         handler; afterwards, each message is emitted once more on its next occurrence.
         """
-        for (name, levelno, msg), contexts in self._repeats.items():
-            if not contexts:
-                continue
+        with self.lock:  # another thread may log meanwhile
+            for (name, levelno, msg), groups in self._repeats.items():
+                if not groups:
+                    continue
 
-            groups = defaultdict(list)
-            for station, run, event, channel in contexts:
-                groups[(station, run)].append((event, channel))
+                lines = ""
+                for station, (count, runs, events, channels) in groups.items():
+                    label = "no station given" if station is None else f"station {station}"
+                    lines += f"\n\t{label}: {count}x"
 
-            lines = ""
-            for (station, run), entries in groups.items():
-                label = ", ".join(f"{k} {v}" for k, v in [("station", station), ("run", run)] if v is not None)
-                lines += f"\n\t{label or 'no station/run given'}: {len(entries)}x"
+                    event_ids = {event for _, event in events}
+                    for kind, n, ids in (("run", len(runs), runs), ("event", len(events), event_ids)):
+                        if n:
+                            lines += f", {n} {kind}(s) {min(ids)}..{max(ids)}"
 
-                events = {event for event, _ in entries if event is not None}
-                if events:
-                    lines += f", {len(events)} event(s) {min(events)}..{max(events)}"
+                    if channels:
+                        lines += f", channel(s) {sorted(channels)}"
 
-                channels = {channel for _, channel in entries if channel is not None}
-                if channels:
-                    lines += f", channel(s) {sorted(channels)}"
+                total = sum(group[0] for group in groups.values())
+                super().emit(logging.LogRecord(
+                    name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
+                    (msg, total, lines), None))
 
+            self._repeats.clear()
+
+    _report = emit_summary
+
+
+class ErrorRecapHandler(ReportingStreamHandler):
+    """
+    A `logging.StreamHandler` which collects errors and lists them once more at the end.
+
+    Records at or above ``level`` are only stored while the program runs. `emit_recap` writes
+    one record listing each distinct error (identified as in `DeduplicatingStreamHandler`)
+    with its first message and its count. It runs automatically when the handler is closed
+    (by `logging.shutdown` at interpreter exit). A logger passes each record to all its
+    handlers, so this handler sees every error, also those another handler suppresses.
+
+    Parameters
+    ----------
+    stream : file-like, optional
+        Stream to write to; defaults to ``sys.stderr``.
+    level : int, default: logging.ERROR
+        Records below this level are ignored.
+    """
+
+    def __init__(self, stream=None, level=logging.ERROR):
+        super().__init__(stream)
+        self.setLevel(level)
+        # message key -> [first formatted message, count]; the record itself is not kept,
+        # since its args and traceback can hold large objects
+        self._errors = {}
+
+    def emit(self, record):
+        key = _message_key(record)
+        if key in self._errors:
+            self._errors[key][1] += 1
+            return
+
+        try:
+            self._errors[key] = [record.getMessage(), 1]
+        except Exception:
+            self.handleError(record)
+
+    def emit_recap(self):
+        """ Emit one record listing the collected errors (if any), then reset the handler. """
+        with self.lock:  # another thread may log meanwhile
+            if not self._errors:
+                return
+
+            lines = "".join(
+                f"\n\t{count}x {name} - {message}" for (name, _, _), (message, count) in self._errors.items())
+            levelno = max(levelno for _, levelno, _ in self._errors)
             super().emit(logging.LogRecord(
-                name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
-                (msg, len(contexts), lines), None))
+                "NuRadioReco.logging", levelno, __file__, 0, "%d distinct error(s) occurred:%s",
+                (len(self._errors), lines), None))
 
-        self._repeats.clear()
+            self._errors.clear()
 
-    def close(self):
-        """ Emit the summary (once; errors are ignored so they cannot disrupt shutdown) and close. """
-        if not self._summarized:
-            self._summarized = True
-            try:
-                self.emit_summary()
-            except Exception:
-                pass
-
-        super().close()
+    _report = emit_recap
 
 
-def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", "NuRadioMC")):
+def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", "NuRadioMC"), recap_errors=False):
     """
     Replace the stream handler of the NuRadio loggers by one shared `DeduplicatingStreamHandler`.
 
     Only loggers already set up (i.e. whose package was imported) are changed. Other handlers,
-    e.g. a `logging.FileHandler`, are kept.
+    e.g. a `logging.FileHandler`, are kept. Handlers of an earlier call are closed, which
+    emits their summary and recap.
 
     Parameters
     ----------
@@ -300,15 +439,29 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
         Records below this level are always emitted.
     names : sequence of str, default: ("NuRadioReco", "NuRadioMC")
         The loggers to change.
+    recap_errors : bool, default: False
+        Also add an `ErrorRecapHandler`, which lists all errors once more at interpreter exit,
+        after the summary of the repeats (`logging.shutdown` closes handlers in reverse order
+        of creation).
 
     Returns
     -------
     handler : DeduplicatingStreamHandler
-        Call its `emit_summary` to report the repeats before interpreter exit.
+        Call its `emit_summary` to report the repeats before interpreter exit. The
+        `ErrorRecapHandler` (with ``recap_errors=True``) is in the ``handlers`` of the changed
+        loggers, e.g. ``logging.getLogger("NuRadioReco").handlers``; call its `emit_recap` to
+        list the errors before exit.
     """
+    handlers = []
+    if recap_errors:  # created first, so that it is closed (and recaps) last
+        handlers.append(ErrorRecapHandler())
+
     handler = DeduplicatingStreamHandler(dedup_level=dedup_level)
-    handler.setFormatter(get_fancy_formatter())
     handler.setLevel(1)
+    handlers.append(handler)
+
+    for new in handlers:
+        new.setFormatter(get_fancy_formatter())
 
     for name in names:
         logger = logging.getLogger(name)
@@ -316,12 +469,65 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
             continue
 
         for old in list(logger.handlers):
-            if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler):
+            if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler, ErrorRecapHandler):
                 logger.removeHandler(old)
+                if isinstance(old, ReportingStreamHandler):
+                    old.close()  # else its report is lost when it is garbage collected
 
-        logger.addHandler(handler)
+        for new in handlers:
+            logger.addHandler(new)
 
     return handler
+
+
+@contextlib.contextmanager
+def log_context_scope(event=None, station=None, channel_id=None):
+    """
+    Attach station, run, event and channel to all records logged within the ``with`` block.
+
+    `DeduplicatingStreamHandler` uses them for records which do not pass them as ``extra``.
+    Scopes nest: an inner scope adds to (or replaces values of) the enclosing one. `register_run`
+    opens a scope with the event and station of every module call, so modules only add the channel::
+
+        with log_context_scope(channel_id=channel_id):
+            fit_something(trace)  # its warnings are summarized per channel
+
+    Parameters
+    ----------
+    event : `NuRadioReco.framework.event.Event` | None
+    station : `NuRadioReco.framework.base_station.BaseStation` | None
+    channel_id : int | None
+    """
+    context = {key: value for key, value in log_context(event, station, channel_id).items() if value is not None}
+    token = _LOG_CONTEXT.set({**_LOG_CONTEXT.get(), **context})
+    try:
+        yield
+    finally:
+        _LOG_CONTEXT.reset(token)
+
+
+def log_context(event=None, station=None, channel_id=None):
+    """
+    Return the ``extra`` dict by which `DeduplicatingStreamHandler` summarizes repeats.
+
+    Parameters
+    ----------
+    event : `NuRadioReco.framework.event.Event` | None
+        Provides the run number and event id.
+    station : `NuRadioReco.framework.base_station.BaseStation` | None
+        Provides the station id.
+    channel_id : int | None
+
+    Returns
+    -------
+    extra : dict
+        Pass it as ``extra`` to a logging call; missing context is ``None``.
+    """
+    return dict(
+        station=station.get_id() if station is not None else None,
+        run=event.get_run_number() if event is not None else None,
+        event=event.get_id() if event is not None else None,
+        channel=channel_id)
 
 
 try:

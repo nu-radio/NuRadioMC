@@ -11,6 +11,7 @@ in the `NuRadioReco.framework.parameters.channelParameters.block_offsets` parame
 
 from NuRadioReco.utilities import units, fft
 from NuRadioReco.utilities.coding_helper import get_rng
+from NuRadioReco.utilities.logging import log_context_scope
 from NuRadioReco.framework.parameters import channelParameters
 from NuRadioReco.modules.base.module import register_run
 
@@ -180,11 +181,12 @@ class channelBlockOffsets:
                         trace, block_size=self.block_size, func=np.median
                     )
                 else:
-                    block_offsets = fit_block_offsets(
-                        trace, self.block_size,
-                        channel.get_sampling_rate(), self._max_frequency,
-                        mode=mode, maxiter=maxiter
-                    )
+                    with log_context_scope(event, station, channel_id):  # summarize its warnings per channel
+                        block_offsets = fit_block_offsets(
+                            trace, self.block_size,
+                            channel.get_sampling_rate(), self._max_frequency,
+                            mode=mode, maxiter=maxiter
+                        )
 
                 offsets[channel_id] = -block_offsets
 
@@ -340,7 +342,8 @@ def fit_block_offsets(
         vrms = np.std(trace)
         perform_fit = max_offset > 0.5 * vrms
         if perform_fit:
-            logger.warning("Trace has large block offsets (>{:.0f}% of Vrms), removing by fitting.".format(100 * max_offset / vrms))
+            logger.warning(
+                "Trace has large block offsets (>%.0f%% of Vrms), removing by fitting.", 100 * max_offset / vrms)
     else:
         raise ValueError(f'Invalid value for mode={mode}. Accepted values are {{"fit", "approximate"}}')
 

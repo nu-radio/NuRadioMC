@@ -5,6 +5,7 @@ import NuRadioReco.framework.electric_field
 import NuRadioReco.framework.parameters as parameters
 import NuRadioReco.framework.parameter_storage
 from NuRadioReco.utilities import io_utilities, framework_utilities
+from NuRadioReco.utilities.logging import log_context
 
 import datetime
 import astropy.time
@@ -186,7 +187,8 @@ class BaseStation(NuRadioReco.framework.parameter_storage.ParameterStorage):
         """
         if trigger.get_name() in self._triggers:
             logger.warning(
-                f"Station has already a trigger with name {trigger.get_name()}. The previous trigger will be overridden!")
+                "Station has already a trigger with name %s. The previous trigger will be overridden!",
+                trigger.get_name(), extra=log_context(station=self))
 
         self._triggers[trigger.get_name()] = trigger
         self._triggered = trigger.has_triggered() or self._triggered
