@@ -233,15 +233,49 @@ def set_general_log_level(level):
 DEDUPLICATION_CONTEXT = ("station", "run", "event", "channel")
 
 
-#: Context attached to the records logged in the current `log_context_scope`
-_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default={})
+#: (event, station, channel id) of the current `log_context_scope`; the ids are looked up only when a
+#: repeated record needs them (`_record_context`), not on every module call
+_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default=(None, None, None))
+
+
+def _set_log_context(event=None, station=None, channel_id=None):
+    """ Set the log context (values not given are kept from the enclosing one); returns the token to reset it. """
+    outer_event, outer_station, outer_channel_id = _LOG_CONTEXT.get()
+    return _LOG_CONTEXT.set((
+        outer_event if event is None else event,
+        outer_station if station is None else station,
+        outer_channel_id if channel_id is None else channel_id))
 
 
 def _record_context(record):
     """ The `DEDUPLICATION_CONTEXT` of a record: from its ``extra``, else from the current `log_context_scope`. """
-    scope = _LOG_CONTEXT.get()
-    values = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
-    return tuple(scope.get(key) if value is None else value for key, value in zip(DEDUPLICATION_CONTEXT, values))
+    station, run, event, channel = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
+    scope_event, scope_station, scope_channel_id = _LOG_CONTEXT.get()
+    if station is None and scope_station is not None:
+        station = scope_station.get_id()
+    if scope_event is not None:
+        run = scope_event.get_run_number() if run is None else run
+        event = scope_event.get_id() if event is None else event
+
+    return station, run, event, scope_channel_id if channel is None else channel
+
+
+def _hashable(value):
+    """ The value itself, or its ``repr`` if it cannot be a set element (e.g. a list of channel ids). """
+    try:
+        hash(value)
+    except TypeError:
+        return repr(value)
+
+    return value
+
+
+def _sorted(values):
+    """ The values sorted, by their ``repr`` if they cannot be compared (mixed types, e.g. 5 and "5"). """
+    try:
+        return sorted(values)
+    except TypeError:
+        return sorted(values, key=repr)
 
 
 def _message_key(record):
@@ -308,7 +342,8 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
         super().__init__(stream)
         self.dedup_level = dedup_level
         # message key -> {station: [count, runs, (run, event) pairs, channels]} of the suppressed repeats
-        # (aggregated on arrival, so memory does not grow with the number of repeats)
+        # (aggregated on arrival: memory grows with the distinct runs, events and channels, not with
+        # the number of repeats)
         self._repeats = {}
 
     def emit(self, record):
@@ -323,18 +358,21 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
             super().emit(record)
             return
 
-        station, run, event, channel = _record_context(record)
-        group = groups.get(station)
-        if group is None:
-            group = groups[station] = [0, set(), set(), set()]
+        try:
+            station, run, event, channel = (_hashable(value) for value in _record_context(record))
+            group = groups.get(station)
+            if group is None:
+                group = groups[station] = [0, set(), set(), set()]
 
-        group[0] += 1
-        if run is not None:
-            group[1].add(run)
-        if event is not None:
-            group[2].add((run, event))
-        if channel is not None:
-            group[3].add(channel)
+            group[0] += 1
+            if run is not None:
+                group[1].add(run)
+            if event is not None:
+                group[2].add((run, event))
+            if channel is not None:
+                group[3].add(channel)
+        except Exception:  # never let logging stop the caller
+            self.handleError(record)
 
     def emit_summary(self):
         """
@@ -344,29 +382,32 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
         handler; afterwards, each message is emitted once more on its next occurrence.
         """
         with self.lock:  # another thread may log meanwhile
-            for (name, levelno, msg), groups in self._repeats.items():
-                if not groups:
-                    continue
+            try:
+                for (name, levelno, msg), groups in self._repeats.items():
+                    if groups:
+                        self._emit_message_summary(name, levelno, msg, groups)
+            finally:
+                self._repeats.clear()
 
-                lines = ""
-                for station, (count, runs, events, channels) in groups.items():
-                    label = "no station given" if station is None else f"station {station}"
-                    lines += f"\n\t{label}: {count}x"
+    def _emit_message_summary(self, name, levelno, msg, groups):
+        """ Emit the summary record of one repeated message (an error is reported, not raised). """
+        lines = ""
+        for station, (count, runs, events, channels) in groups.items():
+            label = "no station given" if station is None else f"station {station}"
+            lines += f"\n\t{label}: {count}x"
 
-                    event_ids = {event for _, event in events}
-                    for kind, n, ids in (("run", len(runs), runs), ("event", len(events), event_ids)):
-                        if n:
-                            lines += f", {n} {kind}(s) {min(ids)}..{max(ids)}"
+            event_ids = _sorted({event for _, event in events})
+            for kind, n, ids in (("run", len(runs), _sorted(runs)), ("event", len(events), event_ids)):
+                if n:
+                    lines += f", {n} {kind}(s) {ids[0]}..{ids[-1]}"
 
-                    if channels:
-                        lines += f", channel(s) {sorted(channels)}"
+            if channels:
+                lines += f", channel(s) {_sorted(channels)}"
 
-                total = sum(group[0] for group in groups.values())
-                super().emit(logging.LogRecord(
-                    name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
-                    (msg, total, lines), None))
-
-            self._repeats.clear()
+        total = sum(group[0] for group in groups.values())
+        record = logging.LogRecord(
+            name, levelno, __file__, 0, "%r was repeated %d more time(s):%s", (msg, total, lines), None)
+        super().emit(record)  # StreamHandler.emit reports its own errors via handleError
 
     _report = emit_summary
 
@@ -463,6 +504,7 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
     for new in handlers:
         new.setFormatter(get_fancy_formatter())
 
+    replaced = set()
     for name in names:
         logger = logging.getLogger(name)
         if not logger.handlers:
@@ -471,11 +513,18 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
         for old in list(logger.handlers):
             if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler, ErrorRecapHandler):
                 logger.removeHandler(old)
-                if isinstance(old, ReportingStreamHandler):
-                    old.close()  # else its report is lost when it is garbage collected
+                replaced.add(old)
 
         for new in handlers:
             logger.addHandler(new)
+
+    # close replaced handlers (else their report is lost when they are garbage collected), but
+    # only those no other logger uses any more (e.g. one left out of ``names`` this time)
+    loggers = [logging.root] + [logger for logger in logging.Logger.manager.loggerDict.values()
+                                if isinstance(logger, logging.Logger)]
+    for old in replaced:
+        if isinstance(old, ReportingStreamHandler) and not any(old in logger.handlers for logger in loggers):
+            old.close()
 
     return handler
 
@@ -498,8 +547,7 @@ def log_context_scope(event=None, station=None, channel_id=None):
     station : `NuRadioReco.framework.base_station.BaseStation` | None
     channel_id : int | None
     """
-    context = {key: value for key, value in log_context(event, station, channel_id).items() if value is not None}
-    token = _LOG_CONTEXT.set({**_LOG_CONTEXT.get(), **context})
+    token = _set_log_context(event, station, channel_id)
     try:
         yield
     finally:

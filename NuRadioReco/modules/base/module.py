@@ -4,13 +4,12 @@ import NuRadioReco.framework.event
 import NuRadioReco.framework.base_station
 import NuRadioReco.detector.detector as detectors
 import atexit
-import contextlib
 import inspect
 import logging
 import os
 import pickle
 import sys
-from NuRadioReco.utilities.logging import LOGGING_STATUS, log_context_scope
+from NuRadioReco.utilities.logging import LOGGING_STATUS, _LOG_CONTEXT, _set_log_context
 
 logger = logging.getLogger('NuRadioReco.module')
 
@@ -170,12 +169,11 @@ def register_run(level=None):
                 # not sure what to do... function returns generator, not sure how to access the event...
                 pass
 
-            # readers (no event yet) return a generator: their scope would end before it runs
-            scope = log_context_scope(evt, station) if evt is not None else contextlib.nullcontext()
+            log_context = _set_log_context(evt, station)  # as `log_context_scope`, without its overhead
             try:
-                with scope:
-                    res = run(self, *args, **kwargs)
+                res = run(self, *args, **kwargs)
             finally:
+                _LOG_CONTEXT.reset(log_context)
                 if ENABLE_TIMING:
                     duration = timer() - start
                     nested = _child_time.pop()
