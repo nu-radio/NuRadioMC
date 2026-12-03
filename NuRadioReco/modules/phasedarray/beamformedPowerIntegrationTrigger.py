@@ -24,6 +24,7 @@ class BeamformedPowerIntegrationTrigger(PhasedArrayBase):
             triggered_channels=None,
             trigger_name='simple_phased_threshold',
             phasing_angles=default_angles,
+            beam_delays=None,
             set_not_triggered=False,
             ref_index=1.75,
             trigger_adc=False,  # by default, assumes the trigger ADC is the same as the channels ADC
@@ -138,6 +139,7 @@ class BeamformedPowerIntegrationTrigger(PhasedArrayBase):
                     threshold=threshold,
                     triggered_channels=triggered_channels,
                     phasing_angles=phasing_angles,
+                    beam_delays=beam_delays,
                     ref_index=ref_index,
                     apply_digitization=apply_digitization,
                     adc_kwargs=dict(
@@ -164,6 +166,7 @@ class BeamformedPowerIntegrationTrigger(PhasedArrayBase):
             threshold,
             channels=triggered_channels,
             primary_angles=phasing_angles,
+            beam_delays=beam_delays,
             trigger_delays=trigger_delays,
             window_size=window,
             step_size=step,

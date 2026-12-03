@@ -557,13 +557,14 @@ class Response:
             The group delay over the band fmin to fmax
         """
 
-        freqs = np.linspace(fmin, fmax, 1000)
+        freqs = np.linspace(10, 1000, 10000)*units.MHz
+        mask = np.logical_and(freqs>fmin, freqs<fmax)
         response = self(freqs)
         unwrapped_phase = np.unwrap(np.angle(response))
 
         if method == "mean":
             group_delays = -np.gradient(unwrapped_phase) / (2 * np.pi * np.gradient(freqs))
-            return np.mean(group_delays)
+            return np.mean(group_delays[mask])
 
         elif method == "fit":
             # This alternative calculation is only meaningful if group delay

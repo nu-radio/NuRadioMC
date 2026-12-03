@@ -18,9 +18,7 @@ import NuRadioReco.modules.efieldToVoltageConverter
 import NuRadioReco.modules.channelGenericNoiseAdder
 
 from NuRadioReco.modules.RNO_G import hardwareResponseIncorporator, triggerBoardResponse
-from NuRadioReco.modules.trigger import highLowThreshold
-from NuRadioReco.modules.phasedarray.beamformedPowerIntegrationTrigger import BeamformedPowerIntegrationTrigger
-
+from NuRadioReco.modules.RNO_G.triggers import rnogFlowerHiLoTrigger, rnogFlowerPhasedArrayTrigger
 
 import logging
 logger = logging.getLogger("NuRadioMC.RNOG_trigger_simulation")
@@ -38,46 +36,14 @@ channelGenericNoiseAdder.begin()
 rnogHardwareResponse = hardwareResponseIncorporator.hardwareResponseIncorporator()
 rnogHardwareResponse.begin(trigger_channels=deep_trigger_channels)
 
-highLowThreshold = highLowThreshold.triggerSimulator()
+highLowThreshold = rnogFlowerHiLoTrigger()
+highLowThreshold.begin()
+
 rnogADCResponse = triggerBoardResponse.triggerBoardResponse(log_level=logging.INFO)
 rnogADCResponse.begin(clock_offset=0, adc_output="counts")
 
-beamformedPowerIntegrationTrigger = BeamformedPowerIntegrationTrigger()
+beamformedPowerIntegrationTrigger = rnogFlowerPhasedArrayTrigger()
 beamformedPowerIntegrationTrigger.begin()
-
-main_low_angle = np.deg2rad(-60)
-main_high_angle = np.deg2rad(60)
-phasing_angles = np.arcsin(np.linspace(np.sin(main_low_angle), np.sin(main_high_angle), 12))
-power_trigger_kwargs = {
-    "phasing_angles": phasing_angles,
-    "ref_index": 1.75,
-    "apply_digitization": False,
-    "adc_output": "counts",
-    "upsampling_factor": 4,
-    "upsampling_method": "fir",
-    "window": 24,
-    "averaging_divisor": 32,
-    "step": 8,
-    "saturation_bits": 8,
-    "filter_taps":45,
-    "coeff_gain": 256
-}
-
-envelope_trigger_kwargs = {
-    "phasing_angles": phasing_angles,
-    "ref_index": 1.75,
-    "trigger_adc": True,
-    "trigger_filter": None,
-    "apply_digitization": False,
-    "adc_output": "counts",
-    "upsampling_factor": 1,
-    "upsampling_method": "fir",
-    "saturation_bits": 8,
-    "filter_taps":45,
-    "coeff_gain": 256,
-    "ideal_transformer": False
-}
-
 
 def detector_simulation(evt, station, det, noise_vrms, max_freq, add_noise=True):
     """ Run the detector simulation.
@@ -182,10 +148,6 @@ def rnog_flower_board_high_low_trigger_simulations(
                 evt, station, det,
                 threshold_high=threshold_high,
                 threshold_low=threshold_low,
-                use_digitization=False, #the trace has already been digitized with the rnogADCResponse
-                high_low_window=6 / flower_sampling_rate,
-                coinc_window=20 / flower_sampling_rate,
-                number_concidences=2,
                 triggered_channels=trigger_channels,
                 trigger_name=f"deep_high_low_{thresh_key}",
                 pre_trigger_time=250 * units.ns,
@@ -211,8 +173,7 @@ def rnog_flower_board_high_low_trigger_simulations(
             beamformedPowerIntegrationTrigger.run(
                 evt, station, det,
                 trigger_name=f"pa_power_{thresh_key}",
-                threshold=pa_power_threshold,
-                **power_trigger_kwargs
+                threshold=pa_power_threshold
             )
 
             station.get_trigger(f"pa_power_{thresh_key}").set_jitter_params(

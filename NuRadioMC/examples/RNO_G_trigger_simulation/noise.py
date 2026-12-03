@@ -8,11 +8,9 @@ from NuRadioReco.utilities import units, fft, signal_processing
 from NuRadioReco.detector.RNO_G import rnog_detector, rnog_detector_mod
 from NuRadioReco.modules.RNO_G import hardwareResponseIncorporator, triggerBoardResponse
 
-from NuRadioReco.modules.trigger import highLowThreshold
-from NuRadioReco.modules.phasedarray.beamformedPowerIntegrationTrigger import BeamformedPowerIntegrationTrigger
-import NuRadioReco.modules.channelGenericNoiseAdder
+from NuRadioReco.modules.RNO_G.triggers import rnogFlowerHiLoTrigger, rnogFlowerPhasedArrayTrigger
 
-from NuRadioMC.examples.RNO_G_trigger_simulation.simulate import phasing_angles, power_trigger_kwargs, envelope_trigger_kwargs
+import NuRadioReco.modules.channelGenericNoiseAdder
 
 from matplotlib import pyplot as plt
 from collections import defaultdict
@@ -57,14 +55,16 @@ deep_trigger_channels = np.array([0, 1, 2, 3])
 adc_output = "counts"
 
 # Initialize modules
-highLowThresholdTrigger = highLowThreshold.triggerSimulator()
+highLowThresholdTrigger = rnogFlowerHiLoTrigger()
+highLowThresholdTrigger.begin()
+
 triggerBoard = triggerBoardResponse.triggerBoardResponse(log_level=logging.INFO)
 triggerBoard.begin(clock_offset=0, adc_output=adc_output)
 
 hardwareResponse = hardwareResponseIncorporator.hardwareResponseIncorporator()
 hardwareResponse.begin(trigger_channels=deep_trigger_channels)
 
-beamformedPowerIntegrationTrigger = BeamformedPowerIntegrationTrigger()
+beamformedPowerIntegrationTrigger = rnogFlowerPhasedArrayTrigger()
 beamformedPowerIntegrationTrigger.begin()
 
 
@@ -263,10 +263,6 @@ def trigger_simulation(evt, station, det, vrms=None):
             det,
             threshold_high=threshold_high,
             threshold_low=threshold_low,
-            use_digitization=False, #the trace has already been digitized with the rnogADCResponse
-            high_low_window=6 / flower_sampling_rate,
-            coinc_window=20 / flower_sampling_rate,
-            number_concidences=2,
             triggered_channels=deep_trigger_channels,
             trigger_name=f"deep_high_low_{thresh_key:.4f}_sigma",
         )
@@ -275,8 +271,7 @@ def trigger_simulation(evt, station, det, vrms=None):
         beamformedPowerIntegrationTrigger.run(
             evt, station, det,
             trigger_name=f"pa_power_{thresh_key:.4f}_sigma",
-            threshold=pa_power_threshold,
-            **power_trigger_kwargs
+            threshold=pa_power_threshold
         )
 
         # pa_envelope_threshold = np.round(8 * np.sqrt(np.sum(np.array(list(threshold_high.values())))))
