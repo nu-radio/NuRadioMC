@@ -31,7 +31,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - Added `NuRadioReco.utilities.logging.enable_log_deduplication` (opt-in): repeated log messages (WARNING and above) are emitted once
   and summarized per station (with runs, events and channels, passed via `extra`, see `log_context`) at exit or on `emit_summary()`.
   With `recap_errors=True`, an `ErrorRecapHandler` lists all errors (each distinct one once, with its count) at the very end.
-  The most frequent warnings in CI (`BaseStation.set_trigger`, `channelReadoutWindowCutter`, `fit_block_offsets`) pass this context.
+  `register_run` attaches event and station to everything logged during a module call; `log_context_scope` adds the channel
+  (or context outside modules). The most frequent warnings in CI (`BaseStation.set_trigger`, `channelReadoutWindowCutter`,
+  `fit_block_offsets`) use deferred formatting and carry this context.
 - The antenna response interpolation collapses the two angular axes before the frequency axis and only over the frequency
   nodes that are actually requested. Theta and phi have a single pair of bracketing nodes while every requested frequency
   has its own, so this interpolates a few hundred grid points instead of 8 per frequency bin. The frequency axis is then

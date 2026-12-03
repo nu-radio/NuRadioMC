@@ -13,12 +13,17 @@ Shortening the log of long runs
 
 Enable them after importing NuRadioReco/NuRadioMC::
 
-    from NuRadioReco.utilities.logging import enable_log_deduplication, log_context
+    from NuRadioReco.utilities.logging import enable_log_deduplication, log_context, log_context_scope
 
     enable_log_deduplication(recap_errors=True)
 
-Repeats are recognized only with deferred formatting (``%``-style arguments, not f-strings); pass the
-context the summary groups by as ``extra``::
+Repeats are recognized only with deferred formatting (``%``-style arguments, not f-strings). The summary
+groups them by the station, run, event and channel of each record: `register_run` attaches event and
+station to everything logged during a module's ``run``; add the channel (or context outside modules)
+with `log_context_scope` or ``extra``::
+
+    with log_context_scope(channel_id=channel_id):
+        logger.warning("Channel %d is saturated", channel_id)
 
     logger.warning("Channel %d is saturated", channel_id, extra=log_context(event, station, channel_id))
 
@@ -29,6 +34,8 @@ At exit, this prints e.g.::
     1 distinct error(s) occurred:
         3x NuRadioReco.someModule - Something broke in run 100
 """
+import contextlib
+import contextvars
 import logging
 import warnings
 from functools import wraps
@@ -226,6 +233,17 @@ def set_general_log_level(level):
 DEDUPLICATION_CONTEXT = ("station", "run", "event", "channel")
 
 
+#: Context attached to the records logged in the current `log_context_scope`
+_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default={})
+
+
+def _record_context(record):
+    """ The `DEDUPLICATION_CONTEXT` of a record: from its ``extra``, else from the current `log_context_scope`. """
+    scope = _LOG_CONTEXT.get()
+    values = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
+    return tuple(scope.get(key) if value is None else value for key, value in zip(DEDUPLICATION_CONTEXT, values))
+
+
 def _message_key(record):
     """ Identify a record by logger name, level and the *unformatted* message. """
     return record.name, record.levelno, str(record.msg)
@@ -268,9 +286,10 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
     every event group is a run). It runs automatically when the handler is closed (by `logging.shutdown`
     at interpreter exit). Enable it with `enable_log_deduplication`.
 
-    Repeats are recognized only with deferred formatting, and the summary knows only the
-    context passed as ``extra`` (keys: `DEDUPLICATION_CONTEXT`; ``event`` and
-    ``channel`` are optional; `log_context` builds it from framework objects)::
+    Repeats are recognized only with deferred formatting. The summary knows the context passed
+    as ``extra`` (keys: `DEDUPLICATION_CONTEXT`, all optional; `log_context` builds it from
+    framework objects); keys missing there (or ``None``) are taken from the enclosing
+    `log_context_scope`, which `register_run` opens for every module call::
 
         logger.warning("Channel %d is saturated", channel_id, extra=dict(
             station=station_id, run=run_number, event=event_id, channel=channel_id))
@@ -304,7 +323,7 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
             super().emit(record)
             return
 
-        station, run, event, channel = (record.__dict__.get(k) for k in DEDUPLICATION_CONTEXT)
+        station, run, event, channel = _record_context(record)
         group = groups.get(station)
         if group is None:
             group = groups[station] = [0, set(), set(), set()]
@@ -459,6 +478,32 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
             logger.addHandler(new)
 
     return handler
+
+
+@contextlib.contextmanager
+def log_context_scope(event=None, station=None, channel_id=None):
+    """
+    Attach station, run, event and channel to all records logged within the ``with`` block.
+
+    `DeduplicatingStreamHandler` uses them for records which do not pass them as ``extra``.
+    Scopes nest: an inner scope adds to (or replaces values of) the enclosing one. `register_run`
+    opens a scope with the event and station of every module call, so modules only add the channel::
+
+        with log_context_scope(channel_id=channel_id):
+            fit_something(trace)  # its warnings are summarized per channel
+
+    Parameters
+    ----------
+    event : `NuRadioReco.framework.event.Event` | None
+    station : `NuRadioReco.framework.base_station.BaseStation` | None
+    channel_id : int | None
+    """
+    context = {key: value for key, value in log_context(event, station, channel_id).items() if value is not None}
+    token = _LOG_CONTEXT.set({**_LOG_CONTEXT.get(), **context})
+    try:
+        yield
+    finally:
+        _LOG_CONTEXT.reset(token)
 
 
 def log_context(event=None, station=None, channel_id=None):

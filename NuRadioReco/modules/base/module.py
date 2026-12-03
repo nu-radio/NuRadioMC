@@ -4,11 +4,12 @@ import NuRadioReco.framework.event
 import NuRadioReco.framework.base_station
 import NuRadioReco.detector.detector as detectors
 import atexit
+import contextlib
 import inspect
 import logging
 import os
 import pickle
-from NuRadioReco.utilities.logging import LOGGING_STATUS
+from NuRadioReco.utilities.logging import LOGGING_STATUS, log_context_scope
 
 logger = logging.getLogger('NuRadioReco.module')
 
@@ -93,7 +94,8 @@ def register_run(level=None):
     """
     Decorator for run methods. This decorator registers the run methods. It allows to keep track of
     which module is executed in which order and with what parameters. Also the execution time of each
-    module is tracked.
+    module is tracked, and the event and station are attached to everything logged during the call
+    (see `NuRadioReco.utilities.logging.log_context_scope`).
     """
 
     def run_decorator(run):
@@ -167,8 +169,11 @@ def register_run(level=None):
                 # not sure what to do... function returns generator, not sure how to access the event...
                 pass
 
+            # readers (no event yet) return a generator: their scope would end before it runs
+            scope = log_context_scope(evt, station) if evt is not None else contextlib.nullcontext()
             try:
-                res = run(self, *args, **kwargs)
+                with scope:
+                    res = run(self, *args, **kwargs)
             finally:
                 if ENABLE_TIMING:
                     duration = timer() - start

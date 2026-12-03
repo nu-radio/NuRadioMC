@@ -11,7 +11,7 @@ in the `NuRadioReco.framework.parameters.channelParameters.block_offsets` parame
 
 from NuRadioReco.utilities import units, fft
 from NuRadioReco.utilities.coding_helper import get_rng
-from NuRadioReco.utilities.logging import log_context
+from NuRadioReco.utilities.logging import log_context_scope
 from NuRadioReco.framework.parameters import channelParameters
 from NuRadioReco.modules.base.module import register_run
 
@@ -181,12 +181,12 @@ class channelBlockOffsets:
                         trace, block_size=self.block_size, func=np.median
                     )
                 else:
-                    block_offsets = fit_block_offsets(
-                        trace, self.block_size,
-                        channel.get_sampling_rate(), self._max_frequency,
-                        mode=mode, maxiter=maxiter,
-                        log_extra=log_context(event, station, channel_id)
-                    )
+                    with log_context_scope(event, station, channel_id):  # summarize its warnings per channel
+                        block_offsets = fit_block_offsets(
+                            trace, self.block_size,
+                            channel.get_sampling_rate(), self._max_frequency,
+                            mode=mode, maxiter=maxiter
+                        )
 
                 offsets[channel_id] = -block_offsets
 
@@ -260,7 +260,7 @@ class channelBlockOffsets:
 def fit_block_offsets(
         trace, block_size=128, sampling_rate=3.2*units.GHz,
         max_frequency=50*units.MHz, mode='auto', return_trace=False,
-        maxiter=5, tol=1e-6, log_extra=None):
+        maxiter=5, tol=1e-6):
     """
     Fit 'block' offsets for a voltage trace
 
@@ -307,9 +307,6 @@ def fit_block_offsets(
     ----------------
     tol: float (default: 1e-6)
         tolerance parameter passed on to scipy.optimize.minimize
-    log_extra: dict | None (default: None)
-        Passed as ``extra`` to the log calls, to summarize repeated warnings per
-        station, run, event and channel (see `NuRadioReco.utilities.logging.log_context`)
 
     See Also
     --------
@@ -346,8 +343,7 @@ def fit_block_offsets(
         perform_fit = max_offset > 0.5 * vrms
         if perform_fit:
             logger.warning(
-                "Trace has large block offsets (>%.0f%% of Vrms), removing by fitting.",
-                100 * max_offset / vrms, extra=log_extra)
+                "Trace has large block offsets (>%.0f%% of Vrms), removing by fitting.", 100 * max_offset / vrms)
     else:
         raise ValueError(f'Invalid value for mode={mode}. Accepted values are {{"fit", "approximate"}}')
 

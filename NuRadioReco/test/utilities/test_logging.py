@@ -9,8 +9,9 @@ import pytest
 
 from NuRadioReco.framework.event import Event
 from NuRadioReco.framework.station import Station
+from NuRadioReco.modules.base.module import register_run
 from NuRadioReco.utilities.logging import (
-    DeduplicatingStreamHandler, ErrorRecapHandler, enable_log_deduplication, log_context)
+    DeduplicatingStreamHandler, ErrorRecapHandler, enable_log_deduplication, log_context, log_context_scope)
 
 
 @contextlib.contextmanager
@@ -58,6 +59,46 @@ def test_repeats_are_suppressed_and_summarized(logged):
         "NuRadioReco.test_logging: 'Channel %d is saturated' was repeated 11 more time(s):",
         "\tstation 11: 11x, 2 run(s) 100..101, 6 event(s) 0..2, channel(s) [0, 5]",
     ]
+
+
+def test_context_from_scopes(logged):
+    logger, handler, stream = logged
+    with log_context_scope(Event(100, 1), Station(11)):
+        for channel in (0, 1, 2):
+            with log_context_scope(channel_id=channel):  # inner scope adds the channel
+                logger.warning("Scoped")
+
+        logger.warning("Scoped", extra=dict(station=12))  # extra takes precedence over the scope
+
+    handler.emit_summary()
+    lines = stream.getvalue().splitlines()
+    assert "\tstation 11: 2x, 1 run(s) 100..100, 1 event(s) 1..1, channel(s) [1, 2]" in lines
+    assert "\tstation 12: 1x, 1 run(s) 100..100, 1 event(s) 1..1" in lines
+
+
+class _LoggingModule:
+    @register_run()
+    def run(self, evt, station, det=None):
+        logging.getLogger("NuRadioReco.test_logging").warning("Logged inside a module")
+
+
+def test_register_run_attaches_context(logged, monkeypatch):
+    # no timing: else its summary is logged at exit, to pytest's closed capture stream
+    monkeypatch.setattr("NuRadioReco.modules.base.module.ENABLE_TIMING", False)
+    logger, handler, stream = logged
+    module = _LoggingModule()
+    for event_id in range(3):
+        event = Event(100, event_id)
+        station = Station(11)
+        event.set_station(station)
+        module.run(event, station)
+
+    logger.warning("Logged inside a module")  # outside run(): no context
+
+    handler.emit_summary()
+    lines = stream.getvalue().splitlines()
+    assert "\tstation 11: 2x, 1 run(s) 100..100, 2 event(s) 1..2" in lines
+    assert "\tno station given: 1x" in lines
 
 
 def test_optional_and_missing_context(logged):
