@@ -1,12 +1,28 @@
 """
 Tests for the log deduplication in ``NuRadioReco.utilities.logging``.
 """
+import contextlib
 import io
 import logging
 
 import pytest
 
-from NuRadioReco.utilities.logging import DeduplicatingStreamHandler, ErrorRecapHandler, enable_log_deduplication
+from NuRadioReco.framework.event import Event
+from NuRadioReco.framework.station import Station
+from NuRadioReco.utilities.logging import (
+    DeduplicatingStreamHandler, ErrorRecapHandler, enable_log_deduplication, log_context)
+
+
+@contextlib.contextmanager
+def isolated(logger):
+    """Let ``logger`` log at INFO without propagating; restore its handlers, level and propagation afterwards."""
+    saved = logger.handlers[:], logger.level, logger.propagate
+    logger.propagate = False
+    logger.setLevel(logging.INFO)
+    try:
+        yield
+    finally:
+        logger.handlers, logger.level, logger.propagate = saved
 
 
 @pytest.fixture
@@ -17,13 +33,9 @@ def logged():
     handler.setFormatter(logging.Formatter("%(message)s"))
 
     logger = logging.getLogger("NuRadioReco.test_logging")
-    logger.propagate = False
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-
-    yield logger, handler, stream
-
-    logger.removeHandler(handler)
+    with isolated(logger):
+        logger.addHandler(handler)
+        yield logger, handler, stream
 
 
 def context(station=11, run=100, event=None, channel=None):
@@ -44,7 +56,7 @@ def test_repeats_are_suppressed_and_summarized(logged):
     summary = stream.getvalue().splitlines()[1:]
     assert summary == [
         "NuRadioReco.test_logging: 'Channel %d is saturated' was repeated 11 more time(s):",
-        "\tstation 11: 11x, 2 run(s) 100..101, 3 event(s) 0..2, channel(s) [0, 5]",
+        "\tstation 11: 11x, 2 run(s) 100..101, 6 event(s) 0..2, channel(s) [0, 5]",
     ]
 
 
@@ -100,13 +112,9 @@ def recapped():
     handler.setFormatter(logging.Formatter("%(message)s"))
 
     logger = logging.getLogger("NuRadioReco.test_logging_recap")
-    logger.propagate = False
-    logger.setLevel(logging.INFO)
-    logger.addHandler(handler)
-
-    yield logger, handler, stream
-
-    logger.removeHandler(handler)
+    with isolated(logger):
+        logger.addHandler(handler)
+        yield logger, handler, stream
 
 
 def test_errors_are_recapped_with_counts(recapped):
@@ -143,19 +151,44 @@ def test_recap_after_summary_at_shutdown(capsys):
     try:
         enable_log_deduplication(names=("NuRadioReco",), recap_errors=True)
         ours = [h for h in logger.handlers if type(h) in (DeduplicatingStreamHandler, ErrorRecapHandler)]
-        assert len(ours) == 2
+        assert [type(h) for h in ours] == [ErrorRecapHandler, DeduplicatingStreamHandler]  # creation order
 
         for _ in range(2):
             logging.getLogger("NuRadioReco.test_logging_shutdown").error("Broken")
 
-        # what logging.shutdown does at exit, restricted to our handlers
-        logging.shutdown([wr for wr in logging._handlerList if wr() in ours])
+        for handler in reversed(ours):  # logging.shutdown closes in reverse order of creation
+            handler.close()
     finally:
         logger.handlers = old_handlers
 
     err = capsys.readouterr().err
     assert err.count("Broken") == 3  # emitted once, in the summary, in the recap
     assert err.index("was repeated") < err.index("distinct error(s) occurred")
+
+
+def test_enable_again_closes_old_handlers(capsys):
+    logger = logging.getLogger("NuRadioReco")
+    old_handlers = list(logger.handlers)
+
+    try:
+        first = enable_log_deduplication(names=("NuRadioReco",), recap_errors=True)
+        for _ in range(2):
+            logging.getLogger("NuRadioReco.test_logging_again").error("Broken")
+
+        second = enable_log_deduplication(names=("NuRadioReco",))
+        assert first not in logger.handlers and second in logger.handlers
+        assert not any(type(h) is ErrorRecapHandler for h in logger.handlers)
+    finally:
+        logger.handlers = old_handlers
+
+    err = capsys.readouterr().err
+    assert "was repeated 1 more time(s)" in err and "1 distinct error(s) occurred" in err
+
+
+def test_log_context():
+    event = Event(100, 7)
+    assert log_context(event, Station(11), 3) == dict(station=11, run=100, event=7, channel=3)
+    assert log_context() == dict(station=None, run=None, event=None, channel=None)
 
 
 def test_enable_log_deduplication():

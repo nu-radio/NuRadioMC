@@ -25,7 +25,7 @@ context the summary groups by as ``extra``::
 At exit, this prints e.g.::
 
     'Channel %d is saturated' was repeated 929 more time(s):
-        station 11: 929x, 930 run(s) 0..1023, 3 event(s) 0..2, channel(s) [0, 1]
+        station 11: 929x, 465 run(s) 0..1023, 470 event(s) 0..2, channel(s) [0, 1]
     1 distinct error(s) occurred:
         3x NuRadioReco.someModule - Something broke in run 100
 """
@@ -263,8 +263,9 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
     Records at or above ``dedup_level`` are identified by logger name, level and the
     *unformatted* message. The first record of each message is emitted, repeats are only
     counted. `emit_summary` reports them per station, with the runs, events and channels
-    they occurred in (runs and events as count and range: in simulations, every event
-    group is a run). It runs automatically when the handler is closed (by `logging.shutdown`
+    they occurred in (runs and events as count and range of ids; events are counted as
+    distinct (run, event) pairs, since event ids restart in every run; in simulations,
+    every event group is a run). It runs automatically when the handler is closed (by `logging.shutdown`
     at interpreter exit). Enable it with `enable_log_deduplication`.
 
     Repeats are recognized only with deferred formatting, and the summary knows only the
@@ -287,7 +288,7 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
     def __init__(self, stream=None, dedup_level=logging.WARNING):
         super().__init__(stream)
         self.dedup_level = dedup_level
-        # message key -> {station: [count, runs, events, channels]} of the suppressed repeats
+        # message key -> {station: [count, runs, (run, event) pairs, channels]} of the suppressed repeats
         # (aggregated on arrival, so memory does not grow with the number of repeats)
         self._repeats = {}
 
@@ -309,9 +310,12 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
             group = groups[station] = [0, set(), set(), set()]
 
         group[0] += 1
-        for values, value in ((group[1], run), (group[2], event), (group[3], channel)):
-            if value is not None:
-                values.add(value)
+        if run is not None:
+            group[1].add(run)
+        if event is not None:
+            group[2].add((run, event))
+        if channel is not None:
+            group[3].add(channel)
 
     def emit_summary(self):
         """
@@ -320,28 +324,30 @@ class DeduplicatingStreamHandler(ReportingStreamHandler):
         Call it at a natural boundary (e.g. after each run) in processes that never close the
         handler; afterwards, each message is emitted once more on its next occurrence.
         """
-        for (name, levelno, msg), groups in self._repeats.items():
-            if not groups:
-                continue
+        with self.lock:  # another thread may log meanwhile
+            for (name, levelno, msg), groups in self._repeats.items():
+                if not groups:
+                    continue
 
-            lines = ""
-            for station, (count, runs, events, channels) in groups.items():
-                label = "no station given" if station is None else f"station {station}"
-                lines += f"\n\t{label}: {count}x"
+                lines = ""
+                for station, (count, runs, events, channels) in groups.items():
+                    label = "no station given" if station is None else f"station {station}"
+                    lines += f"\n\t{label}: {count}x"
 
-                for kind, values in (("run", runs), ("event", events)):
-                    if values:
-                        lines += f", {len(values)} {kind}(s) {min(values)}..{max(values)}"
+                    event_ids = {event for _, event in events}
+                    for kind, n, ids in (("run", len(runs), runs), ("event", len(events), event_ids)):
+                        if n:
+                            lines += f", {n} {kind}(s) {min(ids)}..{max(ids)}"
 
-                if channels:
-                    lines += f", channel(s) {sorted(channels)}"
+                    if channels:
+                        lines += f", channel(s) {sorted(channels)}"
 
-            total = sum(group[0] for group in groups.values())
-            super().emit(logging.LogRecord(
-                name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
-                (msg, total, lines), None))
+                total = sum(group[0] for group in groups.values())
+                super().emit(logging.LogRecord(
+                    name, levelno, __file__, 0, "%r was repeated %d more time(s):%s",
+                    (msg, total, lines), None))
 
-        self._repeats.clear()
+            self._repeats.clear()
 
     _report = emit_summary
 
@@ -384,17 +390,18 @@ class ErrorRecapHandler(ReportingStreamHandler):
 
     def emit_recap(self):
         """ Emit one record listing the collected errors (if any), then reset the handler. """
-        if not self._errors:
-            return
+        with self.lock:  # another thread may log meanwhile
+            if not self._errors:
+                return
 
-        lines = "".join(
-            f"\n\t{count}x {name} - {message}" for (name, _, _), (message, count) in self._errors.items())
-        levelno = max(levelno for _, levelno, _ in self._errors)
-        super().emit(logging.LogRecord(
-            "NuRadioReco.logging", levelno, __file__, 0, "%d distinct error(s) occurred:%s",
-            (len(self._errors), lines), None))
+            lines = "".join(
+                f"\n\t{count}x {name} - {message}" for (name, _, _), (message, count) in self._errors.items())
+            levelno = max(levelno for _, levelno, _ in self._errors)
+            super().emit(logging.LogRecord(
+                "NuRadioReco.logging", levelno, __file__, 0, "%d distinct error(s) occurred:%s",
+                (len(self._errors), lines), None))
 
-        self._errors.clear()
+            self._errors.clear()
 
     _report = emit_recap
 
@@ -404,7 +411,8 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
     Replace the stream handler of the NuRadio loggers by one shared `DeduplicatingStreamHandler`.
 
     Only loggers already set up (i.e. whose package was imported) are changed. Other handlers,
-    e.g. a `logging.FileHandler`, are kept.
+    e.g. a `logging.FileHandler`, are kept. Handlers of an earlier call are closed, which
+    emits their summary and recap.
 
     Parameters
     ----------
@@ -420,7 +428,10 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
     Returns
     -------
     handler : DeduplicatingStreamHandler
-        Call its `emit_summary` to report the repeats before interpreter exit.
+        Call its `emit_summary` to report the repeats before interpreter exit. The
+        `ErrorRecapHandler` (with ``recap_errors=True``) is in the ``handlers`` of the changed
+        loggers, e.g. ``logging.getLogger("NuRadioReco").handlers``; call its `emit_recap` to
+        list the errors before exit.
     """
     handlers = []
     if recap_errors:  # created first, so that it is closed (and recaps) last
@@ -441,6 +452,8 @@ def enable_log_deduplication(dedup_level=logging.WARNING, names=("NuRadioReco", 
         for old in list(logger.handlers):
             if type(old) in (logging.StreamHandler, DeduplicatingStreamHandler, ErrorRecapHandler):
                 logger.removeHandler(old)
+                if isinstance(old, ReportingStreamHandler):
+                    old.close()  # else its report is lost when it is garbage collected
 
         for new in handlers:
             logger.addHandler(new)
