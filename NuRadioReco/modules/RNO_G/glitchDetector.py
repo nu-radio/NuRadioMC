@@ -23,26 +23,19 @@ class GlitchInfo:
         station : int
             Station number.
 
-        directory : str
+        directory : string
             Parent directory containing station subdirectories.
         """
 
         self.run_number = int(run_number)
         self.station_id = station.get_id()
         self.directory = directory
+        year = station.get_station_time().datetime.year
 
-        # Determine run-range subdirectory
-        range_start = (self.run_number // 1000) * 1000
-        range_end = range_start + 999
-
-        run_range_dir = f"{range_start:08d}-{range_end:08d}"
-
-        filename = f"run{self.run_number:09d}_glitch.json.gz"
+        filename = f"station{self.station_id}_{year}_glitch.json.gz"
 
         self.filepath = os.path.join(
             directory,
-            f"station{self.station_id}",
-            run_range_dir,
             filename
         )
 
@@ -53,7 +46,17 @@ class GlitchInfo:
 
         # Load and cache compressed JSON
         with gzip.open(self.filepath, "rt", encoding="utf-8") as f:
-            self.data = json.load(f)
+            all_data = json.load(f)
+
+        # Extract information for the requested run
+        self.data = all_data.get(str(self.run_number))
+
+        if self.data is None:
+            raise KeyError(
+                f"Glitch information not found for station "
+                f"{self.station_id}, year {year}, "
+                f"run {self.run_number}"
+            )
 
         self.status = self.data.get("status", "unknown")
         self.channels = self.data.get("channels", {})
