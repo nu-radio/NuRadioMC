@@ -226,6 +226,42 @@ def test_enable_again_closes_old_handlers(capsys):
     assert "was repeated 1 more time(s)" in err and "1 distinct error(s) occurred" in err
 
 
+def test_enable_again_with_fewer_names_keeps_shared_handler(capsys):
+    loggers = [logging.getLogger(name) for name in ("NuRadioReco", "NuRadioMC")]
+    old_handlers = [list(logger.handlers) for logger in loggers]
+
+    try:
+        for logger in loggers:
+            if not logger.handlers:
+                logger.addHandler(logging.StreamHandler())
+        first = enable_log_deduplication(names=("NuRadioReco", "NuRadioMC"))
+        enable_log_deduplication(names=("NuRadioReco",))
+        assert first in loggers[1].handlers  # still used by NuRadioMC: not closed
+
+        for _ in range(2):
+            logging.getLogger("NuRadioMC.test_logging_fewer").warning("Repeated in NuRadioMC")
+
+        first.close()
+    finally:
+        for logger, handlers in zip(loggers, old_handlers):
+            logger.handlers = handlers
+
+    assert "'Repeated in NuRadioMC' was repeated 1 more time(s)" in capsys.readouterr().err
+
+
+def test_unhashable_and_mixed_context(logged):
+    logger, handler, stream = logged
+    for channels in ([0, 1], [0, 1], [2]):
+        logger.warning("Channels %s", channels, extra=dict(station=11, channel=channels))
+    for run in (5, "5", 6):
+        logger.warning("Mixed runs", extra=dict(station=11, run=run))
+
+    handler.emit_summary()
+    lines = stream.getvalue().splitlines()
+    assert "\tstation 11: 2x, channel(s) ['[0, 1]', '[2]']" in lines
+    assert "\tstation 11: 2x, 2 run(s) 5..6" in lines  # "5" and 6, sorted by repr
+
+
 def test_log_context():
     event = Event(100, 7)
     assert log_context(event, Station(11), 3) == dict(station=11, run=100, event=7, channel=3)
