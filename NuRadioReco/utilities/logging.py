@@ -233,15 +233,31 @@ def set_general_log_level(level):
 DEDUPLICATION_CONTEXT = ("station", "run", "event", "channel")
 
 
-#: Context attached to the records logged in the current `log_context_scope`
-_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default={})
+#: (event, station, channel id) of the current `log_context_scope`; the ids are looked up only when a
+#: repeated record needs them (`_record_context`), not on every module call
+_LOG_CONTEXT = contextvars.ContextVar("NuRadio_log_context", default=(None, None, None))
+
+
+def _set_log_context(event=None, station=None, channel_id=None):
+    """ Set the log context (values not given are kept from the enclosing one); returns the token to reset it. """
+    outer_event, outer_station, outer_channel_id = _LOG_CONTEXT.get()
+    return _LOG_CONTEXT.set((
+        outer_event if event is None else event,
+        outer_station if station is None else station,
+        outer_channel_id if channel_id is None else channel_id))
 
 
 def _record_context(record):
     """ The `DEDUPLICATION_CONTEXT` of a record: from its ``extra``, else from the current `log_context_scope`. """
-    scope = _LOG_CONTEXT.get()
-    values = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
-    return tuple(scope.get(key) if value is None else value for key, value in zip(DEDUPLICATION_CONTEXT, values))
+    station, run, event, channel = (record.__dict__.get(key) for key in DEDUPLICATION_CONTEXT)
+    scope_event, scope_station, scope_channel_id = _LOG_CONTEXT.get()
+    if station is None and scope_station is not None:
+        station = scope_station.get_id()
+    if scope_event is not None:
+        run = scope_event.get_run_number() if run is None else run
+        event = scope_event.get_id() if event is None else event
+
+    return station, run, event, scope_channel_id if channel is None else channel
 
 
 def _message_key(record):
@@ -498,8 +514,7 @@ def log_context_scope(event=None, station=None, channel_id=None):
     station : `NuRadioReco.framework.base_station.BaseStation` | None
     channel_id : int | None
     """
-    context = {key: value for key, value in log_context(event, station, channel_id).items() if value is not None}
-    token = _LOG_CONTEXT.set({**_LOG_CONTEXT.get(), **context})
+    token = _set_log_context(event, station, channel_id)
     try:
         yield
     finally:

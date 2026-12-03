@@ -181,7 +181,8 @@ class channelBlockOffsets:
                         trace, block_size=self.block_size, func=np.median
                     )
                 else:
-                    with log_context_scope(event, station, channel_id):  # summarize its warnings per channel
+                    # event and station also for direct calls, outside of `run`
+                    with log_context_scope(event, station, channel_id):
                         block_offsets = fit_block_offsets(
                             trace, self.block_size,
                             channel.get_sampling_rate(), self._max_frequency,
