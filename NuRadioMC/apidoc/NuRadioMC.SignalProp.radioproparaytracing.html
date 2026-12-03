@@ -1110,8 +1110,7 @@ angle out of this range will be to dim and won’t be seen –&gt; limiting comp
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.radioproparaytracing.radiopropa_ray_tracing.raytracer_iterative">
 <span class="sig-name descname"><span class="pre">raytracer_iterative</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_reflections</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/radioproparaytracing.html#radiopropa_ray_tracing.raytracer_iterative"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.radioproparaytracing.radiopropa_ray_tracing.raytracer_iterative" title="Link to this definition"></a></dt>
 <dd><p>Uses RadioPropa to find all the numerical ray tracing solutions between sphere X1 and X2.
-If reflections is bigger than 0, also bottom reflected rays are searched for with a max
-of n_reflections of the bottom</p>
+Bottom reflections (n_reflections &gt; 0) are not supported and raise a NotImplementedError.</p>
 </dd></dl>
 
 <dl class="py method">

@@ -749,6 +749,9 @@ the Python implementation.</p>
 </div></blockquote>
 <p>RadioPropa is a modular ray tracing code that solves the eikonal equation for a ray fired at a certain place in a certain direction using a Runge-Kutta method in arbitrary refractivity fields. The implemented NuRadio ray tracer uses this to scan a certain section of the ice in a iterative manner to see whether a channel will be hit or not as shown below</p>
 <p>For now, this method can be used for a refractive index with any profile depending on the depth (only z, no x or y dependence) in the ice and some additional features like discontinuities or reflective/transmissive layers. In the future, more effect and the handling of more complex profiles will become available.</p>
+<p>Not supported at the moment (they raise a <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>): reflections off a reflective bottom layer (<code class="docutils literal notranslate"><span class="pre">n_reflections</span> <span class="pre">&gt;</span> <span class="pre">0</span></code>),
+start or end points above the ice surface (the travel times of rays crossing the surface are wrong, see issue #968),
+and the <code class="docutils literal notranslate"><span class="pre">minimizing</span></code> mode (<code class="docutils literal notranslate"><span class="pre">config['propagation']['radiopropa']['mode']</span></code>).</p>
 </section>
 </section>
 <section id="example-scripts">
