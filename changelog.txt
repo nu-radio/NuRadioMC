@@ -56,6 +56,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
+- `Veff.get_Veff_Aeff_array` combines all files of a bin instead of keeping only the last one (#490); bins no longer
+  mix files with different zenith or energy ranges.
 - Fixed off-by-one in `get_high_low_triggers` and `get_majority_logic` (modules.trigger.highLowThreshold): the last strided
   window was dropped, so output arrays were one bin short, triggers in the last samples of a trace were lost and
   `get_majority_logic` failed for 2D array input.
