@@ -1,4 +1,24 @@
+"""
+Core functions of the multilayer analytic ray tracer: ray paths y(z) through layers with an exponential index
+of refraction n(z) = n_ice - delta_n * exp(z / z0).
 
+Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:
+
+- Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; `analytic_F`, turning point): gamma = delta_n exp(z / z0)
+  (Eq. C.14), b = 2 n_ice, c = n_ice^2 - C0^-2; the code calls the square-root argument
+  root = gamma^2 - b gamma + c = n(z)^2 - C0^-2.
+- Path length and travel time (Eq. C.48-C.51, Appendix C.5; ``getrayparameters``):
+  beta = n(z) sin(theta) = 1 / C0, alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2,
+  l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z)), l2 = n(z) + sqrt(gamma(z)).
+
+So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. beta = 1 / C0:
+dz/dy = sqrt(C0^2 n^2 - 1) (Eq. C.12) gives n sin(theta) = 1 / C0, with theta measured from the vertical,
+the constant of Snell's law (Eq. C.39). In Appendix C.5 the paper also uses z0 for the start depth and c for
+the speed of light; in the code z0 is always the scale height.
+"""
 import numpy as np
 
 from NuRadioMC.SignalProp.propagation import solution_types_revert
@@ -127,8 +147,9 @@ def get_layer_index(z, z_min, z_max):
     return -1
 
 
-# Notation of `analytic_F`: beta = 1 / c0, b = 2 n_ice, c = n_ice^2 - beta^2, gamma = delta_n exp(z / z0) and
-# root = n^2 - beta^2 = gamma^2 - b gamma + c. The logarithmic closed forms of `analytic_F` need c > 0;
+# Notation of `analytic_F` (Eq. C.17, see the module docstring) with beta = 1 / c0: c = n_ice^2 - beta^2,
+# gamma = delta_n exp(z / z0), root = n^2 - beta^2 = gamma^2 - b gamma + c. The logarithmic closed forms of
+# `analytic_F` need c > 0;
 # `use_no_log_forms` selects `inverse_root_integral_no_log` for c <= C_EPS (in air: rays with beta >= 1).
 # Close to c = 0 the log forms lose precision (1 / sqrt(c) times a difference of nearly equal logs); air-to-ice
 # travel times for abs(beta - 1) <= 1e-5 stay within 0.035 ns of quadrature (emitters at 50 m to 5 km height).
@@ -251,6 +272,9 @@ def analytic_F(z, c0, n_ice, delta_n, z0):
     ray displacement in a medium with exponential refractive index
 
         n(z) = n_ice - delta_n * exp(z / z0)
+
+    F(z) is Eq. 10 (= Eq. C.17) of the NuRadioMC paper without the offset C1, in its notation
+    (gamma = delta_n exp(z / z0), b = 2 n_ice, c = n_ice^2 - c0^-2; see the module docstring).
 
     Parameters
     ----------
