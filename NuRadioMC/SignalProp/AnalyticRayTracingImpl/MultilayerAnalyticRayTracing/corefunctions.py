@@ -127,51 +127,53 @@ def get_layer_index(z, z_min, z_max):
     return -1
 
 
-# alpha = n_ice^2 - beta^2 of a layer. The closed forms of the original implementation are logarithmic and need
-# alpha > 0; `use_no_log_forms` selects `inverse_root_integral_no_log` for alpha <= ALPHA_EPS (in air: rays with
-# beta >= 1). Close to alpha = 0 the log forms lose precision (1 / sqrt(alpha) times a difference of nearly equal logs);
-# air-to-ice travel times for |beta - 1| <= 1e-5 stay within 0.035 ns of quadrature (emitters at 50 m to 5 km height).
-ALPHA_EPS = 1e-12
+# Notation of `analytic_F`: beta = 1 / c0, b = 2 n_ice, c = n_ice^2 - beta^2, gamma = delta_n exp(z / z0) and
+# root = n^2 - beta^2 = gamma^2 - b gamma + c. The logarithmic closed forms of `analytic_F` need c > 0;
+# `use_no_log_forms` selects `inverse_root_integral_no_log` for c <= C_EPS (in air: rays with beta >= 1).
+# Close to c = 0 the log forms lose precision (1 / sqrt(c) times a difference of nearly equal logs); air-to-ice
+# travel times for abs(beta - 1) <= 1e-5 stay within 0.035 ns of quadrature (emitters at 50 m to 5 km height).
+C_EPS = 1e-12
 
 
 @njit(cache = True)
-def use_no_log_forms(alpha):
-    """Whether a layer with this alpha uses `inverse_root_integral_no_log` (see ``ALPHA_EPS``)."""
-    return alpha <= ALPHA_EPS
+def use_no_log_forms(c):
+    """Whether a layer with c = n_ice^2 - beta^2 uses `inverse_root_integral_no_log` (see ``C_EPS``)."""
+    return c <= C_EPS
 
 
 @njit(cache = True)
 def _no_log_terms(z, beta, n_ice, delta_n, z0):
-    """u = exp(z / z0), n - beta and gamma = n^2 - beta^2 (clipped at 0) for `inverse_root_integral_no_log`."""
-    u = np.exp(z / z0)
+    """gamma, n - beta and root (clipped at 0) for `inverse_root_integral_no_log` (notation: see ``C_EPS``)."""
+    gamma = delta_n * np.exp(z / z0)
     # n - beta without the cancellation of n ~ beta near a turning point
-    n_minus_beta = (n_ice - beta) - delta_n * u
-    gamma = max(n_minus_beta * (n_minus_beta + 2 * beta), 0.0)
-    return u, n_minus_beta, gamma
+    n_minus_beta = (n_ice - beta) - gamma
+    root = max(n_minus_beta * (n_minus_beta + 2 * beta), 0.0)
+    return gamma, n_minus_beta, root
 
 
 @njit(cache = True)
-def _inverse_root_integral(u, n_minus_beta, gamma, beta, n_ice, delta_n, z0):
-    """J0 of `inverse_root_integral_no_log` from the terms of `_no_log_terms` (u > 0)."""
-    alpha = n_ice * n_ice - beta * beta
-    if alpha < -ALPHA_EPS:
-        if delta_n < 0:
-            # arcsin(x) = 2 arcsin(sqrt((1 + x) / 2)) - pi / 2, with 1 + x = (n - beta) (n_ice + beta) / (u |delta_n| beta)
+def _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0):
+    """J0 of `inverse_root_integral_no_log` from the terms of `_no_log_terms` (gamma != 0)."""
+    c = n_ice * n_ice - beta * beta
+    if c < -C_EPS:
+        if gamma < 0:
+            # arcsin(x) = 2 arcsin(sqrt((1 + x) / 2)) - pi / 2,
+            # with 1 + x = (n - beta) (n_ice + beta) / (abs(gamma) beta)
             # (x -> -1 at the turning point, where arcsin(x) is ill-conditioned)
-            half_1px = 0.5 * n_minus_beta * (n_ice + beta) / (u * abs(delta_n) * beta)
-            return z0 / np.sqrt(-alpha) * (2 * np.arcsin(np.sqrt(min(max(half_1px, 0.0), 1.0))) - 0.5 * np.pi)
-        n = n_ice - delta_n * u
-        arg = (n_ice * n - beta * beta) / (u * abs(delta_n) * beta)
-        return z0 / np.sqrt(-alpha) * np.arcsin(min(max(arg, -1.0), 1.0))
+            half_1px = 0.5 * n_minus_beta * (n_ice + beta) / (abs(gamma) * beta)
+            return z0 / np.sqrt(-c) * (2 * np.arcsin(np.sqrt(min(max(half_1px, 0.0), 1.0))) - 0.5 * np.pi)
+        n = n_ice - gamma
+        arg = (n_ice * n - beta * beta) / (abs(gamma) * beta)
+        return z0 / np.sqrt(-c) * np.arcsin(min(max(arg, -1.0), 1.0))
 
-    return z0 * np.sqrt(gamma) / (n_ice * delta_n * u)
+    return z0 * np.sqrt(root) / (n_ice * gamma)
 
 
 @njit(cache = True)
 def _value_at_infinity(beta, n_ice):
     """
-    The antiderivatives at z = inf in an air layer (u = 0): without a turning point (alpha >= 0) the ray
-    reaches z = inf and the integrals diverge to +inf; with one (alpha < 0) z = inf is not on the ray.
+    The antiderivatives at z = inf in an air layer (gamma = 0): without a turning point (c >= 0) the ray
+    reaches z = inf and the integrals diverge to +inf; with one (c < 0) z = inf is not on the ray.
     """
     return np.inf if n_ice * n_ice - beta * beta >= 0 else np.nan
 
@@ -182,23 +184,24 @@ def inverse_root_integral_no_log(z, beta, n_ice, delta_n, z0):
     Antiderivative J0(z) of 1 / sqrt(n(z)^2 - beta^2) for n(z) = n_ice - delta_n * exp(z / z0), where the
     logarithmic closed forms fail (see `use_no_log_forms`).
 
-    alpha = n_ice^2 - beta^2. In an air layer, whose index tends to n_ice = 1 far above the surface,
-    alpha <= 0 holds for rays with beta >= 1. These rays exist where n(z) > beta, i.e. near the surface,
-    where n(z) > 1. With u = exp(z / z0) and gamma = n^2 - beta^2 = delta_n^2 u^2 - 2 n_ice delta_n u + alpha:
+    Notation as in `analytic_F` (see ``C_EPS``): c = n_ice^2 - beta^2, gamma = delta_n exp(z / z0) and
+    root = n^2 - beta^2 = gamma^2 - b gamma + c. In an air layer, whose index tends to n_ice = 1 far above the
+    surface, c <= 0 holds for rays with beta >= 1. These rays exist where n(z) > beta, i.e. near the surface,
+    where n(z) > 1:
 
-    - alpha < 0: J0 = z0 / sqrt(-alpha) * arcsin((n_ice n - beta^2) / (u abs(delta_n) beta))
-    - alpha = 0: J0 = z0 sqrt(gamma) / (n_ice delta_n u)
+    - c < 0: J0 = z0 / sqrt(-c) * arcsin((n_ice n - beta^2) / (abs(gamma) beta))
+    - c = 0: J0 = z0 sqrt(root) / (n_ice gamma)
 
     The path length and the travel time follow from J0:
-    int n / sqrt(gamma) dz = n_ice J0 + z0 log(n + sqrt(gamma)) and
-    int n^2 / sqrt(gamma) dz = n_ice^2 J0 + z0 (sqrt(gamma) + n_ice log(n + sqrt(gamma))).
+    int n / sqrt(root) dz = n_ice J0 + z0 log(n + sqrt(root)) and
+    int n^2 / sqrt(root) dz = n_ice^2 J0 + z0 (sqrt(root) + n_ice log(n + sqrt(root))).
 
     Parameters
     ----------
     z : float
         Depth coordinate.
     beta : float
-        Ray parameter p = 1 / c0.
+        Ray parameter beta = 1 / c0.
     n_ice, delta_n, z0 : float
         Layer parameters.
 
@@ -207,10 +210,10 @@ def inverse_root_integral_no_log(z, beta, n_ice, delta_n, z0):
     float
         J0(z), defined up to a constant.
     """
-    u, n_minus_beta, gamma = _no_log_terms(z, beta, n_ice, delta_n, z0)
-    if u == 0.0:
+    gamma, n_minus_beta, root = _no_log_terms(z, beta, n_ice, delta_n, z0)
+    if gamma == 0.0:
         return _value_at_infinity(beta, n_ice)
-    return _inverse_root_integral(u, n_minus_beta, gamma, beta, n_ice, delta_n, z0)
+    return _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0)
 
 
 @njit(cache = True)
@@ -226,16 +229,16 @@ def path_integrals_no_log(z, beta, n_ice, delta_n, z0):
     optical_path : float
         Antiderivative of n ds; the travel time is its difference divided by the speed of light.
     """
-    u, n_minus_beta, gamma = _no_log_terms(z, beta, n_ice, delta_n, z0)
-    if u == 0.0:
+    gamma, n_minus_beta, root = _no_log_terms(z, beta, n_ice, delta_n, z0)
+    if gamma == 0.0:
         value = _value_at_infinity(beta, n_ice)
         return value, value
-    j0 = _inverse_root_integral(u, n_minus_beta, gamma, beta, n_ice, delta_n, z0)
-    n = n_ice - delta_n * u
-    root_gamma = np.sqrt(gamma)
-    log_term = np.log(n + root_gamma)
+    j0 = _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0)
+    n = n_ice - gamma
+    sqrt_root = np.sqrt(root)
+    log_term = np.log(n + sqrt_root)
     s = n_ice * j0 + z0 * log_term
-    optical_path = n_ice * n_ice * j0 + z0 * (root_gamma + n_ice * log_term)
+    optical_path = n_ice * n_ice * j0 + z0 * (sqrt_root + n_ice * log_term)
     return s, optical_path
 
 
@@ -287,9 +290,9 @@ def analytic_F(z, c0, n_ice, delta_n, z0):
     delta_n = float(delta_n)
     z0 = float(z0)
 
-    c = n_ice * n_ice - 1.0 / (c0 * c0)  # alpha
+    c = n_ice * n_ice - 1.0 / (c0 * c0)
     if use_no_log_forms(c):
-        # dy/dz = beta / sqrt(n^2 - beta^2), beta = 1 / c0
+        # dy/dz = beta / sqrt(root), beta = 1 / c0
         return float(inverse_root_integral_no_log(z, 1.0 / c0, n_ice, delta_n, z0) / c0)
 
     b = 2.0 * n_ice
