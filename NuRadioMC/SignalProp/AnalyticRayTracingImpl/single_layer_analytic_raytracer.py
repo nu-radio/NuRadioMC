@@ -1,3 +1,22 @@
+"""
+Single-layer analytic ray tracer for an exponential index of refraction n(z) = n_ice - delta_n * exp(z / z_0).
+
+Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:
+
+- Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; ``_get_y``, ``_get_turning_point``): gamma = delta_n exp(z / z_0)
+  (Eq. C.14, ``_get_gamma``), b = 2 n_ice, c = n_ice^2 - C_0^-2; the code calls the square-root argument
+  root = gamma^2 - b gamma + c = n(z)^2 - C_0^-2.
+- Path length, travel time and focusing (Eq. C.48-C.51, Appendix C.5; ``ray_tracing_2D.get_path_length_analytic``
+  and related methods, whose docstrings cite Sjoerd Bouma's PhD thesis): beta = n(z) sin(theta) = 1 / C_0,
+  alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z))
+  (k_1 in the docstrings of those methods), l2 = n(z) + sqrt(gamma(z)).
+
+So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. theta is measured from
+the vertical.
+"""
 from NuRadioReco.utilities import units, geometryUtilities, constants as nu_constants
 from NuRadioMC.utilities import attenuation as attenuation_util
 
@@ -139,10 +158,12 @@ def _get_y(gamma, C_0, C_1, n_ice, b, z_0):
     """
     Analytic form of the ray tracing part given an exponential index of refraction profile
 
+    Eq. 10 (= Eq. C.17) of the NuRadioMC paper, in its notation (see the module docstring).
+
     Parameters
     ----------
     gamma: (float or array)
-        gamma is a function of the depth z
+        gamma = delta_n * exp(z / z_0), see ``_get_gamma``
     C_0: (float)
         First parameter
     C_1: (float)
@@ -160,7 +181,9 @@ def _get_y(gamma, C_0, C_1, n_ice, b, z_0):
 
 def _get_gamma(z, delta_n, z_0):
     """
-    Transforms z coordinate into gamma
+    Transforms z coordinate into gamma = delta_n * exp(z / z_0) (Eq. C.14 of the NuRadioMC paper).
+
+    Not the gamma(z) = n(z)^2 - beta^2 of the path-length formulas (Eq. C.48), see the module docstring.
     """
     return delta_n * np.exp(z / z_0)
 
@@ -174,6 +197,8 @@ def _get_turning_point(c, b, z_0, delta_n):
     or the point where the saddle point of the ray (transition from upward to downward going)
 
     Technically, the turning point is set to z=0 if the saddle point is above the surface.
+
+    gamma_turn = b / 2 - sqrt(b^2 / 4 - c) is Eq. C.33 of the NuRadioMC paper.
 
     Parameters
     ----------
@@ -915,7 +940,7 @@ class ray_tracing_2D():
         only differ in how they combine these into the final antiderivative (`get_s`/`get_ct`).
 
         See the notation in the docstrings of those two methods (based on Sjoerd Bouma's PhD
-        thesis).
+        thesis; Eq. C.48 of the NuRadioMC paper, see the module docstring).
 
         Returns
         -------
@@ -923,7 +948,7 @@ class ray_tracing_2D():
             medium parameters (returned for convenience so callers don't need self.medium again)
         alpha: float
         gamma, l1, l2: callable
-            gamma(z), l1(z), l2(z) as defined in the referenced thesis
+            gamma(z) = n(z)^2 - beta^2, l1(z) (k_1 in the docstrings), l2(z) as defined in the referenced thesis
         """
         launch_angle = self.get_launch_angle(x1, C_0, reflection, reflection_case)
         n_ice = self.medium.n_ice
@@ -1022,7 +1047,9 @@ class ray_tracing_2D():
 	      \gamma(z) &= n(z)^2 - \beta^2, \\
 	      k_1(z) &= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,
 
-        the path length for one segment is given by
+        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not
+        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),
+        the path length for one segment is given by (Eq. C.50)
 
         .. math::
 
@@ -1064,7 +1091,9 @@ class ray_tracing_2D():
 	      \gamma(z) &= n(z)^2 - \beta^2, \\
 	      k_1(z) &= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,
 
-        the propagation time along one ray segment is given by:
+        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not
+        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),
+        the propagation time along one ray segment is given by (Eq. C.51):
 
         .. math::
 
