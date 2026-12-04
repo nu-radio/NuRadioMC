@@ -1,0 +1,185 @@
+from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.utilities import units
+from NuRadioReco.framework.parameters import channelParametersRNOG as chp
+from NuRadioReco.framework.event import Event
+from NuRadioReco.utilities.read_glitch_json import GlitchInfo
+import numpy as np
+import logging
+import collections
+
+# Total sampling buffer of the LAB4D: 2048 samples
+LAB4D_READOUT_SIZE = 2048
+# Length of a sampling block in the LAB4D: 64 samples
+LAB4D_SAMPLING_BLOCK_SIZE = 64
+
+class glitchDetector:
+    """
+    This module unscrambles scrambled data (digitizer "glitches") in the channels 
+    and flags events/channels in transition (between glitching and non-glitching regions)
+
+    RNO-G data (in particular the RNO-G data recorded with the LAB4D digitizers on the
+    first-generation radiants) is known to have "glitches" in the channels.
+    When a glitch is present in a channel, the 64-sample readout blocks were scrambled
+    by the readout electronics which results in sudden unphyiscal jumps in the signal.
+    """
+
+    def __init__(self):
+        
+        # Total sampling buffer of the LAB4D: 2048 samples
+        self._lab4d_readout_size = LAB4D_READOUT_SIZE
+
+        # Length of a sampling block in the LAB4D: 64 samples
+        self._lab4d_sampling_blocksize = LAB4D_SAMPLING_BLOCK_SIZE
+
+
+    def begin(self, glitch_kwargs):
+        """
+        Load and cache timestamp-based glitch information for a station.
+
+        Parameters
+        ----------
+        glitch_kwargs: "station_id", "year", "directory"
+
+        station_id : int
+            Station number.
+
+        year : int
+            Year
+
+        directory : string
+            Parent directory containing station/year wise glitch json files.
+        """
+        self.glitch_info = GlitchInfo(
+            station_id=glitch_kwargs["station_id"],
+            year=glitch_kwargs["year"],
+            directory=glitch_kwargs["directory"]
+        )
+
+
+    @register_run()
+    def run(self, event, station, run_number, det=None):
+        """ Run over channel traces and unscramble glitch channels, flag transition channels`.
+
+        Parameters
+        ----------
+        event : `NuRadioReco.framework.event.Event`
+            The event object
+        station : `NuRadioReco.framework.station.Station`
+            The station object
+        run_number : int
+            The run number
+        det : `NuRadioReco.detector.detector.Detector` (default: None)
+            Detector object, not used!
+        """
+
+        
+        for ch in station.iter_channels():
+            ch_id = ch.get_id()
+            classification = self.glitch_info.get_channel_classification(event, ch_id, run_number)
+            if classification == "glitch":
+                trace = ch.get_trace()
+                trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+                ch.set_trace(trace_us, ch.get_sampling_rate())
+                ch.set_parameter(chp.glitch, True)
+            elif classification == "transition":
+                ch.set_parameter(chp.transition, True)
+
+def unscramble(trace, block_size=LAB4D_SAMPLING_BLOCK_SIZE, readout_size=LAB4D_READOUT_SIZE):
+    """
+    Applies an unscrambling operation to the passed `trace`.
+    Note: the first and last sampling block are unusable and hence replaced by zeros in the returned waveform.
+
+    Parameters
+    ----------
+    trace: np.ndarray
+        The channel waveform
+
+    Returns
+    -------
+    new_trace: np.ndarray
+        The unscrambled trace
+    """
+
+    twice_block_size = 2 * block_size
+
+    new_trace = np.zeros_like(trace)
+
+    for i_section in range(len(trace) // block_size):
+        section_start = i_section * block_size
+        section_end = i_section * block_size + block_size
+        if i_section % 2 == 0:
+            new_trace[(section_start + twice_block_size) % readout_size :\
+                        (section_end + twice_block_size) % readout_size] = trace[section_start:section_end]
+        elif i_section > 1:
+            new_trace[(section_start - twice_block_size) % readout_size :\
+                        (section_end - twice_block_size) % readout_size] = trace[section_start:section_end]
+            new_trace[0:block_size] = 0
+
+    return new_trace
+
+def has_glitch(event_or_station):
+    """
+    Returns true if any channel in any station is glitching.
+
+    Requires the RNO_G.glitchDetector module to have ran on the event.
+
+    Parameters
+    ----------
+    event_or_station : Event or Station
+        The event or station to check for glitch channels. If an event is given, the first station is used
+        (if multiple stations exist in the event an error is raised).
+
+    Returns
+    -------
+    has_glitch : bool
+        True if any channel is a glitch channel, False otherwise.
+
+    See Also
+    --------
+    NuRadioReco.modules.RNO_G.channelGlitchDetector
+    """
+    if isinstance(event_or_station, Event):
+        # This will throw an error if the event has more than one station
+        station = event_or_station.get_station()
+    else:
+        station = event_or_station
+
+    for channel in station.iter_channels():
+        if channel.has_parameter(chp.glitch) and channel.get_parameter(chp.glitch):
+            return True
+
+    return False
+
+def has_transition(event_or_station):
+    """
+    Returns true if any channel in any station is a transition channel.
+
+    Requires the RNO_G.glitchDetector module to have ran on the event.
+
+    Parameters
+    ----------
+    event_or_station : Event or Station
+        The event or station to check for transition channels. If an event is given, the first station is used
+        (if multiple stations exist in the event an error is raised).
+
+    Returns
+    -------
+    has_glitch : bool
+        True if any channel is a transition channel, False otherwise.
+
+    See Also
+    --------
+    NuRadioReco.modules.RNO_G.channelGlitchDetector
+    """
+    if isinstance(event_or_station, Event):
+        # This will throw an error if the event has more than one station
+        station = event_or_station.get_station()
+    else:
+        station = event_or_station
+
+    for channel in station.iter_channels():
+        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+            return True
+
+    return False
+
