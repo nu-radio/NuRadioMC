@@ -999,6 +999,7 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">__n_events_per_dataset</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_runs</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_stations</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">get_run_info</span><span class="o">.</span><span class="n">cache_clear</span><span class="p">()</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dirs_files</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)):</span>
             <span class="n">dirs_files</span> <span class="o">=</span> <span class="p">[</span><span class="n">dirs_files</span><span class="p">]</span>
@@ -1010,7 +1011,11 @@
 
         <span class="c1"># Set verbose for mattak</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_verbose</span> <span class="o">=</span> <span class="n">mattak_kwargs</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"verbose"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">level</span> <span class="o">&lt;=</span> <span class="n">logging</span><span class="o">.</span><span class="n">DEBUG</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_mattak_kwargs</span> <span class="o">=</span> <span class="n">mattak_kwargs</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_mattak_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mattak_kwargs</span><span class="p">)</span>
+
+        <span class="c1"># Don't find and load the voltage calibration file if calibrated waveforms aren't requested</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">read_calibrated_data</span> <span class="ow">and</span> <span class="s2">"voltage_calibration"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mattak_kwargs</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_mattak_kwargs</span><span class="p">[</span><span class="s2">"voltage_calibration"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
 
         <span class="k">for</span> <span class="n">dir_file</span> <span class="ow">in</span> <span class="n">dirs_files</span><span class="p">:</span>
 
@@ -1065,6 +1070,26 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">get_run_numbers</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">""" Get run numbers of the datasets which are read in """</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_runs</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="readRNOGData.get_run_info">
+<a class="viewcode-back" href="../../../../../NuRadioReco/apidoc/NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.html#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_info">[docs]</a>
+    <span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_run_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">run_number</span><span class="p">,</span> <span class="n">station_id</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">""" Get run info of a specific run number and station. If more than one station</span>
+<span class="sd">        is loaded, the station_id must be specified."""</span>
+
+        <span class="k">if</span> <span class="n">station_id</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stations</span><span class="p">))</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Multiple stations found. Please specify a station_id."</span><span class="p">)</span>
+            <span class="n">station_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stations</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+
+        <span class="n">stations_runs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stations</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_runs</span><span class="p">))</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">station_id</span><span class="p">,</span> <span class="n">run_number</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stations_runs</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Station </span><span class="si">{</span><span class="n">station_id</span><span class="si">}</span><span class="s2">, Run </span><span class="si">{</span><span class="n">run_number</span><span class="si">}</span><span class="s2"> not found in the datasets which are read in."</span><span class="p">)</span>
+        <span class="n">idx</span> <span class="o">=</span> <span class="n">stations_runs</span><span class="o">.</span><span class="n">index</span><span class="p">((</span><span class="n">station_id</span><span class="p">,</span> <span class="n">run_number</span><span class="p">))</span>
+        <span class="n">dataset</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">__get_dataset</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_datasets_paths</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">dataset</span><span class="o">.</span><span class="n">run_info</span></div>
 
 
 <div class="viewcode-block" id="readRNOGData.get_station_id">

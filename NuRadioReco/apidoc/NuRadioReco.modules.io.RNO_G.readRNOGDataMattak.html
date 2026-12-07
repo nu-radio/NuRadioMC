@@ -720,16 +720,19 @@ to NuRadioMC <a class="reference internal" href="NuRadioReco.framework.event.htm
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_events_information" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_events_information"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_events_information</span></code></a>([keys])</p></td>
 <td><p>Return information of events from the EventInfo.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_run_numbers</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_info" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_info"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_run_info</span></code></a>(run_number[, station_id])</p></td>
+<td><p>Get run info of a specific run number and station.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_run_numbers</span></code></a>()</p></td>
 <td><p>Get run numbers of the datasets which are read in</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_station_id" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_station_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_station_id</span></code></a>([except_multiple_stations])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_station_id" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_station_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_station_id</span></code></a>([except_multiple_stations])</p></td>
 <td><p>Get station ids of the datasets which are read in</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_waveforms" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_waveforms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_waveforms</span></code></a>([apply_baseline_correction, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_waveforms" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_waveforms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_waveforms</span></code></a>([apply_baseline_correction, ...])</p></td>
 <td><p>Return waveforms of events passing the selectors which may have been specified</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.run" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.run" title="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.run"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run</span></code></a>()</p></td>
 <td><p>Loop over all events.</p></td>
 </tr>
 </tbody>
@@ -835,6 +838,13 @@ Otherwise, the event will be skipped in the case of infinite trigger times.
 <dt class="sig sig-object py" id="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers">
 <span class="sig-name descname"><span class="pre">get_run_numbers</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioReco/modules/io/RNO_G/readRNOGDataMattak.html#readRNOGData.get_run_numbers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_numbers" title="Link to this definition"></a></dt>
 <dd><p>Get run numbers of the datasets which are read in</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_info">
+<span class="sig-name descname"><span class="pre">get_run_info</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">run_number</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">station_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioReco/modules/io/RNO_G/readRNOGDataMattak.html#readRNOGData.get_run_info"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData.get_run_info" title="Link to this definition"></a></dt>
+<dd><p>Get run info of a specific run number and station. If more than one station
+is loaded, the station_id must be specified.</p>
 </dd></dl>
 
 <dl class="py method">
