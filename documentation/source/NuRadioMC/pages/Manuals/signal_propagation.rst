@@ -67,19 +67,30 @@ The ray path can be expressed in closed form, as well as the travel time and the
 
 GSL speed-boost
 ^^^^^^^^^^^^^^^
-A C++ version of the ray tracer exists, which can be called from Python, and is significantly faster. The C++ version needs to be compiled on the user's system, which is attempted automatically if this is not already the case. However, this requires that the :ref:`GSL library is installed <Introduction/pages/installation:Not pip-installable packages>`, and the ``$GSLDIR`` variable is defined and points to the GNU Scientific Library directory.
+A C++ version of the ray tracer exists, which can be called from Python, and is significantly faster. It needs the
+:ref:`GSL library <Introduction/pages/installation:Not pip-installable packages>` and has to be compiled on the user's
+system. NuRadioMC does this automatically, by running ``SignalProp/AnalyticRayTracingImpl/install.sh`` with the running
+Python, whenever importing the ray tracer finds no build of that Python version that loads; if compiling fails, it falls
+back to the Python implementation.
+
+To build it by hand, run ``install.sh`` with ``python`` from the environment to build for. It sets ``$GSLDIR`` (the GSL
+installation directory) from ``gsl-config --prefix`` if it is not defined. Alternatively, run the following in
+the ``SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` folder (``setup.py`` needs ``$GSLDIR``):
 
   .. code-block:: bash
 
-    export GSLDIR=/path/to/my/GNU_Scientific_Library
-
-Once GSLDIR is configured, the user can also compile it by hand executing the following instruction in the SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing folder:
-
-  .. code-block:: bash
-
+    export GSLDIR=$(gsl-config --prefix)
     python setup.py build_ext --inplace
 
-The C++ analytic ray tracer can also be used standalone, using the ``MakeFile`` included. For instructions, please refer to the ``README`` included in the ``NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` directory.
+On Linux, if GSL is not installed in a system library directory, add ``$GSLDIR/lib`` to ``LD_LIBRARY_PATH``: the build
+does not record where GSL is, so otherwise it fails to load, and NuRadioMC recompiles it at every start and falls back to
+the Python implementation.
+
+The build is specific to one Python version: each version gets its own ``wrapper.cpython-<version>-<platform>.so``, and a build
+(manual or automatic) replaces only that of the version it builds for, so several Python versions can share one checkout.
+``install.sh --clean-all`` first removes the builds of all Python versions.
+
+The C++ analytic ray tracer can also be used standalone, using the ``Makefile`` included. For instructions, please refer to the ``README`` included in the ``NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` directory.
 
 RadioPropa numerical ray tracer (in development)
 _________________________________________________
@@ -93,6 +104,10 @@ For ice models other then the simple ones, one need a numerical ray tracer which
 RadioPropa is a modular ray tracing code that solves the eikonal equation for a ray fired at a certain place in a certain direction using a Runge-Kutta method in arbitrary refractivity fields. The implemented NuRadio ray tracer uses this to scan a certain section of the ice in a iterative manner to see whether a channel will be hit or not as shown below
 
 For now, this method can be used for a refractive index with any profile depending on the depth (only z, no x or y dependence) in the ice and some additional features like discontinuities or reflective/transmissive layers. In the future, more effect and the handling of more complex profiles will become available.
+
+Not supported at the moment (they raise a ``NotImplementedError``): reflections off a reflective bottom layer (``n_reflections > 0``),
+start or end points above the ice surface (the travel times of rays crossing the surface are wrong, see issue #968),
+and the ``minimizing`` mode (``config['propagation']['radiopropa']['mode']``).
 
 Example scripts
 ---------------
