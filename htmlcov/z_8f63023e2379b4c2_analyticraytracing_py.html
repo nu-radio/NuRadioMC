@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Coverage for NuRadioMC/SignalProp/analyticraytracing.py: 83%</title>
+    <title>Coverage for NuRadioMC/SignalProp/analyticraytracing.py: 84%</title>
     <link rel="icon" sizes="32x32" href="favicon_32_cb_c827f16f.png">
     <link rel="stylesheet" href="style_cb_4667309f.css" type="text/css">
     <script src="coverage_html_cb_54cfdca1.js" defer></script>
@@ -12,7 +12,7 @@
     <div class="content">
         <h1>
             <span class="text">Coverage for </span><b>NuRadioMC<span class="sep">/</span>SignalProp<span class="sep">/</span>analyticraytracing.py</b>:
-            <span class="pc_cov">83%</span>
+            <span class="pc_cov">84%</span>
         </h1>
         <aside id="help_panel_wrapper">
             <input id="help_panel_state" type="checkbox">
@@ -54,9 +54,9 @@
             </div>
         </aside>
         <h2>
-            <span class="text">455 statements &nbsp;</span>
-            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">378<span class="text"> run</span></button>
-            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">77<span class="text"> missing</span></button>
+            <span class="text">457 statements &nbsp;</span>
+            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">384<span class="text"> run</span></button>
+            <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">73<span class="text"> missing</span></button>
             <button type="button" class="exc show_exc button_toggle_exc" value="exc" data-shortcut="x" title="Toggle lines excluded">0<span class="text"> excluded</span></button>
         </h2>
         <p class="text">
@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_8f63023e2379b4c2_directRayTracing_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-03 20:29 +0000
+            created at 2026-12-07 08:39 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -1292,7 +1292,7 @@
     <p class="pln"><span class="n"><a id="t1210" href="#t1210">1210</a></span><span class="t"><span class="str">        Parameters</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1211" href="#t1211">1211</a></span><span class="t"><span class="str">        ----------</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1212" href="#t1212">1212</a></span><span class="t"><span class="str">        src_zenith : float</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1213" href="#t1213">1213</a></span><span class="t"><span class="str">            Zenith angle of the incoming plane wave in air, in radians.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1213" href="#t1213">1213</a></span><span class="t"><span class="str">            Zenith angle of the incoming plane wave in air at the surface, in radians.</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1214" href="#t1214">1214</a></span><span class="t"><span class="str">            The angle is measured with respect to the surface normal and must</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1215" href="#t1215">1215</a></span><span class="t"><span class="str">            be between 0 and pi/2 (incoming signals from above).</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1216" href="#t1216">1216</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -1310,30 +1310,38 @@
     <p class="pln"><span class="n"><a id="t1228" href="#t1228">1228</a></span><span class="t"><span class="str">        NotImplementedError</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1229" href="#t1229">1229</a></span><span class="t"><span class="str">            If the underlying 2D ray tracer does not implement the analytic</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t1230" href="#t1230">1230</a></span><span class="t"><span class="str">            plane-wave time difference calculation.</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1231" href="#t1231">1231</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1232" href="#t1232">1232</a></span><span class="t"><span class="str">        Notes</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1233" href="#t1233">1233</a></span><span class="t"><span class="str">        -----</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1234" href="#t1234">1234</a></span><span class="t"><span class="str">        The calculation is only supported for incoming signals</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1235" href="#t1235">1235</a></span><span class="t"><span class="str">        propagating from air into ice, corresponding to zenith angles between</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1236" href="#t1236">1236</a></span><span class="t"><span class="str">        0 and pi/2. In air we assume n=1.0, which is needed in order for the geometric projection approach to work. </span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1237" href="#t1237">1237</a></span><span class="t"><span class="str">        It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1238" href="#t1238">1238</a></span><span class="t"><span class="str">        &quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1239" href="#t1239">1239</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1240" href="#t1240">1240</a></span><span class="t">        <span class="key">if</span> <span class="key">not</span> <span class="nam">hasattr</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">,</span> <span class="str">&#x27;get_time_difference_plane_wave_analytic&#x27;</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1241" href="#t1241">1241</a></span><span class="t">            <span class="key">raise</span> <span class="nam">NotImplementedError</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1242" href="#t1242">1242</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">Plane-wave time difference calculation is not supported </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1243" href="#t1243">1243</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">by the selected 2D ray tracer </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1244" href="#t1244">1244</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">(</span><span class="op">{</span><span class="nam">type</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">)</span><span class="op">.</span><span class="nam">__name__</span><span class="op">}</span><span class="fst">). </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1245" href="#t1245">1245</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">This functionality is currently only implemented for </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1246" href="#t1246">1246</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">the multilayer analytic ray tracer (use IceModelExpLayers or IceModelContinuousExpLayers medium).</span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis mis2 show_mis"><span class="n"><a id="t1247" href="#t1247">1247</a></span><span class="t">            <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1248" href="#t1248">1248</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1249" href="#t1249">1249</a></span><span class="t">        <span class="key">if</span> <span class="nam">src_zenith</span> <span class="op">&gt;</span> <span class="nam">np</span><span class="op">.</span><span class="nam">pi</span><span class="op">/</span><span class="num">2</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1250" href="#t1250">1250</a></span><span class="t">            <span class="nam">self</span><span class="op">.</span><span class="nam">__logger</span><span class="op">.</span><span class="nam">warning</span><span class="op">(</span><span class="fst">f&quot;</span><span class="fst">Source zenith angle: </span><span class="op">{</span><span class="nam">src_zenith</span><span class="op">:</span><span class="fst">3f</span><span class="op">}</span><span class="fst"> (</span><span class="op">{</span><span class="nam">src_zenith</span><span class="op">/</span><span class="nam">units</span><span class="op">.</span><span class="nam">deg</span><span class="op">:</span><span class="fst">2f</span><span class="op">}</span><span class="fst"> deg) is above pi/2 (90 deg)! Returning nan. The plane wave time difference calculation only works for signals traversing from air to ice, aka coming from above, aka having theta between 0 and 90 degrees. Make sure to catch this!</span><span class="fst">&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1251" href="#t1251">1251</a></span><span class="t">            <span class="key">return</span> <span class="nam">np</span><span class="op">.</span><span class="nam">nan</span>&nbsp;</span><span class="r"></span></p>
-    <p class="pln"><span class="n"><a id="t1252" href="#t1252">1252</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1253" href="#t1253">1253</a></span><span class="t">        <span class="nam">dt</span> <span class="op">=</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">.</span><span class="nam">get_time_difference_plane_wave_analytic</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_X1</span><span class="op">,</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_X2</span><span class="op">,</span> <span class="nam">src_zenith</span><span class="op">,</span> <span class="nam">src_azimuth</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="mis show_mis"><span class="n"><a id="t1254" href="#t1254">1254</a></span><span class="t">        <span class="key">return</span> <span class="nam">dt</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1231" href="#t1231">1231</a></span><span class="t"><span class="str">        ValueError</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1232" href="#t1232">1232</a></span><span class="t"><span class="str">            If a receiver is above the surface (z &gt; 0).</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1233" href="#t1233">1233</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1234" href="#t1234">1234</a></span><span class="t"><span class="str">        Notes</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1235" href="#t1235">1235</a></span><span class="t"><span class="str">        -----</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1236" href="#t1236">1236</a></span><span class="t"><span class="str">        The calculation is only supported for incoming signals</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1237" href="#t1237">1237</a></span><span class="t"><span class="str">        propagating from air into ice, corresponding to zenith angles between</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1238" href="#t1238">1238</a></span><span class="t"><span class="str">        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1239" href="#t1239">1239</a></span><span class="t"><span class="str">        model&#x27;s air layer at the surface.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1240" href="#t1240">1240</a></span><span class="t"><span class="str">        It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1241" href="#t1241">1241</a></span><span class="t"><span class="str">        &quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1242" href="#t1242">1242</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1243" href="#t1243">1243</a></span><span class="t">        <span class="key">if</span> <span class="key">not</span> <span class="nam">hasattr</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">,</span> <span class="str">&#x27;get_time_difference_plane_wave_analytic&#x27;</span><span class="op">)</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis show_mis"><span class="n"><a id="t1244" href="#t1244">1244</a></span><span class="t">            <span class="key">raise</span> <span class="nam">NotImplementedError</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1245" href="#t1245">1245</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">Plane-wave time difference calculation is not supported </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1246" href="#t1246">1246</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">by the selected 2D ray tracer </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1247" href="#t1247">1247</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">(</span><span class="op">{</span><span class="nam">type</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">)</span><span class="op">.</span><span class="nam">__name__</span><span class="op">}</span><span class="fst">). </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1248" href="#t1248">1248</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">This functionality is currently only implemented for </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1249" href="#t1249">1249</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">the multilayer analytic ray tracer (use IceModelExpLayers or IceModelContinuousExpLayers medium).</span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis mis2 show_mis"><span class="n"><a id="t1250" href="#t1250">1250</a></span><span class="t">            <span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1251" href="#t1251">1251</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1252" href="#t1252">1252</a></span><span class="t">        <span class="key">if</span> <span class="nam">src_zenith</span> <span class="op">&gt;</span> <span class="nam">np</span><span class="op">.</span><span class="nam">pi</span><span class="op">/</span><span class="num">2</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis show_mis"><span class="n"><a id="t1253" href="#t1253">1253</a></span><span class="t">            <span class="nam">self</span><span class="op">.</span><span class="nam">__logger</span><span class="op">.</span><span class="nam">warning</span><span class="op">(</span><span class="fst">f&quot;</span><span class="fst">Source zenith angle: </span><span class="op">{</span><span class="nam">src_zenith</span><span class="op">:</span><span class="fst">3f</span><span class="op">}</span><span class="fst"> (</span><span class="op">{</span><span class="nam">src_zenith</span><span class="op">/</span><span class="nam">units</span><span class="op">.</span><span class="nam">deg</span><span class="op">:</span><span class="fst">2f</span><span class="op">}</span><span class="fst"> deg) is above pi/2 (90 deg)! Returning nan. The plane wave time difference calculation only works for signals traversing from air to ice, aka coming from above, aka having theta between 0 and 90 degrees. Make sure to catch this!</span><span class="fst">&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="mis show_mis"><span class="n"><a id="t1254" href="#t1254">1254</a></span><span class="t">            <span class="key">return</span> <span class="nam">np</span><span class="op">.</span><span class="nam">nan</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1255" href="#t1255">1255</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1256" href="#t1256">1256</a></span><span class="t">        <span class="key">if</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_X1</span><span class="op">[</span><span class="num">2</span><span class="op">]</span> <span class="op">&gt;</span> <span class="num">0</span> <span class="key">or</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_X2</span><span class="op">[</span><span class="num">2</span><span class="op">]</span> <span class="op">&gt;</span> <span class="num">0</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1257" href="#t1257">1257</a></span><span class="t">            <span class="key">raise</span> <span class="nam">ValueError</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t1258" href="#t1258">1258</a></span><span class="t">                <span class="fst">f&quot;</span><span class="fst">Plane-wave time differences need both receivers in the ice (z &lt;= 0); got z = </span><span class="fst">&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t1259" href="#t1259">1259</a></span><span class="t">                <span class="fst">f&quot;</span><span class="op">{</span><span class="nam">self</span><span class="op">.</span><span class="nam">_X1</span><span class="op">[</span><span class="num">2</span><span class="op">]</span> <span class="op">/</span> <span class="nam">units</span><span class="op">.</span><span class="nam">m</span><span class="op">:</span><span class="fst">.2f</span><span class="op">}</span><span class="fst"> m and </span><span class="op">{</span><span class="nam">self</span><span class="op">.</span><span class="nam">_X2</span><span class="op">[</span><span class="num">2</span><span class="op">]</span> <span class="op">/</span> <span class="nam">units</span><span class="op">.</span><span class="nam">m</span><span class="op">:</span><span class="fst">.2f</span><span class="op">}</span><span class="fst"> m.</span><span class="fst">&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t1260" href="#t1260">1260</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1261" href="#t1261">1261</a></span><span class="t">        <span class="nam">dt</span> <span class="op">=</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_r2d</span><span class="op">.</span><span class="nam">get_time_difference_plane_wave_analytic</span><span class="op">(</span><span class="nam">self</span><span class="op">.</span><span class="nam">_X1</span><span class="op">,</span> <span class="nam">self</span><span class="op">.</span><span class="nam">_X2</span><span class="op">,</span> <span class="nam">src_zenith</span><span class="op">,</span> <span class="nam">src_azimuth</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t1262" href="#t1262">1262</a></span><span class="t">        <span class="key">return</span> <span class="nam">dt</span>&nbsp;</span><span class="r"></span></p>
 </main>
 <footer>
     <div class="content">
@@ -1343,7 +1351,7 @@
             <a class="nav" href="z_8f63023e2379b4c2_directRayTracing_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-03 20:29 +0000
+            created at 2026-12-07 08:39 +0000
         </p>
     </div>
 </footer>
