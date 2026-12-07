@@ -250,6 +250,11 @@ jobs:
       run: |
         python NuRadioReco/test/voltageToEfieldConverter/test_per_channel_channel_ids.py
 
+    - name: "Test missing channels in voltageToEfieldConverter"
+      if: always()
+      run: |
+        python NuRadioReco/test/voltageToEfieldConverter/test_get_array_of_channels_missing.py
+
     - name: "Test impulsiveSignalReconstructor"
       if: always()
       run: |
