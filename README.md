@@ -201,7 +201,7 @@
 | NuRadioReco/modules/io/LOFAR/readLOFARData.py                                                            |      246 |       34 |     86% |133, 223, 228-232, 261-266, 597, 637-638, 741-745, 747-751, 756-760, 778-785, 789-790 |
 | NuRadioReco/modules/io/NuRadioRecoio.py                                                                  |      250 |       89 |     64% |94-103, 112, 118, 124-133, 136-145, 179, 198-204, 225, 255-258, 261-298, 301-316, 334, 345-346, 353-358, 373-389, 403, 408-411 |
 | NuRadioReco/modules/io/RNO\_G/\_\_init\_\_.py                                                            |        0 |        0 |    100% |           |
-| NuRadioReco/modules/io/RNO\_G/readRNOGDataMattak.py                                                      |      380 |      193 |     49% |64, 69-70, 94-97, 103-104, 111, 158-187, 291, 318-319, 325, 361-362, 367-368, 372-374, 378-379, 388-390, 401-403, 407, 426-432, 455, 461-465, 484-521, 526-527, 543-549, 603-639, 663-708, 726-730, 734-738, 760-762, 768, 786, 845-860, 879-910, 919, 927, 943-945, 948-949, 953, 957, 961, 965 |
+| NuRadioReco/modules/io/RNO\_G/readRNOGDataMattak.py                                                      |      395 |      203 |     49% |64, 69-70, 94-97, 103-104, 111, 158-187, 291, 318-319, 325, 366-367, 372-373, 377-379, 383-384, 393-395, 406-408, 412, 419-429, 448-454, 477, 483-487, 506-543, 548-549, 565-571, 625-661, 685-730, 748-752, 756-760, 782-784, 790, 808, 867-882, 901-932, 941, 949, 965-967, 970-971, 975, 979, 983, 987 |
 | NuRadioReco/modules/io/\_\_init\_\_.py                                                                   |        0 |        0 |    100% |           |
 | NuRadioReco/modules/io/araroot/\_\_init\_\_.py                                                           |        0 |        0 |    100% |           |
 | NuRadioReco/modules/io/araroot/readARAData.py                                                            |       75 |       70 |      7% |     6-126 |
@@ -251,7 +251,7 @@
 | NuRadioReco/modules/trigger/powerIntegration.py                                                          |       62 |       45 |     27% |33-39, 87-134, 137 |
 | NuRadioReco/modules/trigger/rnog\_surface\_trigger.py                                                    |      104 |       86 |     17% |39-83, 91, 94, 127-191, 194 |
 | NuRadioReco/modules/trigger/simpleThreshold.py                                                           |       60 |        3 |     95% |102, 107, 129 |
-| NuRadioReco/modules/voltageToAnalyticEfieldConverter.py                                                  |      479 |      225 |     53% |77-81, 84, 87-89, 92-133, 139-221, 230-237, 301-304, 307-310, 320-323, 340-341, 343-345, 382, 398-401, 404-406, 416, 432, 434, 438, 441-451, 454-456, 466, 482, 484, 488, 491-500, 502-509, 512-514, 529, 558, 573, 661-739 |
+| NuRadioReco/modules/voltageToAnalyticEfieldConverter.py                                                  |      479 |      224 |     53% |77-81, 84, 87-89, 92-133, 139-221, 230-237, 301-304, 307-310, 320-323, 340-341, 343-345, 382, 398-401, 404-406, 416, 432, 434, 438, 441-451, 454-456, 466, 482, 484, 488, 491-500, 502-509, 512-514, 558, 573, 661-739 |
 | NuRadioReco/modules/voltageToEfieldConverter.py                                                          |      125 |       11 |     91% |57, 83, 153, 208-211, 213-216, 241, 243 |
 | NuRadioReco/modules/voltageToEfieldConverterPerChannel.py                                                |       47 |        0 |    100% |           |
 | NuRadioReco/modules/voltageToEfieldConverterPerChannelGroup.py                                           |       62 |       47 |     24% |22-25, 36-37, 55-103, 106 |
@@ -261,7 +261,7 @@
 | NuRadioReco/utilities/\_deprecated/traceWindows.py                                                       |        4 |        2 |     50% |       4-6 |
 | NuRadioReco/utilities/\_deprecated/variableWindowSizeCorrelation.py                                      |        9 |        4 |     56% |10, 15, 18-19 |
 | NuRadioReco/utilities/\_fastnumpyio.py                                                                   |       38 |       18 |     53% |33-39, 70-80 |
-| NuRadioReco/utilities/analytic\_pulse.py                                                                 |       37 |       10 |     73% |27, 75, 87-95 |
+| NuRadioReco/utilities/analytic\_pulse.py                                                                 |       37 |        9 |     76% | 27, 87-95 |
 | NuRadioReco/utilities/coding\_helper.py                                                                  |       10 |        0 |    100% |           |
 | NuRadioReco/utilities/constants.py                                                                       |       16 |        0 |    100% |           |
 | NuRadioReco/utilities/cr\_flux.py                                                                        |       84 |       64 |     24% |44-55, 74-77, 93-131, 151-160, 186-192, 216-241 |
@@ -284,7 +284,7 @@
 | NuRadioReco/utilities/trace\_utilities.py                                                                |      272 |      167 |     39% |40-42, 49-51, 57-59, 66-68, 75-77, 84-86, 154-190, 230-285, 321-345, 411, 413, 423, 499-506, 637-659, 726-729, 753-763, 793-862 |
 | NuRadioReco/utilities/units.py                                                                           |      166 |        0 |    100% |           |
 | NuRadioReco/utilities/version.py                                                                         |       27 |        5 |     81% |16, 25-27, 47 |
-| **TOTAL**                                                                                                | **32567** | **15982** | **51%** |           |
+| **TOTAL**                                                                                                | **32582** | **15990** | **51%** |           |
 
 
 ## Setup coverage badge
