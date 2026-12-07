@@ -63,14 +63,15 @@ class voltageToEfieldConverterPerChannel:
 
         sampling_rate = station.get_channel(use_channels[0]).get_sampling_rate()
 
-        for iCh, channel in enumerate(station.iter_channels()):
-            efield = ef.ElectricField([channel.get_id()])
+        for channel_id, antenna_factor in zip(use_channels, efield_antenna_factor):
+            channel = station.get_channel(channel_id)
+            efield = ef.ElectricField([channel_id])
             trace = channel.get_frequency_spectrum()
-            mask1 = np.abs(efield_antenna_factor[iCh][0]) != 0
-            mask2 = np.abs(efield_antenna_factor[iCh][1]) != 0
+            mask1 = np.abs(antenna_factor[0]) != 0
+            mask2 = np.abs(antenna_factor[1]) != 0
             efield_spectrum = np.zeros((3, len(trace)), dtype=complex)
-            efield_spectrum[1][mask1] = (1.0 - pol) ** 0.5 * trace[mask1] / efield_antenna_factor[iCh][0][mask1]
-            efield_spectrum[2][mask2] = pol ** 0.5 * trace[mask2] / efield_antenna_factor[iCh][1][mask2]
+            efield_spectrum[1][mask1] = (1.0 - pol) ** 0.5 * trace[mask1] / antenna_factor[0][mask1]
+            efield_spectrum[2][mask2] = pol ** 0.5 * trace[mask2] / antenna_factor[1][mask2]
             efield.set_frequency_spectrum(efield_spectrum, sampling_rate)
             efield.set_trace_start_time(channel.get_trace_start_time())
             efield[efp.zenith] = zenith
