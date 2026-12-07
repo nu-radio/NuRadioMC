@@ -626,8 +626,10 @@ def get_power_widths(trace, sampling_rate, fractions=(0.1, 0.3, 0.5), envelope=N
     ``CDF_k`` the fraction of the total power in the k closest samples, the power excess
     ``Δ_k = CDF_k - k / N`` is the power concentrated closer to the maximum than an even spread
     over the N samples of the trace would put there; its maximum D is the total excess. The width
-    for a fraction q is ``min{k : Δ_k >= q D} / sampling_rate``, i.e. the q-quantile of the excess
-    power in time. It needs a signal: for noise, D is small and the widths are random.
+    for a fraction q is the first k with ``Δ_k >= q D``, interpolated linearly between k - 1
+    and k (``Δ_0 = 0``) to the crossing of q D, divided by the sampling rate: the q-quantile of
+    the excess power in time, not limited to whole samples. It needs a signal: for noise, D is
+    small and the widths are random.
 
     Parameters
     ----------
@@ -644,7 +646,7 @@ def get_power_widths(trace, sampling_rate, fractions=(0.1, 0.3, 0.5), envelope=N
     -------
     widths: dict of float or array of floats
         Width (with time units) per fraction (one value per row for 2D input; nan for a trace
-        without power)
+        without power or with a flat envelope, D = 0)
     """
     if envelope is None:
         envelope = get_hilbert_envelope(trace)
@@ -653,12 +655,23 @@ def get_power_widths(trace, sampling_rate, fractions=(0.1, 0.3, 0.5), envelope=N
     n_samples = cdf.shape[-1]
     excess = cdf - np.arange(1, n_samples + 1) / n_samples
     total_excess = np.max(excess, axis=-1, keepdims=True)
+    # excess[..., k] is Δ_k, with Δ_0 = 0 (no samples, no excess) as the start of the interpolation
+    excess = np.concatenate([np.zeros_like(total_excess), excess], axis=-1)
+    step = np.diff(excess, axis=-1)  # step[..., k - 1] = Δ_k - Δ_{k-1}
 
     widths = {}
     for fraction in fractions:
-        # first sample where the excess reaches the fraction (argmax of a boolean: first True)
-        k = np.argmax(excess >= fraction * total_excess, axis=-1) + 1
-        width = np.where(np.isnan(total_excess[..., 0]), np.nan, k / sampling_rate)
+        threshold = fraction * total_excess
+        # first k >= 1 where the excess reaches the threshold (argmax of a boolean: first True)
+        k = np.argmax(excess[..., 1:] >= threshold, axis=-1) + 1
+        # linear interpolation in the interval [j, j + 1] = [k - 1, k] of the crossing: the excess
+        # rises from Δ_j by step_j there; 0 / 0 (D = 0 or a trace without power) gives nan
+        j = k[..., None] - 1  # take_along_axis needs the index as (..., 1)
+        excess_j = np.take_along_axis(excess, j, axis=-1)
+        step_j = np.take_along_axis(step, j, axis=-1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            n_crossing = (j + (threshold - excess_j) / step_j)[..., 0]
+        width = n_crossing / sampling_rate
         widths[float(fraction)] = width[()]  # [()] turns a 0-d array into a scalar
 
     return widths

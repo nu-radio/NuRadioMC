@@ -115,6 +115,42 @@ def test_root_power_ratio_2d():
     assert np.isinf(rpr[1]) and np.isinf(trace_utilities.get_root_power_ratio(trace, times, 0))
 
 
+def gaussian_pulse_widths(sampling_rate, offset, sigma=1 * units.ns, length=400 * units.ns):
+    """ Power widths of a Gaussian envelope of width `sigma` centred `offset` after the middle of
+    the trace (the envelope is passed directly, without a Hilbert transform). """
+    times = np.arange(int(length * sampling_rate)) / sampling_rate
+    envelope = np.exp(-0.5 * ((times - length / 2 - offset) / sigma) ** 2)
+    return trace_utilities.get_power_widths(envelope, sampling_rate, envelope=envelope)
+
+
+def test_power_widths_interpolation():
+    # The widths are interpolated between samples: at 5 GHz they agree with those at 20 GHz within
+    # 0.1 sample for any position of the pulse between the samples (without interpolation they
+    # are whole samples, off by up to one sample)
+    sampling_rate = 5 * units.GHz
+    fine = gaussian_pulse_widths(20 * units.GHz, 0)
+    for offset in np.linspace(0, 1, 6) / sampling_rate:
+        widths = gaussian_pulse_widths(sampling_rate, offset)
+        for fraction, width in widths.items():
+            deviation = abs(width - fine[fraction]) * sampling_rate
+            assert deviation < 0.1, f"fraction {fraction}, offset {offset}: {deviation:.3f} samples"
+
+
+def test_power_widths_2d():
+    # Rows of a 2D input give the widths of the single traces; a trace without power or with a flat
+    # envelope (no excess, D = 0) gives nan
+    times, trace = make_trace(2048, 2048)
+    sampling_rate = 1 / (times[1] - times[0])
+    envelopes = np.array([trace_utilities.get_hilbert_envelope(trace), np.zeros_like(trace), np.ones_like(trace)])
+    # the zero trace divides by zero (nan) on the way
+    with np.errstate(invalid="ignore"):
+        widths = trace_utilities.get_power_widths(envelopes, sampling_rate, envelope=envelopes)
+    single = trace_utilities.get_power_widths(trace, sampling_rate)
+    for fraction, width in widths.items():
+        check(f"power width {fraction}, row 0", width[0], single[fraction])
+        assert np.isnan(width[1]) and np.isnan(width[2])
+
+
 if __name__ == "__main__":
     if "--generate" in sys.argv:
         print(f"TRACE_REFERENCE = {pprint.pformat({n: compute_trace_values(n) for n in (2048, 2047)}, sort_dicts=False)}")
@@ -122,4 +158,6 @@ if __name__ == "__main__":
         test_trace_utilities()
         test_root_power_ratio_window()
         test_root_power_ratio_2d()
+        test_power_widths_interpolation()
+        test_power_widths_2d()
         print("OK")
