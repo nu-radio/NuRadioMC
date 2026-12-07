@@ -657,6 +657,22 @@
              
   <section id="module-NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer">
 <span id="nuradiomc-signalprop-analyticraytracingimpl-single-layer-analytic-raytracer-module"></span><h1>NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer module<a class="headerlink" href="#module-NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer" title="Link to this heading"></a></h1>
+<p>Single-layer analytic ray tracer for an exponential index of refraction n(z) = n_ice - delta_n * exp(z / z_0).</p>
+<p>Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:</p>
+<ul class="simple">
+<li><p>Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; <code class="docutils literal notranslate"><span class="pre">_get_y</span></code>, <code class="docutils literal notranslate"><span class="pre">_get_turning_point</span></code>): gamma = delta_n exp(z / z_0)
+(Eq. C.14, <code class="docutils literal notranslate"><span class="pre">_get_gamma</span></code>), b = 2 n_ice, c = n_ice^2 - C_0^-2; the code calls the square-root argument
+root = gamma^2 - b gamma + c = n(z)^2 - C_0^-2.</p></li>
+<li><p>Path length, travel time and focusing (Eq. C.48-C.51, Appendix C.5; <code class="docutils literal notranslate"><span class="pre">ray_tracing_2D.get_path_length_analytic</span></code>
+and related methods, whose docstrings cite Sjoerd Bouma’s PhD thesis): beta = n(z) sin(theta) = 1 / C_0,
+alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z))
+(k_1 in the docstrings of those methods), l2 = n(z) + sqrt(gamma(z)).</p></li>
+</ul>
+<p>So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. theta is measured from
+the vertical.</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer.N_AIR">
 <span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer.</span></span><span class="sig-name descname"><span class="pre">N_AIR</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></em><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer.N_AIR" title="Link to this definition"></a></dt>
@@ -872,7 +888,9 @@ a ray launched from depth <span class="math notranslate nohighlight">\(z_s\)</sp
     \alpha &amp;= n^2_\mathrm{ice} - \beta^2,\\
     \gamma(z) &amp;= n(z)^2 - \beta^2, \\
     k_1(z) &amp;= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,\end{split}\]</div>
-<p>the path length for one segment is given by</p>
+<p>(Eq. C.48 of the NuRadioMC paper, where <span class="math notranslate nohighlight">\(k_1\)</span> is <span class="math notranslate nohighlight">\(\ell_1\)</span>; this <span class="math notranslate nohighlight">\(\gamma(z)\)</span> is not
+the <span class="math notranslate nohighlight">\(\gamma = \Delta n e^{z/z_0}\)</span> of <code class="docutils literal notranslate"><span class="pre">_get_gamma</span></code>, see the module docstring),
+the path length for one segment is given by (Eq. C.50)</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}s &amp;= \int \frac{dz}{\cos{\theta}} = \int dz \sec\left[\arcsin\left(\frac{\beta}{n(z)}\right)\right] \\
     &amp;= \frac{n_\mathrm{ice}}{\sqrt{\alpha}} \left[z - z_0 \log \left(k_1(z)\right)\right] + z_0 \log \left(\sqrt{\gamma(z)} + n(z)\right) + C.\end{split}\]</div>
@@ -891,7 +909,9 @@ a ray launched from depth <span class="math notranslate nohighlight">\(z_s\)</sp
     \alpha &amp;= n^2_\mathrm{ice} - \beta^2,\\
     \gamma(z) &amp;= n(z)^2 - \beta^2, \\
     k_1(z) &amp;= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,\end{split}\]</div>
-<p>the propagation time along one ray segment is given by:</p>
+<p>(Eq. C.48 of the NuRadioMC paper, where <span class="math notranslate nohighlight">\(k_1\)</span> is <span class="math notranslate nohighlight">\(\ell_1\)</span>; this <span class="math notranslate nohighlight">\(\gamma(z)\)</span> is not
+the <span class="math notranslate nohighlight">\(\gamma = \Delta n e^{z/z_0}\)</span> of <code class="docutils literal notranslate"><span class="pre">_get_gamma</span></code>, see the module docstring),
+the propagation time along one ray segment is given by (Eq. C.51):</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}ct &amp;= \int \frac{n(z)dz}{\cos{\theta}} \\
 &amp;= \frac{n_\mathrm{ice}^2}{\sqrt{\alpha}} \left[z - z_0 \log \left(k_1(z)\right) \right]
@@ -1137,6 +1157,12 @@ because this requirement can be achieved with a simple coordinate transformation
 <dt><strong>reflection: int (default 0)</strong></dt><dd><p>How many reflections off the reflective layer (bottom of ice shelf) should be simulated</p>
 </dd>
 <dt><strong>returns an array of the C_0 paramters of the solutions (the array might be empty)</strong></dt><dd></dd>
+</dl>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>NotImplementedError</dt><dd><p>With the C++ backend, if x2 is above the surface: it does not support paths through air.</p>
+</dd>
 </dl>
 </dd>
 </dl>

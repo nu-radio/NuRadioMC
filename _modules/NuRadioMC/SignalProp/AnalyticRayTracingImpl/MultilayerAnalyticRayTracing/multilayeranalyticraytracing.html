@@ -909,7 +909,12 @@
 <div class="viewcode-block" id="multi_layer_ray_tracing_2D.find_solutions">
 <a class="viewcode-back" href="../../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.find_solutions">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">find_solutions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">plot</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span><span class="p">,</span> <span class="o">**</span><span class="n">__</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Find the ray tracing solutions between x1 and x2 ((y, z) coordinates).</span>
 
+<span class="sd">        Rays that turn in the air (from an emitter in air beyond the horizontal reach of the direct ray)</span>
+<span class="sd">        are not supported: their solutions are dropped with a warning.</span>
+<span class="sd">        """</span>
 
         <span class="n">dx</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">x2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">x1</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">dz</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">x2</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">x1</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>

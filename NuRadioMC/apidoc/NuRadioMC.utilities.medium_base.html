@@ -1673,6 +1673,32 @@ wrapper which is much slower.</p>
 
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="NuRadioMC.utilities.medium_base.exponential_air_layer">
+<span class="sig-prename descclassname"><span class="pre">NuRadioMC.utilities.medium_base.</span></span><span class="sig-name descname"><span class="pre">exponential_air_layer</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#exponential_air_layer"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.exponential_air_layer" title="Link to this definition"></a></dt>
+<dd><p>Air layer for <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a>: n(z) = 1 + (n_air_surface - 1) * exp(-(z - z_surface) / air_scale_height).</p>
+<p>n falls from n_air_surface at the surface to 1 (exponential atmosphere). In the layer form
+n_ice - delta_n * exp(z / z_0) this is n_ice = 1, delta_n &lt; 0, z_0 &lt; 0.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>n_air_surface</strong><span class="classifier">float</span></dt><dd><p>Refractive index of the air at the surface.</p>
+</dd>
+<dt><strong>air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Scale height of the air refractivity n - 1.</p>
+</dd>
+<dt><strong>z_surface</strong><span class="classifier">float</span></dt><dd><p>Height of the surface (lower boundary of the layer).</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>dict</dt><dd><p>Layer definition.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py class">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium_base.IceModelExpLayers">
 <em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">NuRadioMC.utilities.medium_base.</span></span><span class="sig-name descname"><span class="pre">IceModelExpLayers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">layers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#IceModelExpLayers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="Link to this definition"></a></dt>
@@ -1739,7 +1765,7 @@ containing the following keys:</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.add_reflective_bottom" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.get_average_index_of_refraction" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -1790,7 +1816,7 @@ to ensure continuous boundaries between adjacent layers.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.add_reflective_bottom" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.get_average_index_of_refraction" title="NuRadioMC.utilities.medium_base.IceModelExpLayers.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -1815,7 +1841,7 @@ to ensure continuous boundaries between adjacent layers.</p>
 </table>
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel">
-<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#IceModelExpLayers.from_IceModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#IceModelExpLayers.from_IceModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel" title="Link to this definition"></a></dt>
 <dd><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p>
 <p>This is mostly useful to e.g. test / use the additional functionality
 available in the multi-layer analytic raytracer instead of the single-layer
@@ -1824,6 +1850,8 @@ raytracer.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
 <dt><strong>ice_model</strong><span class="classifier"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a></span></dt><dd><p>An <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a> instance to convert to a multi-layered ice model</p>
+</dd>
+<dt><strong>n_air_surface, air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Air layer above the ice, see <a class="reference internal" href="#NuRadioMC.utilities.medium_base.exponential_air_layer" title="NuRadioMC.utilities.medium_base.exponential_air_layer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exponential_air_layer</span></code></a>.</p>
 </dd>
 </dl>
 </dd>
@@ -2009,7 +2037,7 @@ ice model used for RadioPropa.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers">
-<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">NuRadioMC.utilities.medium_base.</span></span><span class="sig-name descname"><span class="pre">IceModelContinuousExpLayers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nN</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta_nN</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ls</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#IceModelContinuousExpLayers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">NuRadioMC.utilities.medium_base.</span></span><span class="sig-name descname"><span class="pre">IceModelContinuousExpLayers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nN</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta_nN</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ls</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/utilities/medium_base.html#IceModelContinuousExpLayers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-class docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a></p>
 <p>Implements a continuous and continuously-differentiable piecewise-exponential ice model.</p>
 <dl class="field-list simple">
@@ -2030,7 +2058,7 @@ ice model used for RadioPropa.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.add_reflective_bottom" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.get_average_index_of_refraction" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -2072,6 +2100,11 @@ ice model used for RadioPropa.</p>
 </dd>
 <dt><strong>zs</strong><span class="classifier">list of float</span></dt><dd><p>Depth of transition between layers, starting at the bottom</p>
 </dd>
+<dt><strong>n_air_surface</strong><span class="classifier">float</span></dt><dd><p>Refractive index of the air at the surface, see <a class="reference internal" href="#NuRadioMC.utilities.medium_base.exponential_air_layer" title="NuRadioMC.utilities.medium_base.exponential_air_layer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exponential_air_layer</span></code></a>.
+Default: 1.00027 (US standard atmosphere at sea level)</p>
+</dd>
+<dt><strong>air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Scale height of the air refractivity. Default: 8 km</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Attributes<span class="colon">:</span></dt>
@@ -2091,7 +2124,7 @@ ice model used for RadioPropa.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.add_reflective_bottom" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.get_average_index_of_refraction" title="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -2153,7 +2186,7 @@ ice model used for RadioPropa.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel">
-<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.from_IceModel" title="Link to this definition"></a></dt>
 <dd><p>Create a multi-layered <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelExpLayers" title="NuRadioMC.utilities.medium_base.IceModelExpLayers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelExpLayers</span></code></a> from a single-layer <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a>.</p>
 <p>This is mostly useful to e.g. test / use the additional functionality
 available in the multi-layer analytic raytracer instead of the single-layer
@@ -2162,6 +2195,8 @@ raytracer.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
 <dt><strong>ice_model</strong><span class="classifier"><a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a></span></dt><dd><p>An <a class="reference internal" href="#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><code class="xref py py-obj docutils literal notranslate"><span class="pre">IceModelSimple</span></code></a> instance to convert to a multi-layered ice model</p>
+</dd>
+<dt><strong>n_air_surface, air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Air layer above the ice, see <a class="reference internal" href="#NuRadioMC.utilities.medium_base.exponential_air_layer" title="NuRadioMC.utilities.medium_base.exponential_air_layer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">exponential_air_layer</span></code></a>.</p>
 </dd>
 </dl>
 </dd>

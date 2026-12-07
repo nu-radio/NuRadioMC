@@ -648,7 +648,26 @@
            <div itemprop="articleBody">
              
   <h1>Source code for NuRadioMC.SignalProp.AnalyticRayTracingImpl.single_layer_analytic_raytracer</h1><div class="highlight"><pre>
-<span></span><span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioReco.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">units</span><span class="p">,</span> <span class="n">geometryUtilities</span><span class="p">,</span> <span class="n">constants</span> <span class="k">as</span> <span class="n">nu_constants</span>
+<span></span><span class="sd">"""</span>
+<span class="sd">Single-layer analytic ray tracer for an exponential index of refraction n(z) = n_ice - delta_n * exp(z / z_0).</span>
+
+<span class="sd">Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3</span>
+<span class="sd">(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,</span>
+<span class="sd">Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses</span>
+<span class="sd">two sets of symbols:</span>
+
+<span class="sd">- Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; ``_get_y``, ``_get_turning_point``): gamma = delta_n exp(z / z_0)</span>
+<span class="sd">  (Eq. C.14, ``_get_gamma``), b = 2 n_ice, c = n_ice^2 - C_0^-2; the code calls the square-root argument</span>
+<span class="sd">  root = gamma^2 - b gamma + c = n(z)^2 - C_0^-2.</span>
+<span class="sd">- Path length, travel time and focusing (Eq. C.48-C.51, Appendix C.5; ``ray_tracing_2D.get_path_length_analytic``</span>
+<span class="sd">  and related methods, whose docstrings cite Sjoerd Bouma's PhD thesis): beta = n(z) sin(theta) = 1 / C_0,</span>
+<span class="sd">  alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z))</span>
+<span class="sd">  (k_1 in the docstrings of those methods), l2 = n(z) + sqrt(gamma(z)).</span>
+
+<span class="sd">So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. theta is measured from</span>
+<span class="sd">the vertical.</span>
+<span class="sd">"""</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioReco.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">units</span><span class="p">,</span> <span class="n">geometryUtilities</span><span class="p">,</span> <span class="n">constants</span> <span class="k">as</span> <span class="n">nu_constants</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioMC.utilities</span><span class="w"> </span><span class="kn">import</span> <span class="n">attenuation</span> <span class="k">as</span> <span class="n">attenuation_util</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioMC.SignalProp.propagation_base_class</span><span class="w"> </span><span class="kn">import</span> <span class="n">ray_tracing_base</span>
@@ -789,10 +808,12 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Analytic form of the ray tracing part given an exponential index of refraction profile</span>
 
+<span class="sd">    Eq. 10 (= Eq. C.17) of the NuRadioMC paper, in its notation (see the module docstring).</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    gamma: (float or array)</span>
-<span class="sd">        gamma is a function of the depth z</span>
+<span class="sd">        gamma = delta_n * exp(z / z_0), see ``_get_gamma``</span>
 <span class="sd">    C_0: (float)</span>
 <span class="sd">        First parameter</span>
 <span class="sd">    C_1: (float)</span>
@@ -810,7 +831,9 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_get_gamma</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">delta_n</span><span class="p">,</span> <span class="n">z_0</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Transforms z coordinate into gamma</span>
+<span class="sd">    Transforms z coordinate into gamma = delta_n * exp(z / z_0) (Eq. C.14 of the NuRadioMC paper).</span>
+
+<span class="sd">    Not the gamma(z) = n(z)^2 - beta^2 of the path-length formulas (Eq. C.48), see the module docstring.</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">delta_n</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">z</span> <span class="o">/</span> <span class="n">z_0</span><span class="p">)</span>
 
@@ -824,6 +847,8 @@
 <span class="sd">    or the point where the saddle point of the ray (transition from upward to downward going)</span>
 
 <span class="sd">    Technically, the turning point is set to z=0 if the saddle point is above the surface.</span>
+
+<span class="sd">    gamma_turn = b / 2 - sqrt(b^2 / 4 - c) is Eq. C.33 of the NuRadioMC paper.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -1595,7 +1620,7 @@
 <span class="sd">        only differ in how they combine these into the final antiderivative (`get_s`/`get_ct`).</span>
 
 <span class="sd">        See the notation in the docstrings of those two methods (based on Sjoerd Bouma's PhD</span>
-<span class="sd">        thesis).</span>
+<span class="sd">        thesis; Eq. C.48 of the NuRadioMC paper, see the module docstring).</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -1603,7 +1628,7 @@
 <span class="sd">            medium parameters (returned for convenience so callers don't need self.medium again)</span>
 <span class="sd">        alpha: float</span>
 <span class="sd">        gamma, l1, l2: callable</span>
-<span class="sd">            gamma(z), l1(z), l2(z) as defined in the referenced thesis</span>
+<span class="sd">            gamma(z) = n(z)^2 - beta^2, l1(z) (k_1 in the docstrings), l2(z) as defined in the referenced thesis</span>
 <span class="sd">        """</span>
         <span class="n">launch_angle</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_launch_angle</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">C_0</span><span class="p">,</span> <span class="n">reflection</span><span class="p">,</span> <span class="n">reflection_case</span><span class="p">)</span>
         <span class="n">n_ice</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">n_ice</span>
@@ -1710,7 +1735,9 @@
 <span class="sd">	      \gamma(z) &amp;= n(z)^2 - \beta^2, \\</span>
 <span class="sd">	      k_1(z) &amp;= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,</span>
 
-<span class="sd">        the path length for one segment is given by</span>
+<span class="sd">        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not</span>
+<span class="sd">        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),</span>
+<span class="sd">        the path length for one segment is given by (Eq. C.50)</span>
 
 <span class="sd">        .. math::</span>
 
@@ -1755,7 +1782,9 @@
 <span class="sd">	      \gamma(z) &amp;= n(z)^2 - \beta^2, \\</span>
 <span class="sd">	      k_1(z) &amp;= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,</span>
 
-<span class="sd">        the propagation time along one ray segment is given by:</span>
+<span class="sd">        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not</span>
+<span class="sd">        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),</span>
+<span class="sd">        the propagation time along one ray segment is given by (Eq. C.51):</span>
 
 <span class="sd">        .. math::</span>
 
@@ -2384,6 +2413,10 @@
 
 <span class="sd">        returns an array of the C_0 paramters of the solutions (the array might be empty)</span>
 
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        NotImplementedError</span>
+<span class="sd">            With the C++ backend, if x2 is above the surface: it does not support paths through air.</span>
 <span class="sd">        """</span>
 
         <span class="k">if</span><span class="p">(</span><span class="n">reflection</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
@@ -2391,6 +2424,12 @@
             <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">"a solution for </span><span class="si">{:d}</span><span class="s2"> reflection(s) off the bottom reflective layer is requested, but ice model does not specify a reflective layer"</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">reflection</span><span class="p">))</span>
 
         <span class="k">if</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">use_cpp</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">x2</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"The C++ backend of the single-layer analytic ray tracer does not support paths with an end point "</span>
+                    <span class="sa">f</span><span class="s2">"in air (z &gt; 0; here (y, z) = </span><span class="si">{</span><span class="n">x1</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">x2</span><span class="si">}</span><span class="s2">). Use the numba/python backend "</span>
+                    <span class="sa">f</span><span class="s2">"(ray_tracing(..., use_cpp=False)), or a layered ice model with an air layer "</span>
+                    <span class="sa">f</span><span class="s2">"(e.g. IceModelContinuousExpLayers) for the multilayer ray tracer."</span><span class="p">)</span>
             <span class="n">tmp_reflection</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">medium</span><span class="o">.</span><span class="n">reflection</span><span class="p">)</span>
             <span class="k">if</span><span class="p">(</span><span class="n">tmp_reflection</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
                 <span class="n">tmp_reflection</span> <span class="o">=</span> <span class="mi">100</span>  <span class="c1"># this parameter will never be used but is required to be an into to be able to pass it to the C++ module, so set it to a positive number, i.e., a reflective layer above the ice</span>

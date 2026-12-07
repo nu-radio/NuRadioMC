@@ -889,10 +889,34 @@
 <span class="sd">    </span>
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    </span>
-<span class="sd">    list of dictionaries</span>
-<span class="sd">        Each file is one entry. The dictionary keys store all relevant properties</span>
-<span class="sd">    </span>
+<span class="sd">    out : dict</span>
+<span class="sd">        The properties of the file (in the zenith range restricted by ``bounds_theta``). The keys include:</span>
+
+<span class="sd">        * ``veff`` or ``aeff_surface_muons`` (the value of ``veff_aeff``) : dict</span>
+<span class="sd">            per trigger name and trigger combination, the list [effective volume or area, its uncertainty,</span>
+<span class="sd">            weighted number of triggered events, lower and upper limit of the 68% Feldman-Cousins interval]</span>
+<span class="sd">        * ``energy`` : float</span>
+<span class="sd">            mean energy, calculated in the logarithm of ``energy_min`` and ``energy_max``</span>
+<span class="sd">        * ``energy_min``, ``energy_max`` : float</span>
+<span class="sd">            the energy range of the file</span>
+<span class="sd">        * ``thetamin``, ``thetamax`` : float</span>
+<span class="sd">            the zenith range</span>
+<span class="sd">        * ``domega`` : float</span>
+<span class="sd">            the solid angle of the zenith and azimuth range</span>
+<span class="sd">        * ``filename`` : str</span>
+<span class="sd">            the file name, as passed</span>
+<span class="sd">        * ``n_events`` : float</span>
+<span class="sd">            the number of simulated events; if ``bounds_theta`` restricts the zenith range of the file (e.g. with</span>
+<span class="sd">            ``oversampling_theta`` in `get_Veff_Aeff`), scaled by the fraction of the cos(theta) range of the file</span>
+<span class="sd">            within it</span>
+<span class="sd">        * ``volume_proj_area`` : float</span>
+<span class="sd">            the simulation volume (``veff``) or the projected area (``aeff_surface_muons``) the effective volume or</span>
+<span class="sd">            area is calculated with: ``veff = volume_proj_area * weighted triggered events / n_events``</span>
+<span class="sd">        * ``SNRs`` : dict</span>
+<span class="sd">            per trigger combination with ``min_sigma``, the amplitudes (in units of Vrms) of the events that pass the</span>
+<span class="sd">            amplitude cut (with a list ``min_sigma``, a dict per cut index)</span>
+
+<span class="sd">        `get_Veff_Aeff_array` uses ``n_events`` and ``volume_proj_area`` to combine files of the same bin.</span>
 <span class="sd">    """</span>
     <span class="k">if</span><span class="p">(</span><span class="n">veff_aeff</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"veff"</span><span class="p">,</span> <span class="s2">"aeff_surface_muons"</span><span class="p">]):</span>
         <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the paramter `veff_aeff` needs to be one of either `veff` or `aeff_surface_muons`"</span><span class="p">)</span>
@@ -947,6 +971,10 @@
     <span class="n">out</span><span class="p">[</span><span class="s1">'thetamin'</span><span class="p">]</span> <span class="o">=</span> <span class="n">thetamin</span>
     <span class="n">out</span><span class="p">[</span><span class="s1">'thetamax'</span><span class="p">]</span> <span class="o">=</span> <span class="n">thetamax</span>
     <span class="n">out</span><span class="p">[</span><span class="s1">'deposited'</span><span class="p">]</span> <span class="o">=</span> <span class="n">deposited</span>
+    <span class="n">out</span><span class="p">[</span><span class="s1">'filename'</span><span class="p">]</span> <span class="o">=</span> <span class="n">filename</span>
+    <span class="c1"># needed to combine files of the same energy and zenith bin in `get_Veff_Aeff_array`</span>
+    <span class="n">out</span><span class="p">[</span><span class="s1">'n_events'</span><span class="p">]</span> <span class="o">=</span> <span class="n">n_events</span>
+    <span class="n">out</span><span class="p">[</span><span class="s1">'volume_proj_area'</span><span class="p">]</span> <span class="o">=</span> <span class="n">volume_proj_area</span>
     <span class="n">out</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">out</span><span class="p">[</span><span class="s1">'n_triggered_weighted'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="n">out</span><span class="p">[</span><span class="s1">'SNRs'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
@@ -962,6 +990,7 @@
         <span class="k">for</span> <span class="n">trigger_name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">iteritems</span><span class="p">(</span><span class="n">trigger_combinations</span><span class="p">):</span>
             <span class="n">out</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">v_eff_low_0</span><span class="p">,</span> <span class="n">v_eff_high_0</span><span class="p">]</span>
         
+        <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="n">triggered</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fin</span><span class="p">[</span><span class="s1">'triggered'</span><span class="p">])</span>
@@ -994,6 +1023,7 @@
         <span class="k">for</span> <span class="n">trigger_name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">iteritems</span><span class="p">(</span><span class="n">trigger_combinations</span><span class="p">):</span>
             <span class="n">out</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">v_eff_low_0</span><span class="p">,</span> <span class="n">v_eff_high_0</span><span class="p">]</span>
         
+        <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
         <span class="k">return</span> <span class="n">out</span>
         
     <span class="k">for</span> <span class="n">iT</span><span class="p">,</span> <span class="n">trigger_name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">trigger_names</span><span class="p">):</span>
@@ -1029,8 +1059,8 @@
         
         <span class="k">if</span> <span class="s1">'min_sigma'</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
             <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s1">'min_sigma'</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
-                <span class="k">if</span> <span class="n">trigger_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">[</span><span class="s1">'SNR'</span><span class="p">]:</span>
-                    <span class="n">out</span><span class="p">[</span><span class="s1">'SNR'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+                <span class="k">if</span> <span class="n">trigger_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">out</span><span class="p">[</span><span class="s1">'SNRs'</span><span class="p">]:</span>
+                    <span class="n">out</span><span class="p">[</span><span class="s1">'SNRs'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
                 
                 <span class="n">masks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">triggered</span><span class="p">)</span>
                 <span class="k">for</span> <span class="n">iS</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s1">'min_sigma'</span><span class="p">])):</span>
@@ -1041,7 +1071,7 @@
                     <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span>
                         <span class="n">As</span><span class="p">[:,</span> <span class="n">values</span><span class="p">[</span><span class="s1">'channels'</span><span class="p">][</span><span class="n">iS</span><span class="p">]]</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s1">'min_sigma'</span><span class="p">][</span><span class="n">iS</span><span class="p">]</span> <span class="o">*</span> <span class="n">Vrms</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">values</span><span class="p">[</span><span class="s1">'n_channels'</span><span class="p">][</span><span class="n">iS</span><span class="p">]</span>
                     <span class="n">masks</span> <span class="o">=</span> <span class="n">masks</span> <span class="o">|</span> <span class="n">mask</span>
-                    <span class="n">out</span><span class="p">[</span><span class="s1">'SNR'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">][</span><span class="n">iS</span><span class="p">]</span> <span class="o">=</span> <span class="n">max_amplitude</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">/</span> <span class="n">Vrms</span>
+                    <span class="n">out</span><span class="p">[</span><span class="s1">'SNRs'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">][</span><span class="n">iS</span><span class="p">]</span> <span class="o">=</span> <span class="n">max_amplitude</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">/</span> <span class="n">Vrms</span>
                 
                 <span class="n">triggered</span> <span class="o">=</span> <span class="n">triggered</span> <span class="o">&amp;</span> <span class="n">masks</span>
             <span class="k">else</span><span class="p">:</span>
@@ -1051,7 +1081,7 @@
                 <span class="n">max_amplitude</span> <span class="o">=</span> <span class="n">As_sorted</span><span class="p">[:,</span> <span class="o">-</span><span class="n">values</span><span class="p">[</span><span class="s1">'n_channels'</span><span class="p">]]</span>  <span class="c1"># the smallest of the three largest amplitudes</span>
 
                 <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">As</span><span class="p">[:,</span> <span class="n">values</span><span class="p">[</span><span class="s1">'channels'</span><span class="p">]]</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="s1">'min_sigma'</span><span class="p">]</span> <span class="o">*</span> <span class="n">Vrms</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">values</span><span class="p">[</span><span class="s1">'n_channels'</span><span class="p">]</span>
-                <span class="n">out</span><span class="p">[</span><span class="s1">'SNR'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">As_sorted</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">/</span> <span class="n">Vrms</span>
+                <span class="n">out</span><span class="p">[</span><span class="s1">'SNRs'</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">As_sorted</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">/</span> <span class="n">Vrms</span>
                 <span class="n">triggered</span> <span class="o">=</span> <span class="n">triggered</span> <span class="o">&amp;</span> <span class="n">mask</span>
         
         <span class="k">if</span> <span class="s1">'ray_solution'</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
@@ -1138,6 +1168,7 @@
 
         <span class="n">out</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">][</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">v_eff</span><span class="p">,</span> <span class="n">v_eff_err</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">v_eff_low</span><span class="p">,</span> <span class="n">v_eff_high</span><span class="p">]</span>
 
+    <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">out</span></div>
 
 
@@ -1208,8 +1239,9 @@
 <span class="sd">    </span>
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
-<span class="sd">    list of dictionaries.</span>
-<span class="sd">        Each file is one entry. The dictionary keys store all relevant properties</span>
+<span class="sd">    data : list of dict</span>
+<span class="sd">        One entry per file (per file and zenith sub-range with ``oversampling_theta`` &gt; 1); see</span>
+<span class="sd">        `get_Veff_Aeff_single` for the keys. `get_Veff_Aeff_array` combines entries of the same energy and zenith bin.</span>
 <span class="sd">    """</span>
     <span class="n">trigger_combinations</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">trigger_combinations</span><span class="p">)</span>
     <span class="n">trigger_names</span> <span class="o">=</span> <span class="kc">None</span>
@@ -1234,6 +1266,7 @@
                 <span class="n">prev_deposited</span> <span class="o">=</span> <span class="n">deposited</span>
             <span class="k">elif</span> <span class="n">prev_deposited</span> <span class="o">!=</span> <span class="n">deposited</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">AttributeError</span><span class="p">(</span><span class="s2">"The deposited parameter is not consistent among the input files!"</span><span class="p">)</span>
+        <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
     <span class="k">for</span> <span class="n">iF</span><span class="p">,</span> <span class="n">filename</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">filenames</span><span class="p">):</span>
         <span class="n">fin</span> <span class="o">=</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span>
@@ -1244,7 +1277,9 @@
                     <span class="n">trigger_names_dict</span><span class="p">[</span><span class="n">trigger_name</span><span class="p">]</span> <span class="o">=</span> <span class="n">iT</span>
                 
                 <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"first file with triggernames </span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">trigger_names</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+                <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
                 <span class="k">break</span>
+        <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
 
     <span class="n">trigger_combinations</span><span class="p">[</span><span class="s1">'all_triggers'</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'triggers'</span><span class="p">:</span> <span class="n">trigger_names</span><span class="p">}</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Trigger names:  </span><span class="si">{</span><span class="n">trigger_names</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
@@ -1270,6 +1305,7 @@
             <span class="n">fin</span> <span class="o">=</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s1">'r'</span><span class="p">)</span>
             <span class="n">costhetamin</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">fin</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s1">'thetamin'</span><span class="p">])</span>
             <span class="n">costhetamax</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">fin</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="s1">'thetamax'</span><span class="p">])</span>
+            <span class="n">fin</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
             <span class="n">thetas</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arccos</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">costhetamin</span><span class="p">,</span> <span class="n">costhetamax</span><span class="p">,</span> <span class="n">oversampling_theta</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
             <span class="n">thetas_min</span> <span class="o">=</span> <span class="n">thetas</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
             <span class="n">thetas_max</span> <span class="o">=</span> <span class="n">thetas</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
@@ -1299,18 +1335,27 @@
 <span class="sd">    the array dimensions are (energy, zenith bin, triggername, 5) where the</span>
 <span class="sd">    last tuple is the effective volume, its uncertainty, the weighted sum of triggered events, lower 68% uncertainty, upper 68% uncertainty</span>
 
+<span class="sd">    An energy bin is a unique (mean energy, ``energy_min``, ``energy_max``), a zenith bin a unique</span>
+<span class="sd">    (``thetamin``, ``thetamax``). Several entries (files) with the same energy and zenith bin are combined as if all</span>
+<span class="sd">    their events had been simulated in one file: per trigger, the weighted numbers of triggered events (counts) of the</span>
+<span class="sd">    entries that contain the trigger are summed, and the effective volume (area) is</span>
+<span class="sd">    ``sum(counts) / sum(n_events / volume_proj_area)`` over these entries (for equal volumes,</span>
+<span class="sd">    ``volume * sum(counts) / sum(n_events)``); the uncertainties are calculated from the summed counts. Combining</span>
+<span class="sd">    needs the keys ``n_events`` and ``volume_proj_area`` (see `get_Veff_Aeff_single`); the same file must not</span>
+<span class="sd">    appear twice in one bin (ValueError).</span>
+
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    data: dict</span>
-<span class="sd">        the result of the `get_Veff` function</span>
+<span class="sd">    data : list of dict</span>
+<span class="sd">        the result of the `get_Veff_Aeff` function</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    </span>
 <span class="sd">    * (n_energy, n_zenith_bins, n_triggernames, 5) dimensional array of floats</span>
-<span class="sd">    * array of unique mean energies (the mean is calculated in the logarithm of the energy)</span>
-<span class="sd">    * array of unique lower bin edges of energies</span>
-<span class="sd">    * array of unique upper bin edges of energies</span>
+<span class="sd">    * array of the mean energies of the energy bins (the mean is calculated in the logarithm of the energy)</span>
+<span class="sd">    * array of the lower edges of the energy bins</span>
+<span class="sd">    * array of the upper edges of the energy bins</span>
 <span class="sd">    * array of unique zenith bins</span>
 <span class="sd">    * array of unique trigger names</span>
 
@@ -1399,9 +1444,10 @@
     <span class="n">energies_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">energies_max</span><span class="p">)</span>
     <span class="n">zenith_bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">zenith_bins</span><span class="p">)</span>
     <span class="n">trigger_names</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">trigger_names</span><span class="p">)</span>
-    <span class="n">uenergies</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">energies</span><span class="p">)</span>
-    <span class="n">uenergies_min</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">energies_min</span><span class="p">)</span>
-    <span class="n">uenergies_max</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">energies_max</span><span class="p">)</span>
+    <span class="c1"># an energy bin is a unique (mean energy, Emin, Emax), sorted by mean energy: a file with an energy range and a</span>
+    <span class="c1"># mono-energetic file at its mean energy are different bins</span>
+    <span class="n">uenergy_bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">energies</span><span class="p">,</span> <span class="n">energies_min</span><span class="p">,</span> <span class="n">energies_max</span><span class="p">])</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">uenergies</span><span class="p">,</span> <span class="n">uenergies_min</span><span class="p">,</span> <span class="n">uenergies_max</span> <span class="o">=</span> <span class="n">uenergy_bins</span><span class="o">.</span><span class="n">T</span>
     <span class="n">uzenith_bins</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">zenith_bins</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">utrigger_names</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">trigger_names</span><span class="p">)</span>
     <span class="n">output</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">uenergies</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">uzenith_bins</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">utrigger_names</span><span class="p">),</span> <span class="mi">5</span><span class="p">))</span>
@@ -1409,16 +1455,46 @@
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unique zenith angle bins </span><span class="si">{</span><span class="n">uzenith_bins</span><span class="o">/</span><span class="n">units</span><span class="o">.</span><span class="n">deg</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unique energies </span><span class="si">{</span><span class="n">utrigger_names</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
+    <span class="c1"># entries (files) per energy and zenith bin</span>
+    <span class="n">bins</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-        <span class="n">iE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'energy'</span><span class="p">]</span> <span class="o">==</span> <span class="n">uenergies</span><span class="p">))</span>
-        <span class="n">iT</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">([</span><span class="n">d</span><span class="p">[</span><span class="s1">'thetamin'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'thetamax'</span><span class="p">]]</span> <span class="o">==</span> <span class="n">uzenith_bins</span><span class="p">))[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">for</span> <span class="n">triggername</span><span class="p">,</span> <span class="n">Veff</span> <span class="ow">in</span> <span class="n">d</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">iTrig</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">triggername</span> <span class="o">==</span> <span class="n">utrigger_names</span><span class="p">))</span>
-            <span class="n">output</span><span class="p">[</span><span class="n">iE</span><span class="p">,</span> <span class="n">iT</span><span class="p">,</span> <span class="n">iTrig</span><span class="p">]</span> <span class="o">=</span> <span class="n">Veff</span>
+        <span class="n">iE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">uenergy_bins</span> <span class="o">==</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="s1">'energy'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'energy_min'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'energy_max'</span><span class="p">]],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">iT</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">uzenith_bins</span> <span class="o">==</span> <span class="p">[</span><span class="n">d</span><span class="p">[</span><span class="s1">'thetamin'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'thetamax'</span><span class="p">]],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">bins</span><span class="o">.</span><span class="n">setdefault</span><span class="p">((</span><span class="n">iE</span><span class="p">,</span> <span class="n">iT</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">d</span><span class="p">)</span>
 
-    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
-        <span class="n">iE</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'energy'</span><span class="p">]</span> <span class="o">==</span> <span class="n">uenergies</span><span class="p">))</span>
-        <span class="n">iT</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argwhere</span><span class="p">([</span><span class="n">d</span><span class="p">[</span><span class="s1">'thetamin'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'thetamax'</span><span class="p">]]</span> <span class="o">==</span> <span class="n">uzenith_bins</span><span class="p">))[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">iE</span><span class="p">,</span> <span class="n">iT</span><span class="p">),</span> <span class="n">entries</span> <span class="ow">in</span> <span class="n">bins</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">triggername</span><span class="p">,</span> <span class="n">Veff</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">veff_aeff</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">output</span><span class="p">[</span><span class="n">iE</span><span class="p">,</span> <span class="n">iT</span><span class="p">,</span> <span class="n">get_index</span><span class="p">(</span><span class="n">triggername</span><span class="p">,</span> <span class="n">utrigger_names</span><span class="p">)]</span> <span class="o">=</span> <span class="n">Veff</span>
+            <span class="k">continue</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="s1">'n_events'</span> <span class="ow">in</span> <span class="n">d</span> <span class="ow">and</span> <span class="s1">'volume_proj_area'</span> <span class="ow">in</span> <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span><span class="si">}</span><span class="s2"> entries have the same energy and zenith bin, but at least one lacks the keys "</span>
+                <span class="s2">"`n_events` and `volume_proj_area` needed to combine them. Recalculate `data` with `get_Veff_Aeff`."</span><span class="p">)</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Combining </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span><span class="si">}</span><span class="s2"> files with the same bin (energy </span><span class="si">{</span><span class="n">uenergies</span><span class="p">[</span><span class="n">iE</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">units</span><span class="o">.</span><span class="n">eV</span><span class="si">:</span><span class="s2">.3g</span><span class="si">}</span><span class="s2"> eV, "</span>
+            <span class="sa">f</span><span class="s2">"zenith </span><span class="si">{</span><span class="n">uzenith_bins</span><span class="p">[</span><span class="n">iT</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">units</span><span class="o">.</span><span class="n">deg</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">uzenith_bins</span><span class="p">[</span><span class="n">iT</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">units</span><span class="o">.</span><span class="n">deg</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> deg) "</span>
+            <span class="s2">"into one effective volume / area."</span><span class="p">)</span>
+
+        <span class="n">filenames</span> <span class="o">=</span> <span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">realpath</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'filename'</span><span class="p">])</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="s1">'filename'</span> <span class="ow">in</span> <span class="n">d</span><span class="p">]</span>
+        <span class="n">duplicates</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">filenames</span> <span class="k">if</span> <span class="n">filenames</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">f</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">})</span>
+        <span class="k">if</span> <span class="n">duplicates</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The files </span><span class="si">{</span><span class="n">duplicates</span><span class="si">}</span><span class="s2"> appear more than once in the same energy and zenith bin (e.g. `data` "</span>
+                <span class="s2">"concatenated from several `get_Veff_Aeff` calls on the same files); each file can enter only once."</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">triggername</span> <span class="ow">in</span> <span class="n">utrigger_names</span><span class="p">:</span>
+            <span class="c1"># only the files that contain this trigger contribute to its counts and exposure (files can have</span>
+            <span class="c1"># different triggers when `data` joins the results of several `get_Veff_Aeff` calls)</span>
+            <span class="n">with_trigger</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">triggername</span> <span class="ow">in</span> <span class="n">d</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">]]</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">with_trigger</span><span class="p">:</span>
+                <span class="k">continue</span>
+
+            <span class="n">counts</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">veff_aeff</span><span class="p">][</span><span class="n">triggername</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">with_trigger</span><span class="p">)</span>
+            <span class="n">exposure</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s1">'n_events'</span><span class="p">]</span> <span class="o">/</span> <span class="n">d</span><span class="p">[</span><span class="s1">'volume_proj_area'</span><span class="p">]</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">with_trigger</span><span class="p">)</span>
+            <span class="n">output</span><span class="p">[</span><span class="n">iE</span><span class="p">,</span> <span class="n">iT</span><span class="p">,</span> <span class="n">get_index</span><span class="p">(</span><span class="n">triggername</span><span class="p">,</span> <span class="n">utrigger_names</span><span class="p">)]</span> <span class="o">=</span> <span class="n">get_veff_output</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">counts</span><span class="p">,</span> <span class="n">exposure</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">output</span><span class="p">,</span> <span class="n">uenergies</span><span class="p">,</span> <span class="n">uenergies_min</span><span class="p">,</span> <span class="n">uenergies_max</span><span class="p">,</span> <span class="n">uzenith_bins</span><span class="p">,</span> <span class="n">utrigger_names</span></div>
 

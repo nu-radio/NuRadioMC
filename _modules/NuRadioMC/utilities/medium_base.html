@@ -1578,6 +1578,47 @@
 
 
 
+<span class="c1"># Default air above the ice: US standard atmosphere at sea level. The Greenland models in `medium` use the</span>
+<span class="c1"># air at Summit Station instead (`medium.N_AIR_SUMMIT`, `medium.AIR_SCALE_HEIGHT_SUMMIT`).</span>
+<span class="n">N_AIR_SEA_LEVEL</span> <span class="o">=</span> <span class="mf">1.00027</span>
+<span class="n">AIR_SCALE_HEIGHT_DEFAULT</span> <span class="o">=</span> <span class="mi">8</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">km</span>
+
+
+<div class="viewcode-block" id="exponential_air_layer">
+<a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.exponential_air_layer">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">exponential_air_layer</span><span class="p">(</span><span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">,</span> <span class="n">z_surface</span><span class="o">=</span><span class="mf">0.0</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Air layer for `IceModelExpLayers`: n(z) = 1 + (n_air_surface - 1) * exp(-(z - z_surface) / air_scale_height).</span>
+
+<span class="sd">    n falls from n_air_surface at the surface to 1 (exponential atmosphere). In the layer form</span>
+<span class="sd">    n_ice - delta_n * exp(z / z_0) this is n_ice = 1, delta_n &lt; 0, z_0 &lt; 0.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    n_air_surface : float</span>
+<span class="sd">        Refractive index of the air at the surface.</span>
+<span class="sd">    air_scale_height : float</span>
+<span class="sd">        Scale height of the air refractivity n - 1.</span>
+<span class="sd">    z_surface : float</span>
+<span class="sd">        Height of the surface (lower boundary of the layer).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Layer definition.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"z_min"</span><span class="p">:</span> <span class="n">z_surface</span><span class="p">,</span>
+        <span class="s2">"z_max"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
+        <span class="s2">"n_ice"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="s2">"delta_n"</span><span class="p">:</span> <span class="o">-</span><span class="p">(</span><span class="n">n_air_surface</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">z_surface</span> <span class="o">/</span> <span class="n">air_scale_height</span><span class="p">),</span>
+        <span class="s2">"z_0"</span><span class="p">:</span> <span class="o">-</span><span class="n">air_scale_height</span><span class="p">,</span>
+        <span class="s2">"region"</span><span class="p">:</span> <span class="s2">"air"</span><span class="p">,</span>
+        <span class="s2">"region_name"</span><span class="p">:</span> <span class="s2">"Air"</span>
+    <span class="p">}</span></div>
+
+
+
 <div class="viewcode-block" id="IceModelExpLayers">
 <a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelExpLayers">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">IceModelExpLayers</span><span class="p">(</span><span class="n">IceModel</span><span class="p">):</span>
@@ -1630,7 +1671,8 @@
 <div class="viewcode-block" id="IceModelExpLayers.from_IceModel">
 <a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelExpLayers.from_IceModel">[docs]</a>
     <span class="nd">@classmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">from_IceModel</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ice_model</span> <span class="p">:</span> <span class="n">IceModelSimple</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_IceModel</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ice_model</span> <span class="p">:</span> <span class="n">IceModelSimple</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="o">=</span><span class="n">N_AIR_SEA_LEVEL</span><span class="p">,</span>
+                      <span class="n">air_scale_height</span><span class="o">=</span><span class="n">AIR_SCALE_HEIGHT_DEFAULT</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Create a multi-layered `IceModelExpLayers` from a single-layer `IceModelSimple`.</span>
 
@@ -1642,17 +1684,12 @@
 <span class="sd">        ----------</span>
 <span class="sd">        ice_model : `IceModelSimple`</span>
 <span class="sd">            An `IceModelSimple` instance to convert to a multi-layered ice model</span>
+<span class="sd">        n_air_surface, air_scale_height : float</span>
+<span class="sd">            Air layer above the ice, see `exponential_air_layer`.</span>
 <span class="sd">        """</span>
 
         <span class="c1"># the single layer raytracer treats air differently, we need to add an air-layer for the mutlilayer raytracer to work with</span>
-        <span class="n">airlayer</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-                <span class="n">z_min</span><span class="o">=</span><span class="n">ice_model</span><span class="o">.</span><span class="n">z_air_boundary</span><span class="p">,</span>
-                <span class="n">z_max</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
-                <span class="n">n_ice</span><span class="o">=</span><span class="mf">1.000001</span><span class="p">,</span>
-                <span class="n">delta_n</span><span class="o">=</span><span class="mf">2.7e-6</span><span class="p">,</span>
-                <span class="n">z_0</span><span class="o">=-</span><span class="mf">8000.0</span><span class="p">,</span>
-                <span class="n">region_name</span><span class="o">=</span><span class="s2">"air"</span>
-            <span class="p">)</span>
+        <span class="n">airlayer</span> <span class="o">=</span> <span class="n">exponential_air_layer</span><span class="p">(</span><span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">,</span> <span class="n">ice_model</span><span class="o">.</span><span class="n">z_air_boundary</span><span class="p">)</span>
 
         <span class="c1"># defining IceModelExpLayers parameters from input ice model</span>
         <span class="n">icelayer</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
@@ -1977,7 +2014,7 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Implements a continuous and continuously-differentiable piecewise-exponential ice model.</span>
 <span class="sd">    """</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_parametrized_layers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_parametrized_layers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">,</span>
                              <span class="n">z_bot</span> <span class="o">=</span> <span class="o">-</span><span class="mf">3000.0</span><span class="p">,</span> <span class="n">z_surface</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Parametrizes a three-layer ice model with continuous n(z) and n'(z) in terms of</span>
@@ -1985,6 +2022,8 @@
 <span class="sd">            delta_nN  ... Refractive index step in the bottommost layer</span>
 <span class="sd">            ls        ... Length scale of the layers, starting at the bottommost layer</span>
 <span class="sd">            zs        ... Depth of transition between layers, starting at the bottom</span>
+<span class="sd">        plus an air layer n(z) = 1 + (n_air_surface - 1) * exp(-(z - z_surface) / air_scale_height)</span>
+<span class="sd">        (see `__init__`).</span>
 <span class="sd">        """</span>
 
         <span class="c1"># Need to have one more layer than layer transition</span>
@@ -2023,23 +2062,11 @@
                 <span class="p">)</span>
             <span class="n">cur_n</span><span class="p">,</span> <span class="n">cur_delta_n</span> <span class="o">=</span> <span class="n">_get_ni_delta_ni</span><span class="p">(</span><span class="n">cur_zmax</span><span class="p">,</span> <span class="n">next_l</span><span class="p">,</span> <span class="n">cur_n</span><span class="p">,</span> <span class="n">cur_delta_n</span><span class="p">,</span> <span class="n">cur_l</span><span class="p">)</span>
 
-        <span class="c1"># Add the air layer, which is constant and not parametrized</span>
-        <span class="n">layers_gen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="c1"># The air is constant and not parametrized</span>
-                <span class="p">{</span>
-                    <span class="s2">"z_min"</span><span class="p">:</span> <span class="n">z_surface</span><span class="p">,</span>
-                    <span class="s2">"z_max"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span>
-                    <span class="s2">"n_ice"</span><span class="p">:</span> <span class="mf">1.00027</span><span class="p">,</span>
-                    <span class="s2">"delta_n"</span><span class="p">:</span> <span class="mf">2.7e-4</span><span class="p">,</span>
-                    <span class="s2">"z_0"</span><span class="p">:</span> <span class="o">-</span><span class="mf">8000.0</span><span class="p">,</span>
-                    <span class="s2">"region"</span><span class="p">:</span> <span class="s2">"air"</span><span class="p">,</span>
-                    <span class="s2">"region_name"</span><span class="p">:</span> <span class="s2">"Air"</span>
-                <span class="p">}</span>
-            <span class="p">)</span>
+        <span class="n">layers_gen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">exponential_air_layer</span><span class="p">(</span><span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">,</span> <span class="n">z_surface</span><span class="p">))</span>
 
         <span class="k">return</span> <span class="n">layers_gen</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="o">=</span><span class="n">N_AIR_SEA_LEVEL</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="o">=</span><span class="n">AIR_SCALE_HEIGHT_DEFAULT</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Parametrizes a three-layer ice model with continuous n(z) and n'(z)</span>
 
@@ -2053,11 +2080,16 @@
 <span class="sd">            Length scales of the layers, starting at the bottommost layer</span>
 <span class="sd">        zs : list of float</span>
 <span class="sd">            Depth of transition between layers, starting at the bottom</span>
+<span class="sd">        n_air_surface : float</span>
+<span class="sd">            Refractive index of the air at the surface, see `exponential_air_layer`.</span>
+<span class="sd">            Default: 1.00027 (US standard atmosphere at sea level)</span>
+<span class="sd">        air_scale_height : float</span>
+<span class="sd">            Scale height of the air refractivity. Default: 8 km</span>
 <span class="sd">        """</span>
 
-        <span class="n">layers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parametrized_layers</span><span class="p">(</span><span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">)</span>
+        <span class="n">layers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parametrized_layers</span><span class="p">(</span><span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">)</span>
         <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_set_params</span><span class="p">(</span><span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_params</span><span class="p">(</span><span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="p">)</span>
 
 <div class="viewcode-block" id="IceModelContinuousExpLayers.get_average_index_of_refraction">
 <a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelContinuousExpLayers.get_average_index_of_refraction">[docs]</a>
@@ -2069,14 +2101,19 @@
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">int_ior</span> <span class="o">/</span> <span class="p">(</span><span class="n">z2</span> <span class="o">-</span> <span class="n">z1</span><span class="p">))</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_set_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">):</span>
-        <span class="c1"># keep values of continuous-ice parameterization around</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nN</span><span class="p">,</span> <span class="n">delta_nN</span><span class="p">,</span> <span class="n">ls</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">n_air_surface</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">air_scale_height</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+        <span class="c1"># keep values of continuous-ice parameterization around; the air keeps its current values unless given</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">nN</span> <span class="o">=</span> <span class="n">nN</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">delta_nN</span> <span class="o">=</span> <span class="n">delta_nN</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">ls</span> <span class="o">=</span> <span class="n">ls</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">zs</span> <span class="o">=</span> <span class="n">zs</span>
+        <span class="k">if</span> <span class="n">n_air_surface</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">n_air_surface</span> <span class="o">=</span> <span class="n">n_air_surface</span>
+        <span class="k">if</span> <span class="n">air_scale_height</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">air_scale_height</span> <span class="o">=</span> <span class="n">air_scale_height</span>
 
-        <span class="n">layers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parametrized_layers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nN</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta_nN</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ls</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">zs</span><span class="p">)</span>
+        <span class="n">layers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_parametrized_layers</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">nN</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta_nN</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">ls</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">zs</span><span class="p">,</span>
+                                           <span class="bp">self</span><span class="o">.</span><span class="n">n_air_surface</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">air_scale_height</span><span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_set_layers</span><span class="p">(</span><span class="n">layers</span><span class="p">)</span>
 
 <div class="viewcode-block" id="IceModelContinuousExpLayers.get_description">
@@ -2088,7 +2125,9 @@
                         <span class="s2">"nN"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">nN</span><span class="p">,</span>
                         <span class="s2">"delta_nN"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta_nN</span><span class="p">,</span>
                         <span class="s2">"ls"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ls</span><span class="p">,</span>
-                        <span class="s2">"zs"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">zs</span>
+                        <span class="s2">"zs"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">zs</span><span class="p">,</span>
+                        <span class="s2">"n_air_surface"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_air_surface</span><span class="p">,</span>
+                        <span class="s2">"air_scale_height"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">air_scale_height</span>
                         <span class="p">}</span>
                     <span class="p">}</span>
         <span class="k">return</span> <span class="n">desc</span></div>

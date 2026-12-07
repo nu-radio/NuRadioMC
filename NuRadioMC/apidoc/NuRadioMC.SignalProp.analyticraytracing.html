@@ -1463,7 +1463,7 @@ positions, accounting for refraction at the ice surface.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>src_zenith</strong><span class="classifier">float</span></dt><dd><p>Zenith angle of the incoming plane wave in air, in radians.
+<dt><strong>src_zenith</strong><span class="classifier">float</span></dt><dd><p>Zenith angle of the incoming plane wave in air at the surface, in radians.
 The angle is measured with respect to the surface normal and must
 be between 0 and pi/2 (incoming signals from above).</p>
 </dd>
@@ -1483,13 +1483,16 @@ positions, in seconds.</p>
 <dt>NotImplementedError</dt><dd><p>If the underlying 2D ray tracer does not implement the analytic
 plane-wave time difference calculation.</p>
 </dd>
+<dt>ValueError</dt><dd><p>If a receiver is above the surface (z &gt; 0).</p>
+</dd>
 </dl>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
 <p>The calculation is only supported for incoming signals
 propagating from air into ice, corresponding to zenith angles between
-0 and pi/2. In air we assume n=1.0, which is needed in order for the geometric projection approach to work. 
+0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the
+model’s air layer at the surface.
 It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.</p>
 </dd></dl>
 

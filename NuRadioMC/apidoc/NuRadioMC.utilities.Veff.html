@@ -802,8 +802,61 @@ bounds_theta should be a (two-item) list, but will care only about the min/max v
 </dl>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><dl class="simple">
-<dt>list of dictionaries</dt><dd><p>Each file is one entry. The dictionary keys store all relevant properties</p>
+<dd class="field-even"><dl>
+<dt><strong>out</strong><span class="classifier">dict</span></dt><dd><p>The properties of the file (in the zenith range restricted by <code class="docutils literal notranslate"><span class="pre">bounds_theta</span></code>). The keys include:</p>
+<ul class="simple">
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">veff</span></code> or <code class="docutils literal notranslate"><span class="pre">aeff_surface_muons</span></code> (the value of <code class="docutils literal notranslate"><span class="pre">veff_aeff</span></code>)<span class="classifier">dict</span></dt><dd><p>per trigger name and trigger combination, the list [effective volume or area, its uncertainty,
+weighted number of triggered events, lower and upper limit of the 68% Feldman-Cousins interval]</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">energy</span></code><span class="classifier">float</span></dt><dd><p>mean energy, calculated in the logarithm of <code class="docutils literal notranslate"><span class="pre">energy_min</span></code> and <code class="docutils literal notranslate"><span class="pre">energy_max</span></code></p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">energy_min</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_max</span></code><span class="classifier">float</span></dt><dd><p>the energy range of the file</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">thetamin</span></code>, <code class="docutils literal notranslate"><span class="pre">thetamax</span></code><span class="classifier">float</span></dt><dd><p>the zenith range</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">domega</span></code><span class="classifier">float</span></dt><dd><p>the solid angle of the zenith and azimuth range</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">filename</span></code><span class="classifier">str</span></dt><dd><p>the file name, as passed</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">n_events</span></code><span class="classifier">float</span></dt><dd><p>the number of simulated events; if <code class="docutils literal notranslate"><span class="pre">bounds_theta</span></code> restricts the zenith range of the file (e.g. with
+<code class="docutils literal notranslate"><span class="pre">oversampling_theta</span></code> in <a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff" title="NuRadioMC.utilities.Veff.get_Veff_Aeff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff</span></code></a>), scaled by the fraction of the cos(theta) range of the file
+within it</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">volume_proj_area</span></code><span class="classifier">float</span></dt><dd><p>the simulation volume (<code class="docutils literal notranslate"><span class="pre">veff</span></code>) or the projected area (<code class="docutils literal notranslate"><span class="pre">aeff_surface_muons</span></code>) the effective volume or
+area is calculated with: <code class="docutils literal notranslate"><span class="pre">veff</span> <span class="pre">=</span> <span class="pre">volume_proj_area</span> <span class="pre">*</span> <span class="pre">weighted</span> <span class="pre">triggered</span> <span class="pre">events</span> <span class="pre">/</span> <span class="pre">n_events</span></code></p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">SNRs</span></code><span class="classifier">dict</span></dt><dd><p>per trigger combination with <code class="docutils literal notranslate"><span class="pre">min_sigma</span></code>, the amplitudes (in units of Vrms) of the events that pass the
+amplitude cut (with a list <code class="docutils literal notranslate"><span class="pre">min_sigma</span></code>, a dict per cut index)</p>
+</dd>
+</dl>
+</li>
+</ul>
+<p><a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff_array" title="NuRadioMC.utilities.Veff.get_Veff_Aeff_array"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff_array</span></code></a> uses <code class="docutils literal notranslate"><span class="pre">n_events</span></code> and <code class="docutils literal notranslate"><span class="pre">volume_proj_area</span></code> to combine files of the same bin.</p>
 </dd>
 </dl>
 </dd>
@@ -890,7 +943,8 @@ can be</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>list of dictionaries.</dt><dd><p>Each file is one entry. The dictionary keys store all relevant properties</p>
+<dt><strong>data</strong><span class="classifier">list of dict</span></dt><dd><p>One entry per file (per file and zenith sub-range with <code class="docutils literal notranslate"><span class="pre">oversampling_theta</span></code> &gt; 1); see
+<a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff_single" title="NuRadioMC.utilities.Veff.get_Veff_Aeff_single"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff_single</span></code></a> for the keys. <a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff_array" title="NuRadioMC.utilities.Veff.get_Veff_Aeff_array"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff_array</span></code></a> combines entries of the same energy and zenith bin.</p>
 </dd>
 </dl>
 </dd>
@@ -903,10 +957,18 @@ can be</p>
 <dd><p>calculates a multi dimensional array of effective volume or effective area from surface muons calculations for fast slicing</p>
 <p>the array dimensions are (energy, zenith bin, triggername, 5) where the
 last tuple is the effective volume, its uncertainty, the weighted sum of triggered events, lower 68% uncertainty, upper 68% uncertainty</p>
+<p>An energy bin is a unique (mean energy, <code class="docutils literal notranslate"><span class="pre">energy_min</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_max</span></code>), a zenith bin a unique
+(<code class="docutils literal notranslate"><span class="pre">thetamin</span></code>, <code class="docutils literal notranslate"><span class="pre">thetamax</span></code>). Several entries (files) with the same energy and zenith bin are combined as if all
+their events had been simulated in one file: per trigger, the weighted numbers of triggered events (counts) of the
+entries that contain the trigger are summed, and the effective volume (area) is
+<code class="docutils literal notranslate"><span class="pre">sum(counts)</span> <span class="pre">/</span> <span class="pre">sum(n_events</span> <span class="pre">/</span> <span class="pre">volume_proj_area)</span></code> over these entries (for equal volumes,
+<code class="docutils literal notranslate"><span class="pre">volume</span> <span class="pre">*</span> <span class="pre">sum(counts)</span> <span class="pre">/</span> <span class="pre">sum(n_events)</span></code>); the uncertainties are calculated from the summed counts. Combining
+needs the keys <code class="docutils literal notranslate"><span class="pre">n_events</span></code> and <code class="docutils literal notranslate"><span class="pre">volume_proj_area</span></code> (see <a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff_single" title="NuRadioMC.utilities.Veff.get_Veff_Aeff_single"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff_single</span></code></a>); the same file must not
+appear twice in one bin (ValueError).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>data: dict</strong></dt><dd><p>the result of the <em class="xref py py-obj">get_Veff</em> function</p>
+<dt><strong>data</strong><span class="classifier">list of dict</span></dt><dd><p>the result of the <a class="reference internal" href="#NuRadioMC.utilities.Veff.get_Veff_Aeff" title="NuRadioMC.utilities.Veff.get_Veff_Aeff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_Veff_Aeff</span></code></a> function</p>
 </dd>
 </dl>
 </dd>
@@ -917,15 +979,15 @@ last tuple is the effective volume, its uncertainty, the weighted sum of trigger
 </dl>
 </li>
 <li><dl class="simple">
-<dt>array of unique mean energies (the mean is calculated in the logarithm of the energy)</dt><dd></dd>
+<dt>array of the mean energies of the energy bins (the mean is calculated in the logarithm of the energy)</dt><dd></dd>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>array of unique lower bin edges of energies</dt><dd></dd>
+<dt>array of the lower edges of the energy bins</dt><dd></dd>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>array of unique upper bin edges of energies</dt><dd></dd>
+<dt>array of the upper edges of the energy bins</dt><dd></dd>
 </dl>
 </li>
 <li><dl class="simple">

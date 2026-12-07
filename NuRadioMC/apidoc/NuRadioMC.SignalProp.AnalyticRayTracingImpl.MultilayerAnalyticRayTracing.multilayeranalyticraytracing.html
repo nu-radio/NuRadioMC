@@ -752,10 +752,13 @@ This is done, so that we can reuse the ray_tracing class from analyticraytracing
 <p class="rubric">Methods</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.get_launch_angle" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.get_launch_angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_launch_angle</span></code></a>(x1, c0, *_, **__)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.find_solutions" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.find_solutions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find_solutions</span></code></a>(x1, x2[, plot])</p></td>
+<td><p>Find the ray tracing solutions between x1 and x2 ((y, z) coordinates).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.get_launch_angle" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.get_launch_angle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_launch_angle</span></code></a>(x1, c0, *_, **__)</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.set_medium" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.set_medium"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_medium</span></code></a>(medium)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.set_medium" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.set_medium"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_medium</span></code></a>(medium)</p></td>
 <td><p>Update the medium in which rays are propagated.</p></td>
 </tr>
 </tbody>
@@ -765,52 +768,49 @@ This is done, so that we can reuse the ray_tracing class from analyticraytracing
 <tr class="row-odd"><td><p><strong>determine_solution_type</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>find_solutions</strong></p></td>
+<tr class="row-even"><td><p><strong>get_attenuation_along_path</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_attenuation_along_path</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_focusing_analytic</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_focusing_analytic</strong></p></td>
+<tr class="row-even"><td><p><strong>get_launch_vector</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_launch_vector</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_n_2D</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_n_2D</strong></p></td>
+<tr class="row-even"><td><p><strong>get_path_length</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_path_length</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_path_length_analytic</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_path_length_analytic</strong></p></td>
+<tr class="row-even"><td><p><strong>get_path_reflections</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_path_reflections</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_path_segments</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_path_segments</strong></p></td>
+<tr class="row-even"><td><p><strong>get_receive_angle</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_receive_angle</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_receive_vector</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_receive_vector</strong></p></td>
+<tr class="row-even"><td><p><strong>get_reflection_angle</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_reflection_angle</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_time_difference_plane_wave_analytic</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_time_difference_plane_wave_analytic</strong></p></td>
+<tr class="row-even"><td><p><strong>get_travel_time</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-odd"><td><p><strong>get_travel_time</strong></p></td>
+<tr class="row-odd"><td><p><strong>get_travel_time_analytic</strong></p></td>
 <td></td>
 </tr>
-<tr class="row-even"><td><p><strong>get_travel_time_analytic</strong></p></td>
-<td></td>
-</tr>
-<tr class="row-odd"><td><p><strong>get_turning_point</strong></p></td>
+<tr class="row-even"><td><p><strong>get_turning_point</strong></p></td>
 <td></td>
 </tr>
 </tbody>
@@ -838,7 +838,10 @@ This is done, so that we can reuse the ray_tracing class from analyticraytracing
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.find_solutions">
 <span class="sig-name descname"><span class="pre">find_solutions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plot</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">_</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">__</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/multilayeranalyticraytracing.html#multi_layer_ray_tracing_2D.find_solutions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.find_solutions" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Find the ray tracing solutions between x1 and x2 ((y, z) coordinates).</p>
+<p>Rays that turn in the air (from an emitter in air beyond the horizontal reach of the direct ray)
+are not supported: their solutions are dropped with a warning.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.multilayeranalyticraytracing.multi_layer_ray_tracing_2D.get_n_2D">

@@ -1936,7 +1936,7 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        src_zenith : float</span>
-<span class="sd">            Zenith angle of the incoming plane wave in air, in radians.</span>
+<span class="sd">            Zenith angle of the incoming plane wave in air at the surface, in radians.</span>
 <span class="sd">            The angle is measured with respect to the surface normal and must</span>
 <span class="sd">            be between 0 and pi/2 (incoming signals from above).</span>
 
@@ -1954,12 +1954,15 @@
 <span class="sd">        NotImplementedError</span>
 <span class="sd">            If the underlying 2D ray tracer does not implement the analytic</span>
 <span class="sd">            plane-wave time difference calculation.</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If a receiver is above the surface (z &gt; 0).</span>
 
 <span class="sd">        Notes</span>
 <span class="sd">        -----</span>
 <span class="sd">        The calculation is only supported for incoming signals</span>
 <span class="sd">        propagating from air into ice, corresponding to zenith angles between</span>
-<span class="sd">        0 and pi/2. In air we assume n=1.0, which is needed in order for the geometric projection approach to work. </span>
+<span class="sd">        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the</span>
+<span class="sd">        model's air layer at the surface.</span>
 <span class="sd">        It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.</span>
 <span class="sd">        """</span>
 
@@ -1975,6 +1978,11 @@
         <span class="k">if</span> <span class="n">src_zenith</span> <span class="o">&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span><span class="o">/</span><span class="mi">2</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Source zenith angle: </span><span class="si">{</span><span class="n">src_zenith</span><span class="si">:</span><span class="s2">3f</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">src_zenith</span><span class="o">/</span><span class="n">units</span><span class="o">.</span><span class="n">deg</span><span class="si">:</span><span class="s2">2f</span><span class="si">}</span><span class="s2"> deg) is above pi/2 (90 deg)! Returning nan. The plane wave time difference calculation only works for signals traversing from air to ice, aka coming from above, aka having theta between 0 and 90 degrees. Make sure to catch this!"</span><span class="p">)</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_X1</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_X2</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Plane-wave time differences need both receivers in the ice (z &lt;= 0); got z = "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_X1</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">units</span><span class="o">.</span><span class="n">m</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> m and </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_X2</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">units</span><span class="o">.</span><span class="n">m</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> m."</span><span class="p">)</span>
 
         <span class="n">dt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_r2d</span><span class="o">.</span><span class="n">get_time_difference_plane_wave_analytic</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_X1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_X2</span><span class="p">,</span> <span class="n">src_zenith</span><span class="p">,</span> <span class="n">src_azimuth</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">dt</span></div>

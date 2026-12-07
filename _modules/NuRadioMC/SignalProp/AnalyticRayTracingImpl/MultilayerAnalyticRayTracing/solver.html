@@ -648,12 +648,14 @@
            <div itemprop="articleBody">
              
   <h1>Source code for NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.solver</h1><div class="highlight"><pre>
-<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">scipy</span><span class="w"> </span><span class="kn">import</span> <span class="n">optimize</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">operator</span><span class="w"> </span><span class="kn">import</span> <span class="n">itemgetter</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions</span><span class="w"> </span><span class="kn">import</span> <span class="n">layers_to_arrays</span><span class="p">,</span> <span class="n">compute_offsets</span><span class="p">,</span> <span class="n">get_delta_y</span><span class="p">,</span> <span class="n">get_n_1D</span><span class="p">,</span> <span class="n">get_c0_from_theta</span><span class="p">,</span> <span class="n">get_skim_angle</span><span class="p">,</span> <span class="n">determine_solution_type</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions</span><span class="w"> </span><span class="kn">import</span> <span class="n">layers_to_arrays</span><span class="p">,</span> <span class="n">compute_offsets</span><span class="p">,</span> <span class="n">get_delta_y</span><span class="p">,</span> <span class="n">get_n_1D</span><span class="p">,</span> <span class="n">get_c0_from_theta</span><span class="p">,</span> <span class="n">get_skim_angle</span><span class="p">,</span> <span class="n">determine_solution_type</span><span class="p">,</span> <span class="n">get_turning_point</span>
 
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"NuRadioMC.multi_layer_ray_tracing_2D"</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="get_c0_from_log_scalar">
@@ -695,6 +697,96 @@
         <span class="n">logc0</span> <span class="o">=</span> <span class="n">logc0</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 
     <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">get_c0_from_log_scalar</span><span class="p">(</span><span class="n">logc0</span><span class="p">,</span> <span class="n">n_ice</span><span class="p">))</span></div>
+
+
+
+<span class="c1"># relative tolerance of the condition p = 1 / c0 &lt;= n(z) at the end points</span>
+<span class="n">P_REL_TOL</span> <span class="o">=</span> <span class="mf">1e-9</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_get_logc0_start_with_air</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Lower end of the brentq search in log(c0) for rays that cross the air layer.</span>
+
+<span class="sd">    A ray reaches a depth z only where n(z) &gt;= p = 1 / c0. In air, n falls with height, so the</span>
+<span class="sd">    highest end point of the path limits the ray parameter: c0 &gt;= 1 / n(max(z1, z2)). The search</span>
+<span class="sd">    starts at that value (the ray leaves the upper end point horizontally; the closed forms hold</span>
+<span class="sd">    there), as the horizontal reach grows steeply for p -&gt; n. Rays with p &gt; 1 exist there, as n &gt; 1</span>
+<span class="sd">    near the surface.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    z1, z2 : float</span>
+<span class="sd">        Depths of the end points.</span>
+
+<span class="sd">    layers : tuple of ndarray</span>
+<span class="sd">        Layer parameter arrays.</span>
+
+<span class="sd">    n_deep : float</span>
+<span class="sd">        Refractive index of deep ice.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    float</span>
+<span class="sd">        Start value of the optimization parameter logc0.</span>
+<span class="sd">    """</span>
+    <span class="n">c0_min</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">get_n_1D</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">),</span> <span class="n">layers</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">c0_min</span> <span class="o">-</span> <span class="mf">1.</span> <span class="o">/</span> <span class="n">n_deep</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remove_unphysical_solutions</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Drop solutions with a ray parameter p = 1 / C0 above n at one of the end points.</span>
+
+<span class="sd">    No real ray passes a depth where n(z) &lt; p. The root finding can still converge to such c0</span>
+<span class="sd">    (e.g. rays from emitters in air that "turn" in the air layer below the emitter).</span>
+<span class="sd">    """</span>
+    <span class="n">n_min</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">get_n_1D</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="n">layers</span><span class="p">),</span> <span class="n">get_n_1D</span><span class="p">(</span><span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">result</span> <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span> <span class="k">if</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">result</span><span class="p">[</span><span class="s1">'C0'</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">n_min</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">P_REL_TOL</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_remove_rays_turning_in_air</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Drop solutions whose ray turns in the air above the upper end point (an emitter in air).</span>
+
+<span class="sd">    In air n falls with height, so rays bend down: an emitter in air beyond the horizontal reach of the</span>
+<span class="sd">    direct ray can be reached by a ray that rises, turns where n = p and comes back down. The root search</span>
+<span class="sd">    finds these rays (`get_delta_y`), but travel time, path length and the other ray properties are only</span>
+<span class="sd">    computed for direct paths, so they are not supported (nor is the curvature of the atmosphere, which</span>
+<span class="sd">    matters at these distances). Dropped solutions are logged as a warning with the original end points x1, x2</span>
+<span class="sd">    (y1, z1, y2, z2 are the search coordinates, with z1 and z2 swapped for downgoing paths).</span>
+<span class="sd">    """</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
+        <span class="n">y_turn</span><span class="p">,</span> <span class="n">z_turn</span> <span class="o">=</span> <span class="n">get_turning_point</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s1">'C0'</span><span class="p">],</span> <span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s1">'C1'</span><span class="p">],</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">z2</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">z_turn</span><span class="p">)</span> <span class="ow">and</span> <span class="n">z_turn</span> <span class="o">&gt;</span> <span class="n">z2</span> <span class="ow">and</span> <span class="n">y_turn</span> <span class="o">&lt;</span> <span class="n">y2</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"multilayer ray tracer | x1=</span><span class="si">%s</span><span class="s2"> x2=</span><span class="si">%s</span><span class="s2">: dropped a ray that turns in the air (beyond the horizontal "</span>
+                <span class="s2">"reach of the direct ray); these rays are not supported, no solution is returned for them"</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">kept</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">result</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">kept</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_keep_one_air_solution</span><span class="p">(</span><span class="n">results</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    For paths through air, keep only the solution with the largest C0 (smallest ray parameter p = 1 / C0).</span>
+
+<span class="sd">    A path through air has one direct ray; several roots are the same ray found from different start</span>
+<span class="sd">    values (e.g. a vertical ray, p ~ 0, whose C0 values differ by orders of magnitude).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">results</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">results</span>
+    <span class="k">return</span> <span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">itemgetter</span><span class="p">(</span><span class="s1">'C0'</span><span class="p">))]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_brentq_xtol</span><span class="p">(</span><span class="n">with_air</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Absolute tolerance in log(c0) of the brentq searches. For paths through air the horizontal reach grows</span>
+<span class="sd">    steeply as p approaches n at the upper end point (a change of 1e-12 in p moves the ray by meters), so</span>
+<span class="sd">    these searches converge to machine precision.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="mf">1e-15</span> <span class="k">if</span> <span class="n">with_air</span> <span class="k">else</span> <span class="mf">2e-12</span>
 
 
 <div class="viewcode-block" id="obj_delta_y_sqr">
@@ -793,7 +885,7 @@
 
 <div class="viewcode-block" id="find_solutions">
 <a class="viewcode-back" href="../../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.solver.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.solver.find_solutions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">find_solutions</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span><span class="n">tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_solutions</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Find all valid ray tracing solutions between two points. Stable solutions over layer boundary with non-smooth n(z).</span>
 
@@ -963,8 +1055,7 @@
     <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">result_x</span> <span class="o">+</span> <span class="n">logc0_offset</span>
 
     <span class="k">if</span> <span class="n">with_air</span><span class="p">:</span>
-        <span class="n">c0cross_min</span> <span class="o">=</span> <span class="mf">1.0</span>
-        <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">c0cross_min</span> <span class="o">-</span> <span class="mf">1.</span><span class="o">/</span><span class="n">n_deep</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">))</span>
+        <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">_get_logc0_start_with_air</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">)</span>
 
     <span class="n">logc0_stop</span> <span class="o">=</span> <span class="mf">100.0</span>
 
@@ -992,7 +1083,7 @@
 
     <span class="k">if</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_start</span><span class="p">)</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_stop</span><span class="p">)):</span>
 
-        <span class="n">result2</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">y2</span><span class="p">,</span><span class="n">z2</span><span class="p">,</span><span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span><span class="n">downgoing</span><span class="p">,</span><span class="n">with_air</span><span class="p">))</span>
+        <span class="n">result2</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">),</span> <span class="n">xtol</span><span class="o">=</span><span class="n">_brentq_xtol</span><span class="p">(</span><span class="n">with_air</span><span class="p">))</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">result2</span><span class="p">,</span> <span class="n">logc0s</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">logc0_tol</span><span class="p">)):</span>
             <span class="n">c_0</span> <span class="o">=</span> <span class="n">get_c0_from_log</span><span class="p">(</span><span class="n">result2</span><span class="p">,</span><span class="n">n_deep</span><span class="p">)</span>
@@ -1037,7 +1128,7 @@
             <span class="p">)</span>
 
     <span class="k">if</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_start</span><span class="p">)</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_stop</span><span class="p">)):</span>
-        <span class="n">result3</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">y2</span><span class="p">,</span><span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span><span class="n">downgoing</span><span class="p">,</span><span class="n">with_air</span><span class="p">))</span>
+        <span class="n">result3</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">),</span> <span class="n">xtol</span><span class="o">=</span><span class="n">_brentq_xtol</span><span class="p">(</span><span class="n">with_air</span><span class="p">))</span>
 
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">result3</span><span class="p">,</span> <span class="n">logc0s</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">logc0_tol</span><span class="p">)):</span>
@@ -1058,17 +1149,18 @@
 
     
 
+    <span class="n">results</span> <span class="o">=</span> <span class="n">_remove_unphysical_solutions</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">)</span>
+
     <span class="k">if</span> <span class="n">with_air</span><span class="p">:</span>
-        <span class="c1"># Keep only the solution with the smallest C0</span>
-        <span class="n">results</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="s1">'C0'</span><span class="p">])</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">results</span><span class="p">]</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="n">_remove_rays_turning_in_air</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_keep_one_air_solution</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">itemgetter</span><span class="p">(</span><span class="s1">'type'</span><span class="p">,</span> <span class="s1">'C0'</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="find_solutions_bulk">
 <a class="viewcode-back" href="../../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.solver.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.solver.find_solutions_bulk">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">find_solutions_bulk</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span><span class="n">tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">find_solutions_bulk</span><span class="p">(</span><span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">tol</span><span class="o">=</span><span class="mf">1e-12</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Find all valid ray tracing solutions between two points. Optimized for points below ice with z1 close to z2.</span>
 
@@ -1252,8 +1344,7 @@
     <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">result_x</span> <span class="o">+</span> <span class="n">logc0_offset</span>
 
     <span class="k">if</span> <span class="n">with_air</span><span class="p">:</span>
-        <span class="n">c0cross_min</span> <span class="o">=</span> <span class="mf">1.0</span>
-        <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">c0cross_min</span> <span class="o">-</span> <span class="mf">1.</span><span class="o">/</span><span class="n">n_deep</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">))</span>
+        <span class="n">logc0_start</span> <span class="o">=</span> <span class="n">_get_logc0_start_with_air</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">)</span>
 
     <span class="n">logc0_stop</span> <span class="o">=</span> <span class="mf">100.0</span>
 
@@ -1273,7 +1364,7 @@
 
     <span class="k">if</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_start</span><span class="p">)</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_stop</span><span class="p">)):</span>
 
-        <span class="n">result2</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">y2</span><span class="p">,</span><span class="n">z2</span><span class="p">,</span><span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span><span class="n">downgoing</span><span class="p">,</span><span class="n">with_air</span><span class="p">))</span>
+        <span class="n">result2</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">),</span> <span class="n">xtol</span><span class="o">=</span><span class="n">_brentq_xtol</span><span class="p">(</span><span class="n">with_air</span><span class="p">))</span>
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">result2</span><span class="p">,</span> <span class="n">logc0s</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">logc0_tol</span><span class="p">)):</span>
             <span class="n">c_0</span> <span class="o">=</span> <span class="n">get_c0_from_log</span><span class="p">(</span><span class="n">result2</span><span class="p">,</span><span class="n">n_deep</span><span class="p">)</span>
@@ -1318,7 +1409,7 @@
             <span class="p">)</span>
 
     <span class="k">if</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_start</span><span class="p">)</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">delta_stop</span><span class="p">)):</span>
-        <span class="n">result3</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span><span class="n">z1</span><span class="p">,</span><span class="n">y2</span><span class="p">,</span><span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span><span class="n">downgoing</span><span class="p">,</span><span class="n">with_air</span><span class="p">))</span>
+        <span class="n">result3</span> <span class="o">=</span> <span class="n">optimize</span><span class="o">.</span><span class="n">brentq</span><span class="p">(</span><span class="n">obj_delta_y</span><span class="p">,</span> <span class="n">logc0_start</span><span class="p">,</span> <span class="n">logc0_stop</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">(</span><span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">n_deep</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">),</span> <span class="n">xtol</span><span class="o">=</span><span class="n">_brentq_xtol</span><span class="p">(</span><span class="n">with_air</span><span class="p">))</span>
 
 
         <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">result3</span><span class="p">,</span> <span class="n">logc0s</span><span class="p">,</span> <span class="n">rtol</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="n">logc0_tol</span><span class="p">)):</span>
@@ -1336,6 +1427,12 @@
                             <span class="s1">'D'</span> <span class="p">:</span> <span class="n">result3</span><span class="p">,</span>
                             <span class="s1">'x1'</span><span class="p">:</span> <span class="n">x1</span><span class="p">,</span>
                             <span class="s1">'flag'</span> <span class="p">:</span> <span class="mi">4</span><span class="p">})</span>
+
+    <span class="n">results</span> <span class="o">=</span> <span class="n">_remove_unphysical_solutions</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">with_air</span><span class="p">:</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="n">_remove_rays_turning_in_air</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">x2</span><span class="p">,</span> <span class="n">y1</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">y2</span><span class="p">,</span> <span class="n">z2</span><span class="p">,</span> <span class="n">layers</span><span class="p">,</span> <span class="n">downgoing</span><span class="p">,</span> <span class="n">with_air</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_keep_one_air_solution</span><span class="p">(</span><span class="n">results</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">itemgetter</span><span class="p">(</span><span class="s1">'type'</span><span class="p">,</span> <span class="s1">'C0'</span><span class="p">))</span></div>
 

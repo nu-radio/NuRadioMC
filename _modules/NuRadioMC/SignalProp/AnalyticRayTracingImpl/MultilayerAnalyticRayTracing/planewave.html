@@ -660,6 +660,41 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioMC.SignalProp.AnalyticRayTracingImpl._maybenumba</span><span class="w"> </span><span class="kn">import</span> <span class="n">njit</span>
 
 
+<div class="viewcode-block" id="get_vertical_travel_time">
+<a class="viewcode-back" href="../../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.planewave.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.planewave.get_vertical_travel_time">[docs]</a>
+<span class="nd">@njit</span><span class="p">(</span><span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_vertical_travel_time</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">layers</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Travel time of a vertical ray from depth ``z`` up to the surface (z = 0).</span>
+
+<span class="sd">    Integrates n(z) = n_ice - delta_n * exp(z / z_0) in closed form over each layer</span>
+<span class="sd">    between ``z`` and the surface. Used for p = 0, where the analytic ray tracer's</span>
+<span class="sd">    parameter c0 = 1 / p is undefined. The same layer integral is in</span>
+<span class="sd">    ``IceModelExpLayers.get_average_index_of_refraction``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    z : float</span>
+<span class="sd">        Depth of the receiver in meters (z &lt;= 0).</span>
+
+<span class="sd">    layers : tuple of np.ndarray</span>
+<span class="sd">        Layered refractive-index model as returned by</span>
+<span class="sd">        layers_to_arrays().</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    travel_time : float</span>
+<span class="sd">        Travel time from the receiver to the surface.</span>
+<span class="sd">    """</span>
+    <span class="n">z_min</span><span class="p">,</span> <span class="n">z_max</span><span class="p">,</span> <span class="n">n_ice</span><span class="p">,</span> <span class="n">delta_n</span><span class="p">,</span> <span class="n">z0</span> <span class="o">=</span> <span class="n">layers</span>
+    <span class="c1"># part of each layer between z and the surface (empty where hi &lt;= lo)</span>
+    <span class="n">lo</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">z_min</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
+    <span class="n">hi</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">z_max</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">optical_path</span> <span class="o">=</span> <span class="n">n_ice</span> <span class="o">*</span> <span class="p">(</span><span class="n">hi</span> <span class="o">-</span> <span class="n">lo</span><span class="p">)</span> <span class="o">-</span> <span class="n">delta_n</span> <span class="o">*</span> <span class="n">z0</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">hi</span> <span class="o">/</span> <span class="n">z0</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">lo</span> <span class="o">/</span> <span class="n">z0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">hi</span> <span class="o">&gt;</span> <span class="n">lo</span><span class="p">,</span> <span class="n">optical_path</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span> <span class="o">/</span> <span class="n">constants</span><span class="o">.</span><span class="n">c</span></div>
+
+
+
 <div class="viewcode-block" id="get_inice_quantities">
 <a class="viewcode-back" href="../../../../../NuRadioMC/apidoc/NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.planewave.html#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.planewave.get_inice_quantities">[docs]</a>
 <span class="nd">@njit</span><span class="p">(</span><span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -680,8 +715,9 @@
 <span class="sd">        ray tracing is performed in a 2D plane.</span>
 
 <span class="sd">    theta_air : float</span>
-<span class="sd">        Zenith angle of the incoming ray in air in radians.</span>
-<span class="sd">        Defined with respect to the surface normal.</span>
+<span class="sd">        Zenith angle of the incoming ray in air in radians, at the surface.</span>
+<span class="sd">        Defined with respect to the surface normal</span>
+<span class="sd">        (see `get_time_difference_plane_wave_analytic`).</span>
 
 <span class="sd">    layers : tuple of np.ndarray</span>
 <span class="sd">        Layered refractive-index model as returned by</span>
@@ -708,6 +744,10 @@
     <span class="n">n_air</span> <span class="o">=</span> <span class="n">get_n_1D</span><span class="p">(</span><span class="mf">0.0001</span><span class="p">,</span> <span class="n">layers</span><span class="p">)</span>
 
     <span class="n">p</span> <span class="o">=</span> <span class="n">n_air</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">theta_air</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="c1"># vertical ray: no horizontal offset, and c0 = 1 / p is undefined</span>
+        <span class="k">return</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">get_vertical_travel_time</span><span class="p">(</span><span class="n">pos</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">layers</span><span class="p">)</span>
+
     <span class="n">c0</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">p</span>
 
     <span class="n">x1</span> <span class="o">=</span> <span class="p">(</span><span class="n">pos</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span><span class="n">pos</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
@@ -738,6 +778,11 @@
 
 <span class="sd">    The in-ice propagation is evaluated analytically using the multilayer</span>
 <span class="sd">    ray tracer. The nuradio angle convention is used: 0deg east, 90deg north, 180 deg west, 270deg south</span>
+
+<span class="sd">    The zenith angle is the direction of the wave at the surface, where the air has the index</span>
+<span class="sd">    n_air of the model's air layer: the ray parameter is p = n_air * sin(theta_air). A wave</span>
+<span class="sd">    from far above (n = 1) has p &lt;= 1, i.e. sin(theta_air) &lt;= 1 / n_air; larger zenith angles</span>
+<span class="sd">    belong to waves that are refracted within the air (p &gt; 1 is still computed).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -820,7 +865,7 @@
     <span class="n">delta_L_air</span> <span class="o">=</span> <span class="n">surface_shift</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">theta_air</span><span class="p">)</span>
 
     <span class="c1"># convert to travel time</span>
-    <span class="n">delta_t_air</span> <span class="o">=</span> <span class="n">n_air</span> <span class="o">*</span> <span class="n">delta_L_air</span><span class="o">*</span><span class="n">units</span><span class="o">.</span><span class="n">m</span> <span class="o">/</span> <span class="n">constants</span><span class="o">.</span><span class="n">c</span>
+    <span class="n">delta_t_air</span> <span class="o">=</span> <span class="n">n_air</span> <span class="o">*</span> <span class="n">delta_L_air</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">m</span> <span class="o">/</span> <span class="n">constants</span><span class="o">.</span><span class="n">c</span>
 
     <span class="c1"># total relative arrival time</span>
     <span class="n">delta_t</span> <span class="o">=</span> <span class="p">(</span><span class="n">t1</span> <span class="o">-</span> <span class="n">t2</span><span class="p">)</span> <span class="o">+</span> <span class="n">delta_t_air</span>

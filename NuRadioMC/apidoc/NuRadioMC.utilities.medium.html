@@ -3258,7 +3258,7 @@ Combination of firn layer (settling and freezing of snow in shallow ice) and bub
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_firn_layered.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_firn_layered.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3306,7 +3306,7 @@ Combination of firn layer (settling and freezing of snow in shallow ice) and bub
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_firn_layered.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_firn_layered.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_firn_layered.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3342,7 +3342,7 @@ Combination of firn layer (settling and freezing of snow in shallow ice) and bub
 
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel">
-<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_firn_layered.from_IceModel" title="Link to this definition"></a></dt>
 <dd><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p>
 <p>This is mostly useful to e.g. test / use the additional functionality
 available in the multi-layer analytic raytracer instead of the single-layer
@@ -3351,6 +3351,8 @@ raytracer.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
 <dt><strong>ice_model</strong><span class="classifier"><em class="xref py py-obj">IceModelSimple</em></span></dt><dd><p>An <em class="xref py py-obj">IceModelSimple</em> instance to convert to a multi-layered ice model</p>
+</dd>
+<dt><strong>n_air_surface, air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Air layer above the ice, see <em class="xref py py-obj">exponential_air_layer</em>.</p>
 </dd>
 </dl>
 </dd>
@@ -3549,7 +3551,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_3exp_density.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_3exp_density.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3591,6 +3593,11 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 </dd>
 <dt><strong>zs</strong><span class="classifier">list of float</span></dt><dd><p>Depth of transition between layers, starting at the bottom</p>
 </dd>
+<dt><strong>n_air_surface</strong><span class="classifier">float</span></dt><dd><p>Refractive index of the air at the surface, see <em class="xref py py-obj">exponential_air_layer</em>.
+Default: 1.00027 (US standard atmosphere at sea level)</p>
+</dd>
+<dt><strong>air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Scale height of the air refractivity. Default: 8 km</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Attributes<span class="colon">:</span></dt>
@@ -3610,7 +3617,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_3exp_density.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_density.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_3exp_density.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3653,7 +3660,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel">
-<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_3exp_density.from_IceModel" title="Link to this definition"></a></dt>
 <dd><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p>
 <p>This is mostly useful to e.g. test / use the additional functionality
 available in the multi-layer analytic raytracer instead of the single-layer
@@ -3662,6 +3669,8 @@ raytracer.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
 <dt><strong>ice_model</strong><span class="classifier"><em class="xref py py-obj">IceModelSimple</em></span></dt><dd><p>An <em class="xref py py-obj">IceModelSimple</em> instance to convert to a multi-layered ice model</p>
+</dd>
+<dt><strong>n_air_surface, air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Air layer above the ice, see <em class="xref py py-obj">exponential_air_layer</em>.</p>
 </dd>
 </dl>
 </dd>
@@ -3866,7 +3875,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3908,6 +3917,11 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 </dd>
 <dt><strong>zs</strong><span class="classifier">list of float</span></dt><dd><p>Depth of transition between layers, starting at the bottom</p>
 </dd>
+<dt><strong>n_air_surface</strong><span class="classifier">float</span></dt><dd><p>Refractive index of the air at the surface, see <em class="xref py py-obj">exponential_air_layer</em>.
+Default: 1.00027 (US standard atmosphere at sea level)</p>
+</dd>
+<dt><strong>air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Scale height of the air refractivity. Default: 8 km</p>
+</dd>
 </dl>
 </dd>
 <dt class="field-even">Attributes<span class="colon">:</span></dt>
@@ -3927,7 +3941,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.add_reflective_bottom" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.add_reflective_bottom"><code class="xref py py-obj docutils literal notranslate"><span class="pre">add_reflective_bottom</span></code></a>(refl_z, refl_coef, ...)</p></td>
 <td><p>Reflective layers not currently implemented in IceModelExpLayers</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_IceModel</span></code></a>(ice_model[, n_air_surface, ...])</p></td>
 <td><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.get_average_index_of_refraction" title="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.get_average_index_of_refraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_average_index_of_refraction</span></code></a>(position1, ...)</p></td>
@@ -3970,7 +3984,7 @@ firn layer (settling and freezing of snow in shallow ice) and bubbly ice.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel">
-<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="Link to this definition"></a></dt>
+<em class="property"><span class="pre">classmethod</span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">from_IceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ice_model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="NuRadioMC.utilities.medium_base.html#NuRadioMC.utilities.medium_base.IceModelSimple" title="NuRadioMC.utilities.medium_base.IceModelSimple"><span class="pre">IceModelSimple</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_air_surface</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.00027</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">air_scale_height</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8000.0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#NuRadioMC.utilities.medium.greenland_3exp_timing_2025.from_IceModel" title="Link to this definition"></a></dt>
 <dd><p>Create a multi-layered <em class="xref py py-obj">IceModelExpLayers</em> from a single-layer <em class="xref py py-obj">IceModelSimple</em>.</p>
 <p>This is mostly useful to e.g. test / use the additional functionality
 available in the multi-layer analytic raytracer instead of the single-layer
@@ -3979,6 +3993,8 @@ raytracer.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
 <dt><strong>ice_model</strong><span class="classifier"><em class="xref py py-obj">IceModelSimple</em></span></dt><dd><p>An <em class="xref py py-obj">IceModelSimple</em> instance to convert to a multi-layered ice model</p>
+</dd>
+<dt><strong>n_air_surface, air_scale_height</strong><span class="classifier">float</span></dt><dd><p>Air layer above the ice, see <em class="xref py py-obj">exponential_air_layer</em>.</p>
 </dd>
 </dl>
 </dd>

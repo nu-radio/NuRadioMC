@@ -1173,6 +1173,18 @@
         <span class="p">)</span></div>
 
 
+<span class="c1"># Air above Summit Station, Greenland (3216 m a.s.l.), for the Greenland models with an air layer:</span>
+<span class="c1"># n(z) = 1 + 2.14e-4 * exp(-z / 9 km), z above the snow surface.</span>
+<span class="c1"># Refractivity N = (n - 1) * 1e6 = 77.6 P / T + 3.732e5 e / T^2 (ITU-R P.453; P, e in hPa, T in K), evaluated on the</span>
+<span class="c1"># NOAA GML Summit hourly meteorology 2008-2026 (https://gml.noaa.gov/aftp/data/meteorology/in-situ/sum/), April to</span>
+<span class="c1"># October (the RNO-G data-taking season): mean P = 672.6 hPa, T(2 m) = -21.0 C, water-vapour term 6.8 (from the</span>
+<span class="c1"># relative humidity) -&gt; N = 213.9 (5-95%: 205.6-223.5; monthly means 212-217).</span>
+<span class="c1"># Scale height of the air density for the mean T and a lapse rate of 6.5 K/km: T / (g / R_d - 6.5 K/km) = 9.1 km</span>
+<span class="c1"># (isothermal: 7.4 km). The US standard atmosphere at sea level would give n - 1 = 2.7e-4.</span>
+<span class="n">N_AIR_SUMMIT</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="mf">2.14e-4</span>
+<span class="n">AIR_SCALE_HEIGHT_SUMMIT</span> <span class="o">=</span> <span class="mi">9</span> <span class="o">*</span> <span class="n">units</span><span class="o">.</span><span class="n">km</span>
+
+
 <div class="viewcode-block" id="greenland_3exp_density">
 <a class="viewcode-back" href="../../../NuRadioMC/apidoc/NuRadioMC.utilities.medium.html#NuRadioMC.utilities.medium.greenland_3exp_density">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">greenland_3exp_density</span><span class="p">(</span><span class="n">medium_base</span><span class="o">.</span><span class="n">IceModelContinuousExpLayers</span><span class="p">):</span>
@@ -1189,7 +1201,9 @@
             <span class="n">nN</span> <span class="o">=</span> <span class="mf">1.778</span><span class="p">,</span>
             <span class="n">delta_nN</span> <span class="o">=</span> <span class="mf">1.120</span><span class="p">,</span>
             <span class="n">ls</span> <span class="o">=</span> <span class="p">[</span><span class="mf">28.606</span><span class="p">,</span> <span class="mf">73.728</span><span class="p">,</span> <span class="mf">8.848</span><span class="p">],</span>
-            <span class="n">zs</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">80.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">14.9</span><span class="p">]</span>
+            <span class="n">zs</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">80.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">14.9</span><span class="p">],</span>
+            <span class="n">n_air_surface</span> <span class="o">=</span> <span class="n">N_AIR_SUMMIT</span><span class="p">,</span>
+            <span class="n">air_scale_height</span> <span class="o">=</span> <span class="n">AIR_SCALE_HEIGHT_SUMMIT</span>
         <span class="p">)</span></div>
 
 
@@ -1210,7 +1224,9 @@
             <span class="n">nN</span> <span class="o">=</span> <span class="mf">1.778</span><span class="p">,</span>
             <span class="n">delta_nN</span> <span class="o">=</span> <span class="mf">1.0659</span><span class="p">,</span>
             <span class="n">ls</span> <span class="o">=</span> <span class="p">[</span><span class="mf">29.3437</span><span class="p">,</span> <span class="mf">62.2818</span><span class="p">,</span> <span class="mf">15.88</span><span class="p">],</span>
-            <span class="n">zs</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">80.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">14.9</span><span class="p">]</span>
+            <span class="n">zs</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mf">80.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">14.9</span><span class="p">],</span>
+            <span class="n">n_air_surface</span> <span class="o">=</span> <span class="n">N_AIR_SUMMIT</span><span class="p">,</span>
+            <span class="n">air_scale_height</span> <span class="o">=</span> <span class="n">AIR_SCALE_HEIGHT_SUMMIT</span>
         <span class="p">)</span></div>
 
 </pre></div>

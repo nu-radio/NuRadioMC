@@ -657,6 +657,24 @@
              
   <section id="module-NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions">
 <span id="nuradiomc-signalprop-analyticraytracingimpl-multilayeranalyticraytracing-corefunctions-module"></span><h1>NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions module<a class="headerlink" href="#module-NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions" title="Link to this heading"></a></h1>
+<p>Core functions of the multilayer analytic ray tracer: ray paths y(z) through layers with an exponential index
+of refraction n(z) = n_ice - delta_n * exp(z / z0).</p>
+<p>Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:</p>
+<ul class="simple">
+<li><p>Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; <a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analytic_F</span></code></a>, turning point): gamma = delta_n exp(z / z0)
+(Eq. C.14), b = 2 n_ice, c = n_ice^2 - C0^-2; the code calls the square-root argument
+root = gamma^2 - b gamma + c = n(z)^2 - C0^-2.</p></li>
+<li><p>Path length and travel time (Eq. C.48-C.51, Appendix C.5; <code class="docutils literal notranslate"><span class="pre">getrayparameters</span></code>):
+beta = n(z) sin(theta) = 1 / C0, alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2,
+l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z)), l2 = n(z) + sqrt(gamma(z)).</p></li>
+</ul>
+<p>So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. beta = 1 / C0:
+dz/dy = sqrt(C0^2 n^2 - 1) (Eq. C.12) gives n sin(theta) = 1 / C0, with theta measured from the vertical,
+the constant of Snell’s law (Eq. C.39). In Appendix C.5 the paper also uses z0 for the start depth and c for
+the speed of light; in the code z0 is always the scale height.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.layers_to_arrays">
 <span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.</span></span><span class="sig-name descname"><span class="pre">layers_to_arrays</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">layers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.html#layers_to_arrays"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.layers_to_arrays" title="Link to this definition"></a></dt>
@@ -742,6 +760,65 @@ Python dictionaries. This helper function performs that conversion.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.use_no_log_forms">
+<span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.</span></span><span class="sig-name descname"><span class="pre">use_no_log_forms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">c</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.html#use_no_log_forms"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.use_no_log_forms" title="Link to this definition"></a></dt>
+<dd><p>Whether a layer with c = n_ice^2 - beta^2 uses <a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inverse_root_integral_no_log</span></code></a> (see <code class="docutils literal notranslate"><span class="pre">C_EPS</span></code>).</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log">
+<span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.</span></span><span class="sig-name descname"><span class="pre">inverse_root_integral_no_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_ice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta_n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.html#inverse_root_integral_no_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log" title="Link to this definition"></a></dt>
+<dd><p>Antiderivative J0(z) of 1 / sqrt(n(z)^2 - beta^2) for n(z) = n_ice - delta_n * exp(z / z0), where the
+logarithmic closed forms fail (see <a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.use_no_log_forms" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.use_no_log_forms"><code class="xref py py-obj docutils literal notranslate"><span class="pre">use_no_log_forms</span></code></a>).</p>
+<p>Notation as in <a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analytic_F</span></code></a> (see <code class="docutils literal notranslate"><span class="pre">C_EPS</span></code>): c = n_ice^2 - beta^2, gamma = delta_n exp(z / z0) and
+root = n^2 - beta^2 = gamma^2 - b gamma + c. In an air layer, whose index tends to n_ice = 1 far above the
+surface, c &lt;= 0 holds for rays with beta &gt;= 1. These rays exist where n(z) &gt; beta, i.e. near the surface,
+where n(z) &gt; 1:</p>
+<ul class="simple">
+<li><p>c &lt; 0: J0 = z0 / sqrt(-c) * arcsin((n_ice n - beta^2) / (abs(gamma) beta))</p></li>
+<li><p>c = 0: J0 = z0 sqrt(root) / (n_ice gamma)</p></li>
+</ul>
+<p>The path length and the travel time follow from J0:
+int n / sqrt(root) dz = n_ice J0 + z0 log(n + sqrt(root)) and
+int n^2 / sqrt(root) dz = n_ice^2 J0 + z0 (sqrt(root) + n_ice log(n + sqrt(root))).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>z</strong><span class="classifier">float</span></dt><dd><p>Depth coordinate.</p>
+</dd>
+<dt><strong>beta</strong><span class="classifier">float</span></dt><dd><p>Ray parameter beta = 1 / c0.</p>
+</dd>
+<dt><strong>n_ice, delta_n, z0</strong><span class="classifier">float</span></dt><dd><p>Layer parameters.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>float</dt><dd><p>J0(z), defined up to a constant.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.path_integrals_no_log">
+<span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.</span></span><span class="sig-name descname"><span class="pre">path_integrals_no_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">beta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_ice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta_n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.html#path_integrals_no_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.path_integrals_no_log" title="Link to this definition"></a></dt>
+<dd><p>Antiderivatives of ds/dz = n / sqrt(n^2 - beta^2) and of the optical path n^2 / sqrt(n^2 - beta^2)
+where the logarithmic closed forms fail, see <a class="reference internal" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log" title="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.inverse_root_integral_no_log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">inverse_root_integral_no_log</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>s</strong><span class="classifier">float</span></dt><dd><p>Path length antiderivative.</p>
+</dd>
+<dt><strong>optical_path</strong><span class="classifier">float</span></dt><dd><p>Antiderivative of n ds; the travel time is its difference divided by the speed of light.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F">
 <span class="sig-prename descclassname"><span class="pre">NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.</span></span><span class="sig-name descname"><span class="pre">analytic_F</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">z</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">n_ice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">delta_n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">z0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/NuRadioMC/SignalProp/AnalyticRayTracingImpl/MultilayerAnalyticRayTracing/corefunctions.html#analytic_F"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions.analytic_F" title="Link to this definition"></a></dt>
 <dd><p>Evaluate the analytic ray integral F(z) for an exponential index profile.</p>
@@ -750,6 +827,8 @@ ray displacement in a medium with exponential refractive index</p>
 <blockquote>
 <div><p>n(z) = n_ice - delta_n * exp(z / z0)</p>
 </div></blockquote>
+<p>F(z) is Eq. 10 (= Eq. C.17) of the NuRadioMC paper without the offset C1, in its notation
+(gamma = delta_n exp(z / z0), b = 2 n_ice, c = n_ice^2 - c0^-2; see the module docstring).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
