@@ -658,7 +658,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">NuRadioReco.utilities.metaclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">Singleton</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">six</span>
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">numba</span><span class="w"> </span><span class="kn">import</span> <span class="n">jit</span><span class="p">,</span> <span class="n">config</span> <span class="k">as</span> <span class="n">numba_config</span>
     <span class="n">numba_available</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">numba_config</span><span class="o">.</span><span class="n">DISABLE_JIT</span>  <span class="c1"># NUMBA_DISABLE_JIT turns jit into a no-op</span>
@@ -979,8 +978,7 @@
 
 <div class="viewcode-block" id="ARZ">
 <a class="viewcode-back" href="../../../../NuRadioMC/apidoc/NuRadioMC.SignalGen.ARZ.ARZ.html#NuRadioMC.SignalGen.ARZ.ARZ.ARZ">[docs]</a>
-<span class="nd">@six</span><span class="o">.</span><span class="n">add_metaclass</span><span class="p">(</span><span class="n">Singleton</span><span class="p">)</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ARZ</span><span class="p">(</span><span class="nb">object</span><span class="p">):</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ARZ</span><span class="p">(</span><span class="n">metaclass</span><span class="o">=</span><span class="n">Singleton</span><span class="p">):</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1234</span><span class="p">,</span> <span class="n">interp_factor</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">interp_factor2</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">library</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">arz_version</span><span class="o">=</span><span class="s1">'ARZ2020'</span><span class="p">,</span> <span class="n">use_numba</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
