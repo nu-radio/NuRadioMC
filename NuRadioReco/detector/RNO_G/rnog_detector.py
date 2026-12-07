@@ -995,9 +995,6 @@ class Detector():
 
         model_spec = self.__buffered_stations[station_id]["ice_model"]
 
-        print("ice model")
-        print(model_spec)
-
         import importlib
         module = importlib.import_module("NuRadioMC.utilities.medium_base")
         class_ = getattr(module, model_spec["type"])
