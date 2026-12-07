@@ -12,6 +12,7 @@ NUMBA_DISABLE_JIT=1 python3 T12test_air_to_ice.py  # numba-compiled code is invi
 rm -r raytracing_output  # written by T09
 python3 T12test_lazy_debug_logging.py
 python3 test_set_medium.py
+python3 T12test_rust_raytracer.py
 
 cd ../../examples/SignalProp
 python3 example_3d.py

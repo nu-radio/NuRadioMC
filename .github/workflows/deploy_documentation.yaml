@@ -24,10 +24,8 @@ jobs:
       - name: Install dependencies
         timeout-minutes: 20
         run: |
-          sudo apt-get install libgsl-dev
           python -m pip install --upgrade pip
           pip install flake8 pytest
-          export GSLDIR=$(gsl-config --prefix)
           pip install -e .[dev,proposal,cr_interpolator]
           export PYTHONPATH=$PWD:$PYTHONPATH
           echo $PYTHONPATH

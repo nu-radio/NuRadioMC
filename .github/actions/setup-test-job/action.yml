@@ -1,5 +1,5 @@
 name: 'Setup Test Job'
-description: 'Checkout repo, install GSL, set up Python environment, and restore CI test data cache'
+description: 'Checkout repo, set up Python environment, build the Rust ray tracer, and restore CI test data cache'
 
 inputs:
   python-version:
@@ -15,14 +15,17 @@ runs:
         curl -4 https://api.ipify.org
         echo
 
-    - name: Setup GSL
-      uses: ./.github/actions/setup-gsl
-
     - name: Setup Python Environment
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ inputs.python-version }}
         cache-key: ${{ runner.os }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
+
+    - name: Build the Rust ray tracer
+      shell: bash
+      # rustup and cargo are preinstalled on the GitHub runners; built here once instead of on-the-fly in a test
+      run: |
+        NuRadioMC/SignalProp/AnalyticRayTracingImpl/install.sh
 
     - name: Cache CI Data
       uses: ./.github/actions/cache-ci-data

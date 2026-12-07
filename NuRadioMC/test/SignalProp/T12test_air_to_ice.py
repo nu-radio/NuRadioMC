@@ -6,7 +6,7 @@ Air-to-ice propagation with the analytic ray tracers, compared with numerical in
 - plane-wave time differences, incl. a vertical plane wave (zenith 0)
 - travel times from emitters in air to receivers in ice (multilayer ray tracer)
 - geometries without support: beyond the direct reach, plane wave with a receiver above the surface
-- the single-layer ray tracer (fixed n = 1 in air): numba and python backends, the C++ backend raises; focusing and
+- the single-layer ray tracer (fixed n = 1 in air): numba and python backends, the compiled (Rust) backend raises; focusing and
   fresnel coefficients against reference values
 
 Runs as a script (all tests) or with pytest.
@@ -175,7 +175,7 @@ def test_single_layer_air_to_ice():
 
 
 def test_single_layer_cpp_raises():
-    """The C++ backend has no air propagation."""
+    """The compiled (Rust) backend has no air propagation."""
     if not single_layer_analytic_raytracer.cpp_available:
         return
     r = ray.ray_tracing(ice_simple, use_cpp=True)

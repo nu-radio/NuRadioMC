@@ -33,7 +33,7 @@ results_A_cpp = np.zeros((n_events, 2, n_freqs))
 t_start = time.time()
 ff = np.linspace(0, 500*units.MHz, n_freqs)
 # tt = 0
-r = ray.ray_tracing(ice)
+r = ray.ray_tracing(ice, use_cpp=True)  # the compiled (Rust, formerly C++) implementation
 for iX, x in enumerate(points):
 #     t_start2 = time.time()
     r.set_start_and_end_point(x, x_receiver, )
@@ -44,7 +44,7 @@ for iX, x in enumerate(points):
             results_C0s_cpp[iX, iS] = r.get_results()[iS]['C0']
             results_A_cpp[iX, iS] = r.get_attenuation(iS, ff)
 t_cpp = time.time() - t_start
-print("CPP time = {:.1f} seconds = {:.2f}ms/event".format(t_cpp, 1000. * t_cpp / n_events))
+print("Rust time = {:.1f} seconds = {:.2f}ms/event".format(t_cpp, 1000. * t_cpp / n_events))
 # print("CPP time = {:.1f} seconds = {:.2f}ms/event".format(tt, 1000. * tt / n_events))
 
 

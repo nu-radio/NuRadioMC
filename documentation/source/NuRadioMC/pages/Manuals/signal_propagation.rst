@@ -65,32 +65,18 @@ where y is the horizontal coordinate, :math:`\gamma = \Delta_n \exp(z/z_0)`, :ma
 
 The ray path can be expressed in closed form, as well as the travel time and the path length. However, the calculation of the frequency-dependent attenuation length must be done numerically.
 
-GSL speed-boost
-^^^^^^^^^^^^^^^
-A C++ version of the ray tracer exists, which can be called from Python, and is significantly faster. It needs the
-:ref:`GSL library <Introduction/pages/installation:Not pip-installable packages>` and has to be compiled on the user's
-system. NuRadioMC does this automatically, by running ``SignalProp/AnalyticRayTracingImpl/install.sh`` with the running
-Python, whenever importing the ray tracer finds no build of that Python version that loads; if compiling fails, it falls
-back to the Python implementation.
-
-To build it by hand, run ``install.sh`` with ``python`` from the environment to build for. It sets ``$GSLDIR`` (the GSL
-installation directory) from ``gsl-config --prefix`` if it is not defined. Alternatively, run the following in
-the ``SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` folder (``setup.py`` needs ``$GSLDIR``):
+Compiled (Rust) speed-boost
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+A compiled version of the ray tracer exists, written in Rust (it replaces the former C++ version and gives the same results), which is called from Python and is significantly faster. It needs to be compiled on the user's system, which is attempted automatically if this is not already the case. This requires a :ref:`Rust toolchain <Introduction/pages/installation:Not pip-installable packages>`. The user can also compile it by hand:
 
   .. code-block:: bash
 
-    export GSLDIR=$(gsl-config --prefix)
-    python setup.py build_ext --inplace
+    NuRadioMC/SignalProp/AnalyticRayTracingImpl/install.sh
 
-On Linux, if GSL is not installed in a system library directory, add ``$GSLDIR/lib`` to ``LD_LIBRARY_PATH``: the build
-does not record where GSL is, so otherwise it fails to load, and NuRadioMC recompiles it at every start and falls back to
-the Python implementation.
+NuRadioMC runs ``SignalProp/AnalyticRayTracingImpl/install.sh`` with the running Python whenever importing the ray tracer finds no build that loads. The build is one module (``_raytracing_rust.abi3.so``) for all Python versions from 3.7 on, so several Python versions can share one checkout.
 
-The build is specific to one Python version: each version gets its own ``wrapper.cpython-<version>-<platform>.so``, and a build
-(manual or automatic) replaces only that of the version it builds for, so several Python versions can share one checkout.
-``install.sh --clean-all`` first removes the builds of all Python versions.
-
-The C++ analytic ray tracer can also be used standalone, using the ``Makefile`` included. For instructions, please refer to the ``README`` included in the ``NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` directory.
+The python implementation is used if the compiled version is not available, or with ``use_cpp=False`` (the argument keeps its name from the C++ version).
+For details see the ``README`` in ``NuRadioMC/SignalProp/AnalyticRayTracingImpl/RustAnalyticRayTracing``.
 
 RadioPropa numerical ray tracer (in development)
 _________________________________________________

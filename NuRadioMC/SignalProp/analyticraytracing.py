@@ -3,8 +3,8 @@ Wrapper for different implementations of a 2D analytic ray tracer to get ray tra
 The 2D ray tracer is chosen depending on the provided ice model and can either be the single layer analytic raytracer (when IceModelSimple is given)
 or the new multilayer version of it (when a medium of type IceModelExpLayers is used).
 Implementations for the single layer 2D ray tracer include a
-CPP version, a python version with numba and a python version without numba, the multilayer version is currently limited to either python with numba and python without numba.
-The CPP version is the default if available, otherwise the python version with numba is used if available,
+compiled (Rust) version, a python version with numba and a python version without numba, the multilayer version is currently limited to either python with numba and python without numba.
+The compiled version is the default if available, otherwise the python version with numba is used if available,
 otherwise the python version without numba is used.
 
 Implementations are in NuRadioMC/SignalProp/AnalyticRayTracing/
@@ -88,13 +88,13 @@ class ray_tracing(ray_tracing_base):
             Additional arguments which are passed to ray_tracing_2D
 
         use_cpp: bool (default: None)
-            If True, use the CPP implementation of the ray tracer; if explicitly set to True but
-            the CPP version is not available, a RuntimeError is raised.
-            If None, the CPP version is used whenever it is available.
+            If True, use the compiled implementation of the ray tracer (Rust, C++ before); if explicitly
+            set to True but the compiled version is not available, a RuntimeError is raised.
+            If None, the compiled version is used whenever it is available.
 
         compile_numba: bool (default: None)
             If True, numba-compile the standalone python functions used as a fallback when not
-            using the CPP backend. Only relevant if `use_cpp` is (or resolves to) False.
+            using the compiled backend. Only relevant if `use_cpp` is (or resolves to) False.
             If None, numba is used whenever it is available.
         """
         self.__logger = logging.getLogger('NuRadioMC.ray_tracing')

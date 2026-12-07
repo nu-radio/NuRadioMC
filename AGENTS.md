@@ -40,7 +40,7 @@ python documentation/make_docs.py                                     # build do
 | `NuRadioReco/eventbrowser/` | Dash web app to inspect `.nur` files |
 | `NuRadioMC/EvtGen/` | Neutrino/secondary event generation (`generator.py`, PROPOSAL interface) → input HDF5 |
 | `NuRadioMC/SignalGen/` | Askaryan emission (`askaryan.py`, `parametrizations.py`, `ARZ/`), emitters |
-| `NuRadioMC/SignalProp/` | Propagation: `analyticraytracing.py` (C++ backend by default, numba/python fallback), `radioproparaytracing.py` |
+| `NuRadioMC/SignalProp/` | Propagation: `analyticraytracing.py` (compiled Rust backend by default, numba/python fallback), `radioproparaytracing.py` |
 | `NuRadioMC/utilities/` | Ice models (`medium.py`), attenuation, cross sections, fluxes, `Veff.py`, HDF5 merge/split |
 | `NuRadioMC/simulation/` | `simulation.py` (end-to-end driver), `output_writer_hdf5.py`, `config_default.yaml` |
 | `*/examples/`, `*/test/` | Examples (also run in CI) and tests |
@@ -121,7 +121,7 @@ Manuals: `documentation/source/NuRadioMC/pages/Manuals/` (config, event generati
 ## Pitfalls
 
 - **Coverage does not see numba-compiled code** (`jit`/`njit`): such lines are reported as not covered even when tests run them. CI reruns the tests of numba code with `NUMBA_DISABLE_JIT=1` (plain python, traced); new numba code needs such a run (see "Test coverage" in `contributing.rst`).
-- **Ray tracing – 0 solutions can be physical**: shallow receivers far from the source lie in the shadow zone of the exponential firn profile. Cross-check the C++ backend against python (`use_cpp=False`) before calling it a bug.
+- **Ray tracing – 0 solutions can be physical**: shallow receivers far from the source lie in the shadow zone of the exponential firn profile. Cross-check the compiled (Rust) backend against python (`use_cpp=False`) before calling it a bug.
 - **Detector responses**: evaluate `Response` objects (e.g. `rnog_detector.Detector.get_signal_chain_response`) on the rfft grid from `fft.freqs(n, sampling_rate)`; arbitrary `linspace` grids break the time-domain windowing (or pass `window_response=False`).
 - **RNO-G database**: `rnog_detector.Detector(database_connection='RNOG_public')` needs network access to the MongoDB; an SSL/`ServerSelectionTimeoutError` is a network/firewall issue. The legacy `RNO_season_*.json` files are for `detector.Detector`, not `rnog_detector.Detector`.
 - **Always `det.update(astropy.time.Time(...))`** before querying a time-dependent detector.

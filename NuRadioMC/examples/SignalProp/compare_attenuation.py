@@ -13,7 +13,7 @@ import time
 
 """
 This script is meant to be used to compare the attenuation factor calculated with two different
-methods. For example with the python implementation and the C++ implementation of the analytic
+methods. For example with the python implementation and the compiled (Rust) implementation of the analytic
 raytracer (this is currently implemented but the script could be easily modified to compare other
 methods (for example comparing the optimization in the python implementation)).
 See the two function `calculate_attenuation_python_cpp` and `calculate_attenuation_python_opt`.

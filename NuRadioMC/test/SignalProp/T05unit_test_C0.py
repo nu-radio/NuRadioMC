@@ -69,8 +69,8 @@ for site in args.site:
     with open(reference_file, 'r') as fin:
         C0s_ref = np.array(json.load(fin))
 
-    # rtol is loosened from the numpy default (1e-7) because the C++ raytracer relies on GSL root
-    # finding, whose last-bit behavior differs slightly across platforms/GSL versions (observed
-    # relative differences up to ~1.4e-7 between macOS and the reference values).
+    # rtol is loosened from the numpy default (1e-7) because the root finding of the compiled raytracer
+    # (Rust, formerly C++ with GSL) turns last-bit differences across platforms (math library, FMA) into
+    # relative differences of C0 (observed up to ~1.4e-7 between macOS and the reference values).
     testing.assert_allclose(C0s, C0s_ref, rtol=1e-6, err_msg=f'C0 for site {site} differs from reference')
     print(f'C0 test for site {site} passed without issues')

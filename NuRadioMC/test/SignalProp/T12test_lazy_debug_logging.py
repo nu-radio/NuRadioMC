@@ -7,7 +7,7 @@ For several geometries (with and without solutions, reflections off the bottom),
 which return properties of the solutions or apply the propagation effects. It checks that
 
 * with debug logging disabled, no numpy array is converted to a string, i.e., debug messages are only
-  formatted if they are logged (formatting arrays took longer than the C++ ray tracing itself);
+  formatted if they are logged (formatting arrays took longer than the compiled ray tracing itself);
 * with debug logging enabled, every log message can be formatted (lazy ``%``-formatting fails only when
   the message is emitted, so a wrong format string would not be noticed otherwise).
 
@@ -33,8 +33,8 @@ CONFIGS = {
                           dict(use_cpp=False, compile_numba=True)),
 }
 if cpp_available:
-    CONFIGS["single layer, C++"] = (medium.southpole_2015, dict(use_cpp=True))
-    CONFIGS["single layer, C++, reflective bottom"] = (medium.mooresbay_simple, dict(use_cpp=True, n_reflections=1))
+    CONFIGS["single layer, Rust"] = (medium.southpole_2015, dict(use_cpp=True))
+    CONFIGS["single layer, Rust, reflective bottom"] = (medium.mooresbay_simple, dict(use_cpp=True, n_reflections=1))
 
 # (start, stop): direct and refracted solutions, start above the stop (swapped internally), deep and
 # shallow receivers (the latter can be in the shadow zone without solutions)

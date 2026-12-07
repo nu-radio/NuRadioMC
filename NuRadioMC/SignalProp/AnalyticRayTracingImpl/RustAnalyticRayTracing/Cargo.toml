@@ -1,0 +1,21 @@
+# Rust implementation of the analytic ray tracer (replaces the C++ implementation CPPAnalyticRayTracing).
+# Build with install.sh; the extension module is placed in AnalyticRayTracingImpl.
+[package]
+name = "raytracing_rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "_raytracing_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: one build works for all Python versions >= 3.7 (PyO3 0.29 and later need Python >= 3.8 resp. 3.9)
+pyo3 = { version = "0.28", features = ["extension-module", "abi3-py37"] }
+
+[build-dependencies]
+pyo3-build-config = "0.28"
+
+[profile.release]
+opt-level = 3

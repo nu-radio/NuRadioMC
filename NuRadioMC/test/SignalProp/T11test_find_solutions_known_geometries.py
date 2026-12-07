@@ -22,7 +22,7 @@ configs = {
         dict(use_cpp=False, compile_numba=True)),
 }
 if cpp_available:
-    configs["single layer, C++"] = (medium.southpole_2015(), dict(use_cpp=True))
+    configs["single layer, Rust"] = (medium.southpole_2015(), dict(use_cpp=True))
 
 for name, (ice, kwargs) in configs.items():
     r = ray.ray_tracing(ice, n_reflections=0, **kwargs)
