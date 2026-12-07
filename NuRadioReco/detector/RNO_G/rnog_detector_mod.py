@@ -1,5 +1,3 @@
-from NuRadioReco.detector.response import Response
-
 from NuRadioReco.detector.RNO_G.rnog_detector import \
     Detector, _keys_not_in_dict, _check_detector_time, _component_entry_to_response
 
