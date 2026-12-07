@@ -66,6 +66,49 @@ def _format_t(t, f="%Y-%m-%d %H:%M:%S"):
 
 
 def _component_entry_to_response(component_entry, station_id, channel_id, logger = None, log_level = logging.NOTSET):
+    """
+    Convert a single entry of a channel's signal chain into a `Response` object.
+
+    The entry is interpreted according to its ``collection``:
+
+    - ``gain_calibration``: a constant gain from ``gain_factor`` and ``gain_factor_unit``,
+      with zero time delay.
+    - ``time_delays``: a pure time delay from ``time_delay`` and ``time_delay_unit``,
+      represented by a constant gain of one.
+    - anything else (treated as a measured S21): amplitude and phase from ``mag``,
+      ``phase`` and ``y-axis_units``, tabulated at ``frequencies``. An optional
+      ``attenuator`` (in dB) is applied to the amplitude, and an optional ``time_delay``
+      (in ns) is stored with the response. If no time delay is present, a warning is
+      logged and a delay of zero is assumed.
+
+    A missing ``collection`` is added to the entry in place and treated as ``"default"``.
+    A missing ``weight`` defaults to 1.
+
+    Parameters
+    ----------
+    component_entry: dict
+        Signal-chain component entry as stored in the ``response_chain`` of a channel.
+
+    station_id: int
+        Station id the component belongs to, used for warning messages and the
+        `Response` bookkeeping.
+
+    channel_id: int
+        Channel id the component belongs to, used for warning messages and the
+        `Response` bookkeeping.
+
+    logger: `logging.Logger` or None
+        Logger used for warnings. If None, the ``NuRadioReco.RNOGDetector`` logger
+        is used. (Default: None)
+
+    log_level: int
+        Log level forwarded to the `Response` object. (Default: ``logging.NOTSET``)
+
+    Returns
+    -------
+    response: `Response`
+        Response object describing the component.
+    """
 
     if logger is None:
         logger = logging.getLogger("NuRadioReco.RNOGDetector")
