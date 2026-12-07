@@ -1,0 +1,22 @@
+# Rust implementation of the ARZ vector potential (NuRadioMC.SignalGen.ARZ.ARZ.get_vector_potential_rust).
+# Build with install.sh; the extension module is placed next to ARZ.py.
+[package]
+name = "arz_rust"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "_arz_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+# abi3: one build works for all Python versions >= 3.9 (PyO3 0.30 does not support Python 3.8)
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
+numpy = "0.30"
+
+[build-dependencies]
+pyo3-build-config = "0.30"
+
+[profile.release]
+opt-level = 3

@@ -13,6 +13,12 @@ try:
     numba_available = not numba_config.DISABLE_JIT  # NUMBA_DISABLE_JIT turns jit into a no-op
 except ImportError:
     numba_available = False
+try:
+    # optional Rust implementation of the vector potential, built with RustARZ/install.sh
+    from NuRadioMC.SignalGen.ARZ._arz_rust import _get_vector_potential_loops as get_vector_potential_rust
+    rust_available = True
+except ImportError:
+    rust_available = False
 
 if not hasattr(np, 'trapezoid'):
     # needed for compatibility with old numpy versions
@@ -527,7 +533,7 @@ def theta_to_thetaprime(theta, xmax, R):
 class ARZ(metaclass=Singleton):
 
     def __init__(self, seed=1234, interp_factor=1, interp_factor2=100, library=None,
-                 arz_version='ARZ2020', use_numba=True):
+                 arz_version='ARZ2020', use_numba=True, use_rust=True):
         self._random_generator = np.random.RandomState(seed)
         self._interp_factor = interp_factor
         self._interp_factor2 = interp_factor2
@@ -550,11 +556,17 @@ class ARZ(metaclass=Singleton):
             logger.warning('Numba implementation was requested, but Numba is unavailable (not installed or NUMBA_DISABLE_JIT is set). '
                            'Using Python implementation instead.')
             self._use_numba = False
+        # the Rust implementation (if built, see RustARZ/install.sh) takes precedence over numba
+        self._use_rust = use_rust and rust_available
+        if self._use_rust:
+            implementation = 'Rust'
+        else:
+            implementation = ['Python', 'Numba'][self._use_numba]
 
         logger.status(
             f"\n\tSetting seed to {seed}"
             f"\n\tLoading shower library from: {library}"
-            f"\n\tUsing {['Python', 'Numba'][self._use_numba]} implementation to calculate ARZ vector potentials"
+            f"\n\tUsing {implementation} implementation to calculate ARZ vector potentials"
             )
 
     def __check_and_get_library(self):
@@ -848,7 +860,14 @@ class ARZ(metaclass=Singleton):
                 msg = "showers of type {} are not implemented. Use 'HAD', 'EM'".format(shower_type)
                 logger.error(msg)
                 raise NotImplementedError(msg)
-            if self._use_numba:
+            if self._use_rust:
+                vp = get_vector_potential_rust(
+                    shower_energy, theta, N, dt, profile_depth, profile_ce,
+                    shower_type=shower_type, n_index=n_index, distance=R,
+                    interp_factor=self._interp_factor, interp_factor2=self._interp_factor2,
+                    shift_for_xmax=shift_for_xmax, **model_parameters, em_factor=em_factor
+                )
+            elif self._use_numba:
                 vp = get_vector_potential_numba(
                     shower_energy, theta, N, dt, profile_depth, profile_ce,
                     shower_type=shower_type, n_index=n_index, distance=R,

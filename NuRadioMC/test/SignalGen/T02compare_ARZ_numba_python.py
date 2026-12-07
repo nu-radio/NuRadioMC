@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-Compare the numba and the python implementation of the ARZ vector potential.
+Compare the numba and Rust implementations of the ARZ vector potential with the python implementation.
 
-``ARZ.get_vector_potential_numba`` is optimised for numba, ``ARZ.get_vector_potential`` is the
-vectorised python implementation (used without numba). Both have to agree up to floating point
-rounding for
+``ARZ.get_vector_potential_numba`` is optimised for numba, ``ARZ.get_vector_potential_rust`` is the
+optional Rust implementation (built with ``NuRadioMC/SignalGen/ARZ/RustARZ/install.sh``) and
+``ARZ.get_vector_potential`` is the vectorised python implementation (used without numba and Rust).
+Each available compiled implementation has to agree with the python implementation up to floating
+point rounding for
 
 * a grid of shower types, viewing angles over the full range of 0 to 180 deg (on, near and far
   off the Cherenkov angle), distances, trace lengths and interpolation settings;
@@ -30,13 +32,15 @@ from NuRadioMC.SignalGen.ARZ import ARZ
 #: ~2e-10 (also for the previous numba implementation, which compiled the python implementation).
 RTOL = 1e-8
 
+# label: (implementation, whether to test a reduced set of cases)
+implementations = {}
 if ARZ.numba_available:
-    loop_implementation = ARZ.get_vector_potential_numba
-    reduced = False
+    implementations["numba implementation"] = (ARZ.get_vector_potential_numba, False)
 else:
-    # numba disabled (NUMBA_DISABLE_JIT=1) or not installed: run the loop implementation as python
-    loop_implementation = ARZ._get_vector_potential_loops
-    reduced = True
+    # numba disabled (NUMBA_DISABLE_JIT=1) or not installed: run the loop implementation as python (slow)
+    implementations["loop implementation run as python (numba disabled)"] = (ARZ._get_vector_potential_loops, True)
+if ARZ.rust_available:
+    implementations["Rust implementation"] = (ARZ.get_vector_potential_rust, False)
 
 arz = ARZ.ARZ(arz_version='ARZ2020', seed=1)
 model_parameters = {
@@ -47,7 +51,7 @@ model_parameters = {
 }
 
 
-def compare(case):
+def compare(case, loop_implementation):
     """ Return None if both implementations agree, otherwise a description of the difference """
     library_type = case["shower_type"] if case["shower_type"] in model_parameters else "HAD"
     profile_depth, profile_ce = arz.get_shower_profile(case["energy"], library_type, case["iN"])
@@ -143,19 +147,23 @@ def unsupported_shower_type_cases():
                    shift_for_xmax=False, n_index=1.78, em_factor=1., expect_error=True)
 
 
-failures = []
-n_tested = 0
-random = random_cases(10, max_samples=256) if reduced else random_cases(300)
-for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis", on_axis_cases()),
-                    ("unsupported shower type", unsupported_shower_type_cases())]:
-    for case in cases:
-        n_tested += 1
-        difference = compare(case)
-        if difference is not None:
-            failures.append(f"{name}: {difference} for {case}")
+failed = False
+for label, (loop_implementation, reduced) in implementations.items():
+    failures = []
+    n_tested = 0
+    random = random_cases(10, max_samples=256) if reduced else random_cases(300)
+    for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis", on_axis_cases()),
+                        ("unsupported shower type", unsupported_shower_type_cases())]:
+        for case in cases:
+            n_tested += 1
+            difference = compare(case, loop_implementation)
+            if difference is not None:
+                failures.append(f"{name}: {difference} for {case}")
 
-if failures:
-    print(f"{len(failures)} of {n_tested} cases differ:\n\t" + "\n\t".join(failures[:30]))
+    if failures:
+        print(f"{label}: {len(failures)} of {n_tested} cases differ:\n\t" + "\n\t".join(failures[:30]))
+        failed = True
+    else:
+        print(f"{label} and python implementation agree in all {n_tested} cases (rtol = {RTOL}).")
+if failed:
     sys.exit(1)
-print(f"{'loop implementation run as python (numba disabled)' if reduced else 'numba implementation'} and "
-      f"python implementation agree in all {n_tested} cases (rtol = {RTOL}).")

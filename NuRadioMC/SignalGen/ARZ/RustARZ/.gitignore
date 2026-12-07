@@ -1,0 +1,3 @@
+target/
+# Cargo.lock is committed (reproducible builds), against *.lock in the top-level .gitignore
+!Cargo.lock
