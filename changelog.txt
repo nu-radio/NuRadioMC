@@ -56,8 +56,6 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
-- Fix `generate_eventlist_cylinder` with `write_events=False` crashing when events were generated in more than one
-  batch or with PROPOSAL secondaries.
 - The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) and of `IceModelExpLayers.from_IceModel`
   was upside down (n rose with height). It now falls from `n_air_surface` (new argument, default 1.00027) to 1 with
   scale height `air_scale_height` (default 8 km); the Greenland models use the air at Summit (`medium.N_AIR_SUMMIT`).
