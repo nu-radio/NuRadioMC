@@ -1597,7 +1597,7 @@ class Detector():
                     continue  # skip gain calibration, it has no time delay
 
                 weight = component_dic.get("weight", 1)
-                if key == "time_delay":
+                if key == "time_delays":
                     time_delay += weight * component_dic["time_delay"] * getattr(units, component_dic["time_delay_unit"])
                     continue
 
