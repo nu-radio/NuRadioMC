@@ -242,7 +242,7 @@ class UncertaintyAwareDetector():
                 "version": copy.deepcopy(det_data["version"]),
                 "periods": copy.deepcopy(det_data["periods"]),
                 "default_values": copy.deepcopy(det_data["default_values"]),
-                "additional_data": copy.deepcopy(det_data["additional_data"]),
+                "additional_data": copy.deepcopy(det_data.get("additional_data")),
                 "comment": copy.deepcopy(det_data["comment"])
             }
             return obj
