@@ -1,7 +1,27 @@
 import numpy as np 
 
 def get_rolling_zero_crossings(timestamp, ts, bin_size):
+    """
+    Get zero crossings of the rolling average of a set of glitch test statistic values.
 
+    Parameters
+    ----------
+    timestamps : list
+        List of associated timestamps
+    ts : list
+        Glitch TS values obtained from NuRadioReco.modules.RNO_G.channelGlitchDetector.py
+    bin_size : int
+        Bin size used to get rolling average
+    Returns
+    -------
+    zero_crossings : numpy.ndarray
+        Timestamps of zero crossings
+    rolling_timestamps : numpy.ndarray
+        Timestamps corresponding to the centers of the rolling windows.
+    rolling_avg : numpy.ndarray
+        Rolling average of glitch ts calculated with windows of size = "bin size"
+    -------
+    """
     timestamp = np.asarray(timestamp)
     ts = np.asarray(ts)
 
@@ -63,6 +83,52 @@ def find_transition_widths(
     zero_crossings,
     bin_size
 ):
+    
+    """
+    Find the widths and boundaries of transitions around zero crossings
+    using the derivative of the rolling average
+
+    Parameters
+    ----------
+    rolling_timestamps : array-like
+        Timestamps corresponding to the rolling-average values.
+    rolling_avg : array-like
+        Rolling-average of glitch test statistic
+    zero_crossings : array-like
+        Timestamps of zero crossings
+    bin_size : int
+        Bin size used to get rolling average
+    
+    Returns
+    -------
+    results : list of dict
+        Transition information for each zero crossing. Each dictionary
+        contains:
+            zero_crossing : float
+                Timestamp of the zero crossing.
+            peak_event : float
+                Timestamp at which the absolute derivative reaches its
+                maximum within the search window around zero crossing
+            peak_derivative : float
+                Derivative at the peak event.
+            threshold : float
+                RMS threshold calculated from the full derivative.
+            left_edge : float
+                Start timestamp of the transition.
+            right_edge : float
+                End timestamp of the transition.
+            width : float
+                Width of transition.
+            detected : bool
+                Whether the peak derivative exceeds the RMS threshold.
+
+    derivative : numpy.ndarray
+        Derivative of the rolling average with respect to timestamp.
+    threshold : float
+        RMS of the derivative, used as the threshold for identifying
+        significant transitions.
+    """
+
     rolling_timestamps = np.asarray(rolling_timestamps)
     rolling_avg = np.asarray(rolling_avg)
     zero_crossings = np.asarray(zero_crossings)
@@ -179,6 +245,29 @@ def classify_events(
     rolling_avg,
     results,
 ):
+    """
+    Classify timestamps as glitches, non-glitches, or transitions based on the
+    rolling average and identified transition regions.
+    
+    Parameters
+    ----------
+    timestamps : array-like
+        Associated timestamps to glitch test statistic
+    rolling_timestamps : array-like
+        Timestamps corresponding to the rolling-average values.
+    rolling_avg : array-like
+        Rolling-average of glitch test statistic
+    results : list of dict
+        Transition information returned by `find_transition_widths`.
+    
+    Returns
+    -------
+    classifications : dict
+        Dictionary mapping each timestamp to its classification:
+        "glitch", "non-glitch", or "transition".
+
+    """
+
     classifications = {}
     
     transition_mask = np.zeros(len(timestamps), dtype=bool)
@@ -294,21 +383,96 @@ def get_classifications(timestamps, ts):
 
 
 
-import pickle
+from NuRadioReco.detector.RNO_G import rnog_detector
+import logging
+import NuRadioReco.modules.io.RNO_G.readRNOGDataMattak
+import NuRadioReco.modules.RNO_G.channelBlockOffsetFitter
+import NuRadioReco.modules.RNO_G.glitchDetector
+from NuRadioReco.framework.parameters import (
+    channelParameters as chp, showerParameters as shp,
+    particleParameters as pap, generatorAttributes as gta, stationParameters as stp, channelParametersRNOG as chpr)
+from astropy.time import Time
 
-file = "/data/i3store/users/avijai/force_glitch_ts_all_1111_11_21/run683.pkl"
-with open(file, "rb") as f:
-    glitch_ts_all = pickle.load(f)
-    channel_id = 0
-    timestamps = []
-    ts = []
+def iso_to_unix(timestamp):
+    """
+    Convert an iso timestamp to a Unix timestamp.
 
-    for timestamp in sorted(glitch_ts_all):
-        if channel_id not in glitch_ts_all[timestamp]:
-            continue
-        value = glitch_ts_all[timestamp][channel_id]
-        timestamps.append(timestamp)
-        ts.append(value)
+    Parameters
+    ----------
+    timestamp : str
+        Timestamp in iso format (isot), interpreted as UTC.
 
-    classifications = get_classifications(timestamps, ts)
-    print(classifications)
+    Returns
+    -------
+    float
+        Unix timestamp.
+    """
+    return Time(timestamp, format="isot", scale="utc").unix
+
+def get_all_classfications(file, station_id):
+    """
+    Get glitch classifications for a single run
+    
+    Parameters
+    ----------
+    file : str
+        Path to the input RNO-G data
+    station_id : int
+        Station ID
+
+    Returns
+    -------
+    all_classifications : dict
+        Dictionary mapping channel IDs to their glitch classifications.
+        Each channel entry contains the output of `get_classifications`,
+        mapping Unix timestamps to their corresponding classifications
+        ("glitch", "non-glitch", or "transition").
+    """
+
+    glitch_ts_all = {}
+
+    det = rnog_detector.Detector(
+        detector_file=None, log_level=logging.INFO,
+        always_query_entire_description=True, select_stations=station_id)
+
+    reader = NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData()
+    channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
+    glitchDetector = NuRadioReco.modules.RNO_G.glitchDetector.glitchDetector()
+    reader.begin(file, apply_baseline_correction=None)
+    channelBlockOffsetFitter.begin()
+    for event in reader.run():
+        station = event.get_station(station_id)
+        channelBlockOffsetFitter.run(event, station, det=None)
+        glitchDetector.get_evt_glitch_ts(event, station, det=None)
+        time = iso_to_unix(station.get_station_time())
+        glitch_ts_all[time] = {}
+        triggers = station.get_triggers()
+        trigger_names = [key for key in triggers]
+        if ("FORCE" in trigger_names):
+            for channel in station.iter_channels():
+                channel.add_parameter_type(chpr)
+                glitch_ts_all[time][channel.get_id()] = channel.get_parameter(chpr.glitch_test_statistic)
+    
+    all_classifications = {}
+    CHANNELS = np.arange(24)
+    for channel_id in CHANNELS:
+        timestamps = []
+        ts = []
+        for timestamp in sorted(glitch_ts_all):
+            if channel_id not in glitch_ts_all[timestamp]:
+                continue
+
+            value = glitch_ts_all[timestamp][channel_id]
+
+            if not np.isfinite(value):
+                continue
+
+            timestamps.append(timestamp)
+            ts.append(value)
+        
+        all_classifications[channel_id] = get_classifications(timestamps, ts)
+    
+    return all_classifications
+
+
+

@@ -23,8 +23,24 @@ class glitchDetector:
     by the readout electronics which results in sudden unphyiscal jumps in the signal.
     """
 
-    def __init__(self):
-        
+    def __init__(self, glitch_fraction_warn_level=0.1, log_level=logging.NOTSET):
+        """
+        Parameters
+        ----------
+        glitch_fraction_warn_level : float
+            Print warning messages at the end of a run if a channel shows glitching in more than a fraction of
+            `glitch_fraction_warn_level` of all events.
+
+        log_level: enum
+            Set verbosity level of logger. If logging.DEBUG, set mattak to verbose (unless specified in mattak_kwargs).
+            (Default: logging.NOTSET, ie adhere to general log level)
+
+        """
+        self.logger = logging.getLogger('NuRadioReco.RNO_G.channelGlitchDetector')
+
+        self.glitch_fraction_warn_level = glitch_fraction_warn_level
+
+
         # Total sampling buffer of the LAB4D: 2048 samples
         self._lab4d_readout_size = LAB4D_READOUT_SIZE
 
@@ -54,6 +70,34 @@ class glitchDetector:
             year=glitch_kwargs["year"],
             directory=glitch_kwargs["directory"]
         )
+
+    
+    def get_evt_glitch_ts(self, event, station, det=None):
+        """ Run over channel traces and get glitch test statistic of individual event/channels.
+        Use distributions of these test statistic values to identify glitch, non-glitching 
+        and transition regions
+
+        Parameters
+        ----------
+        event : `NuRadioReco.framework.event.Event`
+            The event object
+        station : `NuRadioReco.framework.station.Station`
+            The station object
+        det : `NuRadioReco.detector.detector.Detector` (default: None)
+            Detector object, not used!
+        """
+
+        for ch in station.iter_channels():
+            ch_id = ch.get_id()
+
+            trace = ch.get_trace()
+            trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+
+            # glitching test statistic and boolean discriminate
+            glitch_ts = (diff_sq(trace, block_size=self._lab4d_sampling_blocksize) -
+                         diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
+
+            ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
 
 
     @register_run()
@@ -116,6 +160,23 @@ def unscramble(trace, block_size=LAB4D_SAMPLING_BLOCK_SIZE, readout_size=LAB4D_R
             new_trace[0:block_size] = 0
 
     return new_trace
+
+def diff_sq(eventdata, block_size=LAB4D_SAMPLING_BLOCK_SIZE):
+    """
+    Returns sum of squared differences of samples across seams of 128-sample chunks.
+    Ignores the first and last `block_size` samples, which `unscramble` cannot reconstruct.
+
+    Parameters
+    ----------
+    eventdata: np.ndarray
+        The channel waveform
+    """
+    twice_block_size = 2 * block_size
+
+    runsum = 0.0
+    for chunk in range(1, len(eventdata) // twice_block_size - 1):
+        runsum += (eventdata[chunk * twice_block_size + block_size - 1] - eventdata[chunk * twice_block_size + block_size]) ** 2
+    return np.sum(runsum)
 
 def has_glitch(event_or_station):
     """
