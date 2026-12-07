@@ -202,6 +202,16 @@ jobs:
       with:
         python-version: ${{ env.PYTHON_VERSION }}
 
+    - name: "RNO-G detector uncertainties"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_rnog_detector_unc.py
+
+    - name: "RNO-G detector modifications"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_rnog_detector_mod.py
+
     - name: "RNO-G Detector"
       if: always()
       run: |
