@@ -677,7 +677,7 @@
 <span class="sd">    station : `NuRadioReco.framework.station.Station`</span>
 <span class="sd">        The station object containing the channels and their parameters.</span>
 <span class="sd">    use_channels : list of int</span>
-<span class="sd">        The channel ids to use for the electric field reconstruction.</span>
+<span class="sd">        The channel ids to use for the electric field reconstruction. All of them must be in the station.</span>
 <span class="sd">    det : `NuRadioReco.detector.Detector`</span>
 <span class="sd">        The detector object containing the site and antenna information.</span>
 <span class="sd">    zenith : float</span>
@@ -712,6 +712,11 @@
             <span class="s2">"The return signature has also changed. Additionally the time vector "</span>
             <span class="s2">"of the deconvolved electric field traces is returned as first "</span>
             <span class="s2">"argument (see documentation)!"</span><span class="p">)</span>
+
+    <span class="n">missing_channels</span> <span class="o">=</span> <span class="p">[</span><span class="n">channel_id</span> <span class="k">for</span> <span class="n">channel_id</span> <span class="ow">in</span> <span class="n">use_channels</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">station</span><span class="o">.</span><span class="n">has_channel</span><span class="p">(</span><span class="n">channel_id</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="n">missing_channels</span><span class="p">:</span>
+        <span class="c1"># iter_channels(use_channels) would skip them, misaligning the voltages with the antenna factors</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Station </span><span class="si">{</span><span class="n">station</span><span class="o">.</span><span class="n">get_id</span><span class="p">()</span><span class="si">}</span><span class="s2"> has no channel(s) </span><span class="si">{</span><span class="n">missing_channels</span><span class="si">}</span><span class="s2"> of use_channels </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">use_channels</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
 
     <span class="n">t_mins</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">t_maxs</span> <span class="o">=</span> <span class="p">[]</span>
