@@ -10,7 +10,7 @@
 | NuRadioMC/EvtGen/create\_tau\_tab.py                                                                     |       21 |       21 |      0% |      1-32 |
 | NuRadioMC/EvtGen/generate\_cylinder.py                                                                   |       34 |       34 |      0% |      1-82 |
 | NuRadioMC/EvtGen/generate\_unforced.py                                                                   |      222 |      222 |      0% |     1-605 |
-| NuRadioMC/EvtGen/generator.py                                                                            |      602 |      183 |     70% |63-68, 77-85, 114, 221-224, 230, 236, 240, 265-274, 339, 343-385, 473-490, 502, 519-591, 608, 616-622, 638-672, 677-683, 696-701, 849, 867, 869, 940, 944, 1008-1011, 1161, 1173-1174, 1231-1235, 1381-1384 |
+| NuRadioMC/EvtGen/generator.py                                                                            |      603 |      179 |     70% |63-68, 77-85, 114, 221-224, 230, 236, 240, 265-274, 339, 343-385, 473-490, 502, 519-591, 608, 616-622, 638-672, 677-683, 696-701, 849, 867, 869, 940, 944, 1008-1011, 1161, 1173-1174, 1231-1235 |
 | NuRadioMC/EvtGen/generator\_ASCII.py                                                                     |       39 |       39 |      0% |      1-90 |
 | NuRadioMC/EvtGen/generator\_skeleton.py                                                                  |       45 |       45 |      0% |     1-116 |
 | NuRadioMC/EvtGen/hdf5\_to\_ASCII.py                                                                      |       27 |       27 |      0% |      1-34 |
@@ -84,7 +84,7 @@
 | NuRadioReco/detector/amp.py                                                                              |       31 |       31 |      0% |      1-46 |
 | NuRadioReco/detector/antennapattern.py                                                                   |      802 |      476 |     41% |74, 208-242, 264-293, 317-368, 409-441, 456-464, 505-541, 553-561, 574-615, 691-694, 714, 718-771, 775-819, 845-882, 898-913, 943-979, 999-1027, 1042-1071, 1088-1103, 1122-1164, 1205-1263, 1486, 1579-1582, 1623, 1629, 1635, 1650-1651, 1691, 1789-1790, 1846-1847, 1967-1968, 1988-1993 |
 | NuRadioReco/detector/detector.py                                                                         |       72 |       10 |     86% |23, 40, 94, 99, 104, 109, 115, 126, 141, 150 |
-| NuRadioReco/detector/detector\_base.py                                                                   |      462 |      209 |     55% |22-23, 40, 58-134, 180, 235-238, 253-256, 259-271, 276, 285, 294, 300-302, 307-317, 326-327, 342-344, 358-360, 363-365, 386, 389-406, 419-421, 434-445, 508, 551-562, 583-587, 634-635, 651-656, 699-723, 739-740, 753-756, 773-776, 825-826, 896-924, 981-983, 987-995, 1042-1049, 1082-1086, 1103, 1137-1157 |
+| NuRadioReco/detector/detector\_base.py                                                                   |      462 |      207 |     55% |22-23, 40, 58-134, 180, 235-238, 253-256, 259-271, 276, 285, 294, 300-302, 307-317, 326-327, 342-344, 358-360, 363-365, 386, 389-406, 419-421, 434-445, 508, 551-562, 583-587, 634-635, 651-656, 699-723, 739-740, 753-756, 773-776, 825-826, 896-924, 981-983, 987, 990-993, 1042-1049, 1082-1086, 1103, 1137-1157 |
 | NuRadioReco/detector/detector\_sql.py                                                                    |      305 |      305 |      0% |     1-555 |
 | NuRadioReco/detector/detector\_sys\_uncertainties.py                                                     |       58 |       58 |      0% |     1-172 |
 | NuRadioReco/detector/filterresponse.py                                                                   |       93 |       93 |      0% |     1-135 |
@@ -252,8 +252,8 @@
 | NuRadioReco/modules/trigger/rnog\_surface\_trigger.py                                                    |      104 |       86 |     17% |39-83, 91, 94, 127-191, 194 |
 | NuRadioReco/modules/trigger/simpleThreshold.py                                                           |       60 |        3 |     95% |102, 107, 129 |
 | NuRadioReco/modules/voltageToAnalyticEfieldConverter.py                                                  |      479 |      225 |     53% |77-81, 84, 87-89, 92-133, 139-221, 230-237, 301-304, 307-310, 320-323, 340-341, 343-345, 382, 398-401, 404-406, 416, 432, 434, 438, 441-451, 454-456, 466, 482, 484, 488, 491-500, 502-509, 512-514, 529, 558, 573, 661-739 |
-| NuRadioReco/modules/voltageToEfieldConverter.py                                                          |      122 |       11 |     91% |57, 78, 148, 203-206, 208-211, 236, 238 |
-| NuRadioReco/modules/voltageToEfieldConverterPerChannel.py                                                |       46 |        3 |     93% |     55-57 |
+| NuRadioReco/modules/voltageToEfieldConverter.py                                                          |      125 |       11 |     91% |57, 83, 153, 208-211, 213-216, 241, 243 |
+| NuRadioReco/modules/voltageToEfieldConverterPerChannel.py                                                |       47 |        0 |    100% |           |
 | NuRadioReco/modules/voltageToEfieldConverterPerChannelGroup.py                                           |       62 |       47 |     24% |22-25, 36-37, 55-103, 106 |
 | NuRadioReco/utilities/\_\_init\_\_.py                                                                    |        4 |        0 |    100% |           |
 | NuRadioReco/utilities/\_deprecated/\_\_init\_\_.py                                                       |        1 |        0 |    100% |           |
@@ -284,7 +284,7 @@
 | NuRadioReco/utilities/trace\_utilities.py                                                                |      272 |      167 |     39% |40-42, 49-51, 57-59, 66-68, 75-77, 84-86, 154-190, 230-285, 321-345, 411, 413, 423, 499-506, 637-659, 726-729, 753-763, 793-862 |
 | NuRadioReco/utilities/units.py                                                                           |      166 |        0 |    100% |           |
 | NuRadioReco/utilities/version.py                                                                         |       27 |        5 |     81% |16, 25-27, 47 |
-| **TOTAL**                                                                                                | **32562** | **15991** | **51%** |           |
+| **TOTAL**                                                                                                | **32567** | **15982** | **51%** |           |
 
 
 ## Setup coverage badge
