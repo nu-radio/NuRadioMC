@@ -56,6 +56,21 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
 
 bugfixes:
+- The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) and of `IceModelExpLayers.from_IceModel`
+  was upside down (n rose with height). It now falls from `n_air_surface` (new argument, default 1.00027) to 1 with
+  scale height `air_scale_height` (default 8 km); the Greenland models use the air at Summit (`medium.N_AIR_SUMMIT`).
+  `_set_params` without air arguments keeps the model's air.
+- Multilayer analytic ray tracer, paths through air: rays with p > 1 (low emitters, near the horizon) and rays near the
+  end of the direct reach are now found, and wrong extra solutions (p above n at an end point, three identical solutions
+  straight above the receiver) are gone. Air-to-ice travel times change by up to a few ns (e.g. +3.5 ns at 5 km, 100 m
+  height). Beyond the direct reach only rays that turn in the air reach the receiver; they were returned with a wrong
+  travel time and are now dropped with a warning (not supported).
+- `ray_tracing.get_time_difference_plane_wave`: no ZeroDivisionError for zenith 0, the zenith is the one in air at the
+  surface, and a receiver above the surface raises a ValueError.
+- The C++ backend of the single-layer analytic ray tracer raises a NotImplementedError for paths with an end point in
+  air instead of silently returning no solution (use `use_cpp=False`).
+- The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
+  (failed e.g. when calling an environment's interpreter directly without activating it).
 - `Veff.get_Veff_Aeff_array` combines all files of a bin instead of keeping only the last one (#490); bins no longer
   mix files with different zenith or energy ranges.
 - Fixed off-by-one in `get_high_low_triggers` and `get_majority_logic` (modules.trigger.highLowThreshold): the last strided
