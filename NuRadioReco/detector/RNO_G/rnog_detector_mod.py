@@ -252,6 +252,7 @@ class ModDetector(Detector):
         try:
             signal_chain_dict["response_chain"].remove(component)
         except ValueError:
+            self.logger.error(f"Component to be removed does not exist in signal chain for station '{station_id}', channel '{channel_id}'. No changes made to signal chain.")
             return
 
         # Invalidate the cached total response
