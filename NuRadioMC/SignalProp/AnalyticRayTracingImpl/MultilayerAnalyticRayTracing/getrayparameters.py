@@ -1,17 +1,27 @@
+"""
+Ray parameters of the multilayer analytic ray tracer: path length, travel time, focusing and attenuation.
 
+The analytic path length and travel time use the notation of Eq. C.48 of the NuRadioMC paper (Glaser et al.,
+arXiv:1906.01670v3): beta = 1 / c0, alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1, l2.
+This gamma is not the gamma = delta_n exp(z / z0) of ``corefunctions.analytic_F``; the module docstring
+of ``corefunctions`` compares both notations.
+"""
 import numpy as np
 from scipy import integrate
 
 from NuRadioMC.SignalProp.propagation import solution_types_revert
 from NuRadioMC.utilities import attenuation
 
-from NuRadioMC.SignalProp.AnalyticRayTracingImpl.maybenumba import njit
+from NuRadioMC.SignalProp.AnalyticRayTracingImpl._maybenumba import njit
 
 from NuRadioReco.utilities import units,  constants
 
 from math import sqrt, log
 
-from NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions import layers_to_arrays, compute_offsets, get_turning_point, get_layer_index, build_y_field, get_n_1D, determine_solution_type
+from .corefunctions import \
+    layers_to_arrays, compute_offsets, get_turning_point, \
+    get_layer_index, build_y_field, get_n_1D, determine_solution_type, \
+    path_integrals_no_log, use_no_log_forms
 
 NumbaList = list # fallback for get_path_segments function
 
@@ -293,8 +303,9 @@ def get_path_length_analytic(c0, x1, x2, layers):
 
     The path length within each segment is evaluated using a closed-form
     solution derived from the ray equation.
-    The math was taken from Appendix C.5 of https://doi.org/10.1140/epjc/s10052-020-7612-8
-    but without the detour over the angle to get beta but using beta = 1/c0 which should be equivalent (according to my understanding -> know where to search if stuff)
+    The math is Eq. C.50 of the NuRadioMC paper, https://arxiv.org/abs/1906.01670v3,
+    with beta = 1 / c0 instead of beta = n(z_start) sin(theta_start) (equal, see the module docstring
+    of ``corefunctions``).
 
     Parameters
     ----------
@@ -332,7 +343,13 @@ def get_path_length_analytic(c0, x1, x2, layers):
 
 
         beta = 1.0 / c0
-        alpha = max(n_ice**2 - beta**2, 1e-15)
+
+        alpha = n_ice**2 - beta**2
+        if use_no_log_forms(alpha):
+            s_start = path_integrals_no_log(z1, beta, n_ice, delta_n, z0)[0]
+            s_end = path_integrals_no_log(z2, beta, n_ice, delta_n, z0)[0]
+            total_s += (s_end - s_start) if upgoing == 1 else (s_start - s_end)
+            continue
 
 
         def gamma(z):
@@ -572,7 +589,7 @@ def get_reflection_angle(c0, x1, x2, layers):
 
     Notes
     -----
-    The solution type is determined using :func:`determine_solution_type`.
+    The solution type is determined using :func:`.corefunctions.determine_solution_type`.
     The incidence angle is evaluated at z = -1e-12 to avoid numerical
     issues at the surface boundary.
     """
@@ -606,18 +623,19 @@ def get_reflection_angle(c0, x1, x2, layers):
 @njit(cache=True)
 def get_travel_time_analytic(c0, x1, x2, layers):
     """
-    Compute total analytic ray path length in a multilayer medium.
+    Compute total analytic ray travel time in a multilayer medium.
 
-    The total path length is obtained by summing analytic contributions from
+    The total travel time is obtained by summing analytic contributions from
     individual segments returned by `get_path_segments`. Each segment lies in a
     layer with exponential refractive index profile:
 
         n(z) = n_ice - delta_n * exp(z / z0)
 
-    The path length within each segment is evaluated using a closed-form
+    The travel time within each segment is evaluated using a closed-form
     solution derived from the ray equation.
-    The math is taken from Appendix C.5 of https://doi.org/10.1140/epjc/s10052-020-7612-8
-    but without the detour over the angle to get beta but using beta = 1/c0 which should be equivalent (according to my understanding)
+    The math is Eq. C.51 of the NuRadioMC paper, https://arxiv.org/abs/1906.01670v3,
+    with beta = 1 / c0 instead of beta = n(z_start) sin(theta_start) (equal, see the module docstring
+    of ``corefunctions``).
 
     Parameters
     ----------
@@ -636,8 +654,8 @@ def get_travel_time_analytic(c0, x1, x2, layers):
 
     Returns
     -------
-    total_s : float
-        Total geometric path length of the ray.
+    total_t : float
+        Total travel time of the ray.
     """
 
     z_min, z_max, n_ice_arr, delta_n_arr, z0_arr = layers
@@ -654,7 +672,13 @@ def get_travel_time_analytic(c0, x1, x2, layers):
 
 
         beta = 1.0 / c0
-        alpha = max(n_ice**2 - beta**2, 1e-15)
+
+        alpha = n_ice**2 - beta**2
+        if use_no_log_forms(alpha):
+            l_start = path_integrals_no_log(z1, beta, n_ice, delta_n, z0)[1]
+            l_end = path_integrals_no_log(z2, beta, n_ice, delta_n, z0)[1]
+            total_t += ((l_end - l_start) if upgoing == 1 else (l_start - l_end)) / constants.c
+            continue
 
 
         def gamma(z):
