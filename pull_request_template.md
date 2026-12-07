@@ -2,15 +2,15 @@
 Before opening, check (https://nu-radio.github.io/NuRadioMC/Introduction/pages/contributing.html):
 - the PR targets `develop` and has at least one label (a component such as NuRadioMC / NuRadioReco / RNO-G plus a type such as Bug / New Feature / cleanup)
 - new functions and classes have docstrings
-- changelog.txt has a line under the current -dev version
+- changelog.txt has a line under the current -dev version if users need to know about the change: new features, bug fixes that change physics output (no entry for refactoring, tests, CI, docs)
 Once approved, wait at least 24 hours after the last change before merging, so others can still comment.
 -->
 
-<!-- Length follows complexity and risk. A small, low-risk PR stays lean: TL;DR, one evidence line plus "Not tested", the compatibility lines; drop Summary if the TL;DR says it all. A complex or critical PR explains more and bolds (or starts with ❗) the few sentences a reviewer must not miss, at most three. -->
+<!-- Length follows complexity and risk. A small, low-risk PR stays lean: TL;DR, one evidence line plus "Not tested", the compatibility lines; drop Summary if the TL;DR says it all, and Evidence for an obvious fix (syntax error or similar). A complex or critical PR explains more and bolds (or starts with ❗) the few sentences a reviewer must not miss, at most three. -->
 
 ## TL;DR
 
-<!-- Fragments fine. Link the issue if there is one (Fixes #n). Blast radius: the verdict of the backwards compatibility section below, or "✅ none". -->
+<!-- Fragments fine. Link an issue only if a related one exists (Fixes #n), otherwise leave it out. Blast radius: the verdict of the backwards compatibility section below, or "✅ none". -->
 
 - **Goal:** <!-- 1 sentence -->
 - **Done:** <!-- max 2 sentences -->
@@ -22,7 +22,7 @@ Once approved, wait at least 24 hours after the last change before merging, so o
 
 ## Evidence
 
-<!-- The test or check you ran and its result. If physics output changes (Veff, trigger rates, amplitudes, reference files): by how much, on which data or test. List what you did not test. -->
+<!-- The test or check you ran and its result (drop this section for an obvious fix, e.g. a syntax error). If physics output changes (Veff, trigger rates, amplitudes, reference files): by how much, on which data or test. List what you did not test. -->
 
 - 
 - Not tested: 

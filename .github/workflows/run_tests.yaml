@@ -255,6 +255,16 @@ jobs:
       run: |
         python NuRadioReco/test/voltageToEfieldConverter/test-unfolding.py
 
+    - name: "Test channel ids of voltageToEfieldConverterPerChannel"
+      if: always()
+      run: |
+        python NuRadioReco/test/voltageToEfieldConverter/test_per_channel_channel_ids.py
+
+    - name: "Test missing channels in voltageToEfieldConverter"
+      if: always()
+      run: |
+        python NuRadioReco/test/voltageToEfieldConverter/test_get_array_of_channels_missing.py
+
     - name: "Test impulsiveSignalReconstructor"
       if: always()
       run: |
@@ -297,10 +307,18 @@ jobs:
       run: |
         python NuRadioMC/test/utilities/test_neutrino_fluxes.py
 
+    - name: "Test Veff utilities"
+      if: always()
+      run: |
+        python NuRadioMC/test/utilities/test_Veff.py
     - name: "Test trigger datasets of the HDF5 output writer"
       if: always()
       run: |
         python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
+    - name: "Test in-memory cylinder event generation with several batches"
+      if: always()
+      run: |
+        python NuRadioMC/test/EvtGen/test_generate_cylinder_in_memory.py
 
     - name: "Test limit plot"
       if: always()

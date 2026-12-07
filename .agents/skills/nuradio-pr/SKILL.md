@@ -5,7 +5,7 @@ description: "Use when writing or editing a NuRadio pull request title or descri
 
 # Writing a NuRadio PR
 
-Before opening, the checks in the comment at the top of `pull_request_template.md` hold: base `develop`, docstrings for new functions and classes, a `changelog.txt` line under the current `-dev` version ("new features" or "bugfixes").
+Before opening, the checks in the comment at the top of `pull_request_template.md` hold (base, labels, docstrings, changelog).
 
 **Title:** imperative. For a bug fix, name the bug, not the solution (`Fix wrong amplitude units after trace resampling`); otherwise name the effect a user sees.
 
@@ -20,7 +20,7 @@ Before opening, the checks in the comment at the top of `pull_request_template.m
 
 ## TL;DR
 
-Three bullets, fragments fine, each within the template's sentence limit. **Goal** is what the PR is for, not how; **Done** is the change itself (new option, fixed bug, changed default); **Blast radius** condenses the backwards compatibility section and starts with the worst of the API, Data and Results symbols (`✅ none` when all three are unchanged). Link the issue there if there is one (`Fixes #n`), so it survives a dropped Summary.
+Three bullets, fragments fine, each within the template's sentence limit. **Goal** is what the PR is for, not how; **Done** is the change itself (new option, fixed bug, changed default); **Blast radius** condenses the backwards compatibility section and starts with the worst of the API, Data and Results symbols (`✅ none` when all three are unchanged). Link an issue there only if a related one exists (`Fixes #n`), so it survives a dropped Summary; otherwise mention none (no placeholder, no "no related issue").
 
 ## Summary
 
@@ -28,7 +28,7 @@ The detail behind the TL;DR, without repeating it: the context, the problem and 
 
 ## Evidence
 
-The exact command or test and its outcome. Strongest is a check that fails without the change and passes with it. When physics output changes (Veff, trigger rates, amplitudes, reference files), quantify by how much and on which data or test (see the `nuradio-tests` skill). A pure refactor shows unchanged output, e.g. the fixed-seed reference tests passing. List what was not exercised (other detectors, configurations, Python versions) so the reviewer knows where to look.
+The exact command or test and its outcome; skip the section for an obvious fix that needs no check (a syntax error or similar). Strongest is a check that fails without the change and passes with it. When physics output changes (Veff, trigger rates, amplitudes, reference files), quantify by how much and on which data or test (see the `nuradio-tests` skill). A pure refactor shows unchanged output, e.g. the fixed-seed reference tests passing. List what was not exercised (other detectors, configurations, Python versions) so the reviewer knows where to look.
 
 ## Backwards compatibility & downstream impact
 
