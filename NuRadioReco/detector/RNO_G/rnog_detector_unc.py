@@ -203,6 +203,21 @@ class UncertaintyAwareDetector():
             Common file name prefix of the detector descriptions. The files are expected to be
             named ``<prefix>_nom.json.xz`` and ``<prefix>_var_<i>__<sigma>_<up|dn>.json.xz``.
             (Default: "calib_nuradio")
+
+        Notes
+        -----
+        Typical use is to create the UncertaintyAwareDetector once, update it to the detector time of
+        interest, and then set the nuisance parameters before using it:
+
+            detector = UncertaintyAwareDetector(detector_folder)
+            detector.update(detector_time)
+            detector.set_nuisance_values(nuisance_parameters)
+            det = detector.as_detector()
+
+        The method ``as_detector`` returns the resulting `NuRadioReco.detector.RNO_G.rnog_detector.Detector`,
+        which can be passed to any (existing) code that expects a regular RNO-G detector object.
+        The interpolated detector is replaced on every call to ``set_nuisance_values``, so request
+        ``as_detector`` again after changing the nuisance parameters.
         """
         self.detector_folder = detector_folder
         self.prefix = prefix
