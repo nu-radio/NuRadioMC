@@ -312,29 +312,3 @@ class UncertaintyAwareDetector():
             Number of nuisance parameters
         """
         return len(self.get_nuisance_names())
-
-    # forward these calls to rnog_detector.Detector
-
-    def get_station(self, station_id):
-        """ Return the station description, forwarded to ``Detector.get_station``. """
-        return self.as_detector().get_station(station_id)
-
-    def get_channel(self, station_id, channel_id):
-        """ Return the channel description, forwarded to ``Detector.get_channel``. """
-        return self.as_detector().get_channel(station_id, channel_id)
-
-    def get_time_delay(self, station_id, channel_id):
-        """ Return the time delay of a channel, forwarded to ``Detector.get_time_delay``. """
-        return self.as_detector().get_time_delay(station_id, channel_id)
-
-    def get_cable_delay(self, station_id, channel_id):
-        """ Return the cable delay of a channel, forwarded to ``Detector.get_cable_delay``. """
-        return self.as_detector().get_cable_delay(station_id, channel_id)
-
-    def get_relative_position(self, station_id, channel_id):
-        """ Return the position of a channel, forwarded to ``Detector.get_relative_position``. """
-        return self.as_detector().get_relative_position(station_id, channel_id)
-
-    def get_ice_model(self, station_id):
-        """ Return the ice model of a station, forwarded to ``Detector.get_ice_model``. """
-        return self.as_detector().get_ice_model(station_id)
