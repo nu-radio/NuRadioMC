@@ -23,10 +23,18 @@ class glitchDetector:
     by the readout electronics which results in sudden unphyiscal jumps in the signal.
     """
 
-    def __init__(self, glitch_fraction_warn_level=0.1, log_level=logging.NOTSET):
+    def __init__(self, cut_value=0.0, glitch_fraction_warn_level=0.1, log_level=logging.NOTSET):
         """
         Parameters
         ----------
+        cut_value : float
+             This module calculates a test statistic that is sensitive to the presence
+             of digitizer glitches. This parameter marks the critical value at which the test is
+             said to have detected a glitch. This is a free parameter; increasing its value results
+             in a lower false-positive rate (i.e. healthy events are incorrectly marked as glitching),
+             but also a lower true-positive rate (i.e. glitching events are correctly marked as such).
+             The default value of 0.0 is a good starting point.
+
         glitch_fraction_warn_level : float
             Print warning messages at the end of a run if a channel shows glitching in more than a fraction of
             `glitch_fraction_warn_level` of all events.
@@ -39,7 +47,7 @@ class glitchDetector:
         self.logger = logging.getLogger('NuRadioReco.RNO_G.channelGlitchDetector')
 
         self.glitch_fraction_warn_level = glitch_fraction_warn_level
-
+        self.ts_cut_value = cut_value
 
         # Total sampling buffer of the LAB4D: 2048 samples
         self._lab4d_readout_size = LAB4D_READOUT_SIZE
@@ -48,7 +56,7 @@ class glitchDetector:
         self._lab4d_sampling_blocksize = LAB4D_SAMPLING_BLOCK_SIZE
 
 
-    def begin(self, glitch_kwargs):
+    def begin(self, glitch_kwargs = {}):
         """
         Load and cache timestamp-based glitch information for a station.
 
@@ -65,11 +73,36 @@ class glitchDetector:
         directory : string
             Parent directory containing station/year wise glitch json files.
         """
-        self.glitch_info = GlitchInfo(
-            station_id=glitch_kwargs["station_id"],
-            year=glitch_kwargs["year"],
-            directory=glitch_kwargs["directory"]
-        )
+        
+        self.events_checked = 0
+        self.events_glitching_per_channel = collections.defaultdict(int)
+
+        required_keys = {"station_id", "year", "directory"}
+        missing_keys = required_keys - glitch_kwargs.keys()
+        if missing_keys:
+            self.logger.warning(
+                f"Skipping glitchDetector: missing required arguments "
+                f"{', '.join(sorted(missing_keys))}"
+            )
+            self.glitch_info = None
+        else:
+            self.glitch_info = GlitchInfo(
+                station_id=glitch_kwargs["station_id"],
+                year=glitch_kwargs["year"],
+                directory=glitch_kwargs["directory"]
+            )
+        
+    
+    def end(self):
+        # Print glitch statistic summary
+        for ch_id, events_glitching in self.events_glitching_per_channel.items():
+            glitching_fraction = events_glitching / self.events_checked
+            if glitching_fraction > self.glitch_fraction_warn_level:
+                self.logger.warning(f"Channel {ch_id} shows glitches in {events_glitching} "
+                                    f"/ {self.events_checked} = {100*glitching_fraction:.2f}% of events!")
+            else:
+                self.logger.info(f"Channel {ch_id} shows glitches in {events_glitching} "
+                                 f"/ {self.events_checked} = {100*glitching_fraction:.2f}% of events!")
 
     
     def get_evt_glitch_ts(self, event, station, det=None):
@@ -86,6 +119,8 @@ class glitchDetector:
         det : `NuRadioReco.detector.detector.Detector` (default: None)
             Detector object, not used!
         """
+        # update event counter
+        self.events_checked += 1
 
         for ch in station.iter_channels():
             ch_id = ch.get_id()
@@ -98,10 +133,11 @@ class glitchDetector:
                          diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
 
             ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
-
+            glitch_disc = glitch_ts > self.ts_cut_value
+            self.events_glitching_per_channel[ch_id] += glitch_disc
 
     @register_run()
-    def run(self, event, station, run_number, det=None):
+    def run(self, event, station, det=None):
         """ Run over channel traces and unscramble glitch channels, flag transition channels`.
 
         Parameters
@@ -110,23 +146,22 @@ class glitchDetector:
             The event object
         station : `NuRadioReco.framework.station.Station`
             The station object
-        run_number : int
-            The run number
         det : `NuRadioReco.detector.detector.Detector` (default: None)
             Detector object, not used!
         """
 
-        
-        for ch in station.iter_channels():
-            ch_id = ch.get_id()
-            classification = self.glitch_info.get_channel_classification(event, ch_id, run_number)
-            if classification == "glitch":
-                trace = ch.get_trace()
-                trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
-                ch.set_trace(trace_us, ch.get_sampling_rate())
-                ch.set_parameter(chp.glitch, True)
-            elif classification == "transition":
-                ch.set_parameter(chp.transition, True)
+        if (self.glitch_info != None): 
+            run_number = event.get_run_number()
+            for ch in station.iter_channels():
+                ch_id = ch.get_id()
+                classification = self.glitch_info.get_channel_classification(event, ch_id, run_number)
+                if classification == "glitch":
+                    trace = ch.get_trace()
+                    trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+                    ch.set_trace(trace_us, ch.get_sampling_rate())
+                    ch.set_parameter(chp.glitch, True)
+                elif classification == "transition":
+                    ch.set_parameter(chp.transition, True)
 
 def unscramble(trace, block_size=LAB4D_SAMPLING_BLOCK_SIZE, readout_size=LAB4D_READOUT_SIZE):
     """

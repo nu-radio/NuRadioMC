@@ -387,27 +387,11 @@ from NuRadioReco.detector.RNO_G import rnog_detector
 import logging
 import NuRadioReco.modules.io.RNO_G.readRNOGDataMattak
 import NuRadioReco.modules.RNO_G.channelBlockOffsetFitter
-import NuRadioReco.modules.RNO_G.glitchDetector
+import NuRadioReco.modules.RNO_G.channelGlitchDetector
 from NuRadioReco.framework.parameters import (
     channelParameters as chp, showerParameters as shp,
     particleParameters as pap, generatorAttributes as gta, stationParameters as stp, channelParametersRNOG as chpr)
-from astropy.time import Time
-
-def iso_to_unix(timestamp):
-    """
-    Convert an iso timestamp to a Unix timestamp.
-
-    Parameters
-    ----------
-    timestamp : str
-        Timestamp in iso format (isot), interpreted as UTC.
-
-    Returns
-    -------
-    float
-        Unix timestamp.
-    """
-    return Time(timestamp, format="isot", scale="utc").unix
+from NuRadioReco.utilities.timestamp import iso_to_unix 
 
 def get_all_classfications(file, station_id):
     """
@@ -437,9 +421,10 @@ def get_all_classfications(file, station_id):
 
     reader = NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData()
     channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
-    glitchDetector = NuRadioReco.modules.RNO_G.glitchDetector.glitchDetector()
+    glitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.glitchDetector()
     reader.begin(file, apply_baseline_correction=None)
     channelBlockOffsetFitter.begin()
+    glitchDetector.begin()
     for event in reader.run():
         station = event.get_station(station_id)
         channelBlockOffsetFitter.run(event, station, det=None)
@@ -474,5 +459,5 @@ def get_all_classfications(file, station_id):
     
     return all_classifications
 
-
-
+all_classifications = get_all_classfications("/data/i3store/users/avijai/station_runs_all/station11/run683", 11)
+print(all_classifications)
