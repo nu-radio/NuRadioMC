@@ -1,9 +1,13 @@
 Changelog - to keep track of all relevant changes
 
-please update the categories "new features" and "bugfixes" before a pull request merge!
+please update the categories "new features" and "bugfixes" before a pull request merge if users need to know about the change
+("bugfixes": only fixes that change the physics output)!
 
 version 3.2.0-dev
 new features:
+- Added a `--create_reference` option to the SingleEvents reference tests (`test_build.sh`, `validate_MB.sh`, `validate_ARZ.sh`
+  in NuRadioMC/test/SingleEvents) that overwrites their reference files with the new simulation output, for use after an
+  intended physics change.
 - Added `NuRadioReco.utilities.coding_helper.get_rng` and replaced the remaining uses of numpy's global random state
   in library code by dedicated generators. efieldToVoltageConverter, channelIceThermalNoiseAdder,
   efieldRadioInterferometricReconstruction, beamformingDirectionFitter_LOFAR (`begin`), channelBlockOffsets and
@@ -42,6 +46,7 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   buffered. The antenna response lookup is 2-6x faster depending on the number of frequency bins, results are unchanged.
   The `AntennaPattern.VEL`, `AntennaPattern.VEL_theta` and `AntennaPattern.VEL_phi` attributes are deprecated, the cube is
   stored in `AntennaPattern._vel`.
+- The channelResampler resamples all channels with the same number of samples and sampling rate together as one 2D array (faster).
 - Added `impulsiveSignalReconstructor` module to reconstruct 'generic' impulsive signals
 - New module `NuRadioMC.utilities.neutrino_fluxes` with neutrino flux models (IceCube fits, cosmogenic models of van Vliet,
   Heinze and TA, source populations, AGN, GRB afterglows, blazars) as all-flavour dN/dE. The event generator uses it for its
@@ -59,11 +64,45 @@ bugfixes:
   cannot be calculated, instead of continuing without them: a `ValueError` if the ice model has no reflective bottom
   layer (this includes every multilayer `IceModelExpLayers` model, #1221), a `NotImplementedError` for the direct
   ray tracer, which does not support them.
+- The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) and of `IceModelExpLayers.from_IceModel`
+  was upside down (n rose with height). It now falls from `n_air_surface` (new argument, default 1.00027) to 1 with
+  scale height `air_scale_height` (default 8 km); the Greenland models use the air at Summit (`medium.N_AIR_SUMMIT`).
+  `_set_params` without air arguments keeps the model's air.
+- Multilayer analytic ray tracer, paths through air: rays with p > 1 (low emitters, near the horizon) and rays near the
+  end of the direct reach are now found, and wrong extra solutions (p above n at an end point, three identical solutions
+  straight above the receiver) are gone. Air-to-ice travel times change by up to a few ns (e.g. +3.5 ns at 5 km, 100 m
+  height). Beyond the direct reach only rays that turn in the air reach the receiver; they were returned with a wrong
+  travel time and are now dropped with a warning (not supported).
+- `ray_tracing.get_time_difference_plane_wave`: no ZeroDivisionError for zenith 0, the zenith is the one in air at the
+  surface, and a receiver above the surface raises a ValueError.
+- The C++ backend of the single-layer analytic ray tracer raises a NotImplementedError for paths with an end point in
+  air instead of silently returning no solution (use `use_cpp=False`).
+- The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
+  (failed e.g. when calling an environment's interpreter directly without activating it).
+- `Veff.get_Veff_Aeff_array` combines all files of a bin instead of keeping only the last one (#490); bins no longer
+  mix files with different zenith or energy ranges.
+- Fixed off-by-one in `get_high_low_triggers` and `get_majority_logic` (modules.trigger.highLowThreshold): the last strided
+  window was dropped, so output arrays were one bin short, triggers in the last samples of a trace were lost and
+  `get_majority_logic` failed for 2D array input.
+- Store parameters with consistent types: reflection coefficients always complex, `focusing_factor` always float,
+  generator attributes read from HDF5 arrays (e.g. `flavors`) as lists, the particle weight as float (was a 0-d array
+  for neutrinos from above).
+- `weight_mode: None` in the simulation config raised a KeyError instead of setting the particle weight to 1.
+- `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
+  too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
+  were not affected.
+- NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
+  earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
+  was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
+- NuRadioMC HDF5 output: trigger datasets when the trigger names differ between event groups. A trigger first seen in a
+  later event group no longer adds its values element-wise to the stored rows (invented trigger hits/times) or crashes
+  the writer; the stored rows of `multiple_triggers`, `trigger_times`, `multiple_triggers_per_event` and
+  `trigger_times_per_event` are extended with False/NaN. `trigger_names` keeps its order across event groups (an event
+  group whose triggers were set in a different order reordered the names, mislabelling the columns of earlier rows), and a trigger missing in a later group no
+  longer drops its name or crashes the writer.
 - The trigger times of the phased array triggers (`beamformedPowerIntegrationTrigger`, `phasedArrayTrigger`,
   `digitalBeamformedEnvelopeTrigger`) were shifted by the smallest phased channel id in ns (a minimum over the
   channel ids instead of the delays). No effect for phased arrays that include channel 0 (e.g. RNO-G channels 0-3).
-- The on-the-fly compilation of the C++ ray tracer uses the running Python interpreter instead of `python` from PATH
-  (failed e.g. when calling an environment's interpreter directly without activating it).
 - `NuRadioReco.utilities` light modules (units, fft, trace_utilities, ...; listed in the package docstring) can now be imported
   with only numpy, scipy and matplotlib: radiotools, astropy, the `NuRadioReco.detector`/`framework` packages etc. are imported lazily
   and the version lookup in `__init__` is guarded.
@@ -86,9 +125,15 @@ bugfixes:
 - The AntennaPatternProvider buffer is no longer emptied every time the (singleton) provider is instantiated. Antenna models
   were reloaded from disk whenever another module created its own provider.
 - Antenna responses for directions outside the tabulated range return one value per frequency instead of a single value.
+- `geometryUtilities.fresnel_factors_and_signal_zenith` raised a TypeError for antennas above the surface and signals
+  from below (wrong keyword names in the call to `get_fresnel_angle`, since v3.0.0).
 - Fix bug in the readRNOGDataMattak where the trigger dependend readout delays were applied with the
   the wrong sign to the trace_start_time
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
+- The RadioPropa ray tracer raises a NotImplementedError for cases it does not handle instead of crashing or returning
+  wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
+  ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
+  'minimizing' mode (crashed with a TypeError).
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.
