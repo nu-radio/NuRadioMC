@@ -28,6 +28,7 @@ from operator import itemgetter
 from functools import lru_cache
 import numpy as np
 import copy
+import os
 import logging
 logger = logging.getLogger("NuRadioMC.analytic_ray_tracing")
 
@@ -54,6 +55,30 @@ except Exception:
             "Compilation was not successful, using python version of ray tracer. "
             "Check NuRadioMC/NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing for manual compilation.")
         cpp_available = False
+
+# builds from before the OpenMP version (one per Python version, kept on update) lack the call for all frequencies
+cpp_frequencies_available = cpp_available and hasattr(cpp_wrapper, "get_attenuation_along_path_frequencies")
+if cpp_available and not cpp_frequencies_available:
+    logger.status(
+        "The C++ ray tracer was built with an older NuRadioMC version: it computes the attenuation one frequency at a "
+        "time. Rebuild it with NuRadioMC/SignalProp/AnalyticRayTracingImpl/install.sh to use OpenMP.")
+
+
+def _get_number_of_threads():
+    """
+    Number of threads for the attenuation of the C++ ray tracer: environment variable ``NURADIOMC_RAYTRACER_THREADS``,
+    default 1 (clusters usually run one simulation per core). Has an effect only if the C++ ray tracer is built
+    with OpenMP.
+    """
+    value = os.environ.get("NURADIOMC_RAYTRACER_THREADS", "1")
+    try:
+        n_threads = int(value)
+    except ValueError:
+        raise ValueError(f"NURADIOMC_RAYTRACER_THREADS has to be a positive integer, got '{value}'")
+    if n_threads < 1:
+        raise ValueError(f"NURADIOMC_RAYTRACER_THREADS has to be a positive integer, got '{value}'")
+    return n_threads
+
 
 numba_available = False
 numba_compiled = False
@@ -1289,11 +1314,16 @@ class ray_tracing_2D():
                 mask = frequency > 0
                 freqs = self.__get_frequencies_for_attenuation(frequency, max_detector_freq)
 
-                tmp_attenuation_factor = np.zeros_like(freqs)
-                for i, f in enumerate(freqs):
-                    tmp_attenuation_factor[i] = cpp_wrapper.get_attenuation_along_path(
-                        x1, x2, C_0, f, self.medium.n_ice, self.medium.delta_n,
-                        self.medium.z_0, self.attenuation_model_int)
+                if cpp_frequencies_available:
+                    tmp_attenuation_factor = cpp_wrapper.get_attenuation_along_path_frequencies(
+                        x1, x2, C_0, freqs, self.medium.n_ice, self.medium.delta_n,
+                        self.medium.z_0, self.attenuation_model_int, _get_number_of_threads())
+                else:
+                    tmp_attenuation_factor = np.zeros_like(freqs)
+                    for i, f in enumerate(freqs):
+                        tmp_attenuation_factor[i] = cpp_wrapper.get_attenuation_along_path(
+                            x1, x2, C_0, f, self.medium.n_ice, self.medium.delta_n,
+                            self.medium.z_0, self.attenuation_model_int)
 
                 n_inf_freqs = np.sum(np.isnan(tmp_attenuation_factor))
                 if n_inf_freqs > 0:

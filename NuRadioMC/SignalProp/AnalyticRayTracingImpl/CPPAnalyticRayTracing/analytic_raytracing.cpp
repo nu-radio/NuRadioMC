@@ -289,7 +289,10 @@ double get_attenuation_integral_GL3(
     double pos[2], double pos2[2], double C0,
     double frequency, double n_ice, double delta_n, double z_0, int model);
 
-double get_attenuation_along_path(double pos[2], double pos2[2], double C0,
+// Attenuation factor along the path for one frequency. Does not change the GSL error handler (a global setting of
+// the process): the caller has to switch it off, see get_attenuation_along_path. This makes it safe to call from
+// several threads at once, see get_attenuation_along_path_frequencies.
+double get_attenuation_along_path_no_handler(double pos[2], double pos2[2], double C0,
 		double frequency, double n_ice, double delta_n, double z_0, int model) {
 
 	// Use an optimized calculation for GL3
@@ -326,7 +329,6 @@ double get_attenuation_along_path(double pos[2], double pos2[2], double C0,
 	This means the largest relative error we're going to tolerate is 6.4e-6 (64e-7)
 	If this relative error cannot be achieved, we will return an attenuation of zero
 	*/
-	gsl_error_handler_t *myhandler = gsl_set_error_handler_off(); //I want to handle my own errors (dangerous thing to do generally...)
 	do{
 		status = gsl_integration_qag(&F, pos[1], x2_mirrored[1], epsabs, epsrel, 2000, 1, w, &result, &error);
 
@@ -343,13 +345,13 @@ double get_attenuation_along_path(double pos[2], double pos2[2], double C0,
 	} while (status == GSL_CONTINUE && num_badfunc_tries <= max_badfunc_tries);
 
 	if (status != GSL_SUCCESS) {
+		#pragma omp critical(attenuation_output)
 		std::cout << "GSL integtration needed " << num_badfunc_tries
 				<< " iterations to converge. Result / Error: " << result << " / " << error << " with target error: "
 				<< max(epsabs, epsrel * result) << " (epsabs: " << epsabs
 				<< ", epsrel: " << epsrel << ")" << std::endl;
 	}
 
-	gsl_set_error_handler(myhandler); //restore original error handler
 	gsl_integration_workspace_free(w);
 
 	double attenuation;
@@ -360,6 +362,42 @@ double get_attenuation_along_path(double pos[2], double pos2[2], double C0,
 	}
 
 	return attenuation;
+}
+
+double get_attenuation_along_path(double pos[2], double pos2[2], double C0,
+		double frequency, double n_ice, double delta_n, double z_0, int model) {
+	gsl_error_handler_t *myhandler = gsl_set_error_handler_off(); //I want to handle my own errors (dangerous thing to do generally...)
+	double attenuation = get_attenuation_along_path_no_handler(pos, pos2, C0, frequency, n_ice, delta_n, z_0, model);
+	gsl_set_error_handler(myhandler); //restore original error handler
+	return attenuation;
+}
+
+// Attenuation factors along the path for n_freqs frequencies, written to attenuation. With OpenMP, the frequencies
+// are distributed over n_threads threads. Each frequency is computed independently with the same operations as in
+// get_attenuation_along_path, so the results do not depend on the number of threads.
+void get_attenuation_along_path_frequencies(double pos_y, double pos_z, double pos2_y, double pos2_z,
+		double C0, const double *frequencies, double *attenuation, int n_freqs,
+		double n_ice, double delta_n, double z_0, int model, int n_threads) {
+	double pos[2] = {pos_y, pos_z};
+	double pos2[2] = {pos2_y, pos2_z};
+	// switch the GSL error handler off once for all threads: switching it per frequency would let one thread
+	// restore the default handler (which aborts the process) while another one is still integrating
+	gsl_error_handler_t *myhandler = gsl_set_error_handler_off();
+	#pragma omp parallel for num_threads(n_threads) schedule(static)
+	for (int i = 0; i < n_freqs; i++) {
+		attenuation[i] = get_attenuation_along_path_no_handler(
+			pos, pos2, C0, frequencies[i], n_ice, delta_n, z_0, model);
+	}
+	gsl_set_error_handler(myhandler); //restore original error handler
+}
+
+// whether this build uses OpenMP (otherwise get_attenuation_along_path_frequencies runs in one thread)
+bool openmp_enabled() {
+#ifdef _OPENMP
+	return true;
+#else
+	return false;
+#endif
 }
 
 double get_attenuation_along_path2(double pos_y, double pos_z, double pos2_y, double pos2_z,

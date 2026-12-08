@@ -5,6 +5,9 @@ please update the categories "new features" and "bugfixes" before a pull request
 
 version 3.2.0-dev
 new features:
+- The C++ ray tracer computes the attenuation for all frequencies in one call, on several threads if it is built with
+  OpenMP (`NURADIOMC_RAYTRACER_THREADS`, default 1; same results for any number of threads). Rebuild it with
+  `NuRadioMC/SignalProp/AnalyticRayTracingImpl/install.sh` to use this.
 - Added a `--create_reference` option to the SingleEvents reference tests (`test_build.sh`, `validate_MB.sh`, `validate_ARZ.sh`
   in NuRadioMC/test/SingleEvents) that overwrites their reference files with the new simulation output, for use after an
   intended physics change.

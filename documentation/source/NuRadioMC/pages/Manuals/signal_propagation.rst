@@ -90,6 +90,18 @@ The build is specific to one Python version: each version gets its own ``wrapper
 (manual or automatic) replaces only that of the version it builds for, so several Python versions can share one checkout.
 ``install.sh --clean-all`` first removes the builds of all Python versions.
 
+The attenuation is computed for each frequency independently, so these computations can run in parallel. If the
+compiler supports OpenMP, the build uses it; ``setup.py`` prints whether it found it. GCC on Linux supports it out of
+the box; on macOS, Apple's clang needs ``libomp`` (``brew install libomp``). Set ``NURADIOMC_OPENMP=0`` to build without
+OpenMP. The environment variable ``NURADIOMC_RAYTRACER_THREADS`` sets the number of threads (default: 1, because
+clusters usually run one simulation per core). The results are the same for any number of threads. For example:
+
+  .. code-block:: bash
+
+    export NURADIOMC_RAYTRACER_THREADS=4
+
+Builds from NuRadioMC versions without this feature keep working, with one thread; ``install.sh`` rebuilds them.
+
 The C++ analytic ray tracer can also be used standalone, using the ``Makefile`` included. For instructions, please refer to the ``README`` included in the ``NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing`` directory.
 
 RadioPropa numerical ray tracer (in development)
