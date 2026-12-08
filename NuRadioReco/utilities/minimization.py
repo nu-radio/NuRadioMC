@@ -218,10 +218,7 @@ class Minimizer:
             parameters_reference = np.copy(parameters_start)
 
         # Evaluate the objective function at the reference point:
-        if self.signal_function is not None:
-            objective_function_reference = self.objective_function(data, self.signal_function(parameters_reference))
-        else:
-            objective_function_reference = self.objective_function(parameters_reference)
+        objective_function_reference = self._function_to_minimize(parameters_reference / self.normalization)
 
         if profile:
             # Fix parameters which are being scanned:
@@ -241,10 +238,7 @@ class Minimizer:
             # Evaluate the objective function for each value of the scanned parameter:
             for i_x in range(n_x):
                 parameters[parameter_index] = parameter_values[i_x]
-                if self.signal_function is not None:
-                    objective_values[i_x] = self.objective_function(data, self.signal_function(parameters))
-                else:
-                    objective_values[i_x] = self.objective_function(parameters)
+                objective_values[i_x] = self._function_to_minimize(parameters / self.normalization)
 
         if plot:
             plt.figure(figsize=[4,3])
@@ -334,10 +328,7 @@ class Minimizer:
             parameters_reference = np.copy(parameters_start)
 
         # Evaluate the objective function at the reference point:
-        if self.signal_function is not None:
-            objective_function_reference = self.objective_function(data, self.signal_function(parameters_reference))
-        else:
-            objective_function_reference = self.objective_function(parameters_reference)
+        objective_function_reference = self._function_to_minimize(parameters_reference / self.normalization)
 
         if profile:
             # Fix the parameters being scanned:
@@ -362,10 +353,7 @@ class Minimizer:
                 for i_y in range(n_y):
                     parameters[parameter_index_x] = parameter_values_x[i_x]
                     parameters[parameter_index_y] = parameter_values_y[i_y]
-                    if self.signal_function is not None:
-                        objective_values[i_x, i_y] = self.objective_function(data, self.signal_function(parameters))
-                    else:
-                        objective_values[i_x, i_y] = self.objective_function(parameters)
+                    objective_values[i_x, i_y] = self._function_to_minimize(parameters / self.normalization)
 
         if plot:
             plt.figure(figsize=[4.2,3])
@@ -525,7 +513,7 @@ class Minimizer:
                                              self.parameters_bounds[:, 1] / self.normalization)
 
             # Calculate objective function
-            result = self._function_to_minimize(current_parameters)
+            result = self._function_to_minimize(current_parameters / self.normalization)
 
             if print_steps:
                 print(call, best_call, current_parameters, result)
