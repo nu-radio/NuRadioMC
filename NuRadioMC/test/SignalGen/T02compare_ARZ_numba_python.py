@@ -13,12 +13,16 @@ rounding for
   zero: both have to return the same NaN values instead of raising an error);
 * unsupported shower types: both have to raise the same exception with the same message.
 
+The loop implementation distributes the observer times over threads (``n_threads``, set by
+``NURADIOMC_ARZ_THREADS`` in the ``ARZ`` class); its result has to be bit-identical for any number of threads.
+
 coverage.py cannot trace numba-compiled code. With ``NUMBA_DISABLE_JIT=1``, the same loop implementation
 (``ARZ._get_vector_potential_loops``) runs as python and is compared on a reduced set of cases (it is slow
 without numba), which measures its test coverage.
 
 Exits with a non-zero code on failure.
 """
+import os
 import sys
 import numpy as np
 
@@ -90,6 +94,53 @@ def compare(case):
     return None
 
 
+def compare_threads(case, thread_numbers=(2, 3, 8)):
+    """ Return None if the loop implementation gives bit-identical results for all numbers of threads """
+    library_type = case["shower_type"]
+    profile_depth, profile_ce = arz.get_shower_profile(case["energy"], library_type, case["iN"])
+    args = (case["energy"], case["theta"], case["n_samples"], case["dt"], profile_depth, profile_ce)
+    kwargs = dict(shower_type=case["shower_type"], n_index=case["n_index"], distance=case["distance"],
+                  interp_factor=case["interp_factor"], interp_factor2=case["interp_factor2"],
+                  shift_for_xmax=case["shift_for_xmax"], em_factor=case["em_factor"],
+                  **model_parameters[library_type])
+    with np.errstate(all="ignore"):
+        reference = loop_implementation(*args, **kwargs, n_threads=1)
+        for n_threads in thread_numbers:
+            if not np.array_equal(loop_implementation(*args, **kwargs, n_threads=n_threads), reference,
+                                  equal_nan=True):
+                return f"{n_threads} threads differ from 1 thread"
+    return None
+
+
+def check_number_of_threads_setting():
+    """ NURADIOMC_ARZ_THREADS: default 1, invalid values raise; same time trace for any number of threads """
+    failures = []
+    old = os.environ.pop("NURADIOMC_ARZ_THREADS", None)
+    try:
+        if ARZ._get_number_of_threads() != 1:
+            failures.append("the default number of threads is not 1")
+        for invalid in ["0", "-1", "two"]:
+            os.environ["NURADIOMC_ARZ_THREADS"] = invalid
+            try:
+                ARZ._get_number_of_threads()
+                failures.append(f"NURADIOMC_ARZ_THREADS={invalid} did not raise")
+            except ValueError:
+                pass
+        if ARZ.numba_available:
+            traces = []
+            for n_threads in ["1", "4"]:
+                os.environ["NURADIOMC_ARZ_THREADS"] = n_threads
+                traces.append(arz.get_time_trace(1e18 * units.eV, np.arccos(1. / 1.78) + 1 * units.deg, 512,
+                                                 0.2 * units.ns, "HAD", 1.78, 1 * units.km, iN=2))
+            if not np.array_equal(traces[0], traces[1]):
+                failures.append("ARZ.get_time_trace differs for NURADIOMC_ARZ_THREADS=1 and 4")
+    finally:
+        os.environ.pop("NURADIOMC_ARZ_THREADS", None)
+        if old is not None:
+            os.environ["NURADIOMC_ARZ_THREADS"] = old
+    return failures
+
+
 def grid_cases(reduced=False):
     n_index = 1.78
     cherenkov_angle = np.arccos(1. / n_index) / units.deg
@@ -154,8 +205,18 @@ for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis
         if difference is not None:
             failures.append(f"{name}: {difference} for {case}")
 
+# threads: all random cases with numba, a few as python (slow)
+n_tested_threads = 0
+for case in random_cases(3, max_samples=128) if reduced else random_cases(100):
+    n_tested_threads += 1
+    difference = compare_threads(case)
+    if difference is not None:
+        failures.append(f"threads: {difference} for {case}")
+failures += check_number_of_threads_setting()
+
 if failures:
     print(f"{len(failures)} of {n_tested} cases differ:\n\t" + "\n\t".join(failures[:30]))
     sys.exit(1)
+print(f"loop implementation bit-identical for 1, 2, 3 and 8 threads in all {n_tested_threads} cases.")
 print(f"{'loop implementation run as python (numba disabled)' if reduced else 'numba implementation'} and "
       f"python implementation agree in all {n_tested} cases (rtol = {RTOL}).")

@@ -57,6 +57,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - ARZ2019/ARZ2020: the numba implementation of the vector potential (`ARZ.get_vector_potential_numba`) is ~2.7x faster
   (explicit loops instead of temporary arrays, skipping observer times without signal). Results agree with the previous
   implementation up to floating point rounding (~1e-15); the python implementation (used without numba) is unchanged.
+- ARZ2019/ARZ2020: the numba implementation of the vector potential can distribute the observer times over threads
+  (`NURADIOMC_ARZ_THREADS`, default 1; same results for any number of threads).
 
 bugfixes:
 - The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) and of `IceModelExpLayers.from_IceModel`
