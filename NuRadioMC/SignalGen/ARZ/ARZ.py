@@ -8,6 +8,7 @@ from radiotools import coordinatesystems as cstrafo
 from NuRadioReco.utilities.metaclasses import Singleton
 import os
 import logging
+import types
 try:
     from numba import jit, prange, config as numba_config
     numba_available = not numba_config.DISABLE_JIT  # NUMBA_DISABLE_JIT turns jit into a no-op
@@ -396,57 +397,6 @@ def _integrate_vector_potential(X, z, profile_ce, tobs, xn, amplitude, t0_pos, f
     return vp
 
 
-def _vector_potential_times(first, step, ttt, t_offset, tt_base_min, tt_base_max, length, R, X, xn,
-                            profile_dense, profile_ce_interp, interp_factor2, amplitude,
-                            t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm, vp):
-    """
-    Vector potential (not yet multiplied by the prefactor) for the observer times ``first``, ``first + step``, ...
-    of ``ttt``, written into the rows of ``vp``. The loop over the observer times of `_get_vector_potential_loops`;
-    see there for the parameters.
-    """
-    beta = 1.
-    n_z = len(length)
-    tt = np.empty(n_z)
-    for it in range(first, len(ttt), step):
-        tobs = ttt[it] + t_offset
-        if tobs + tt_base_min > 21. * units.ns or tobs + tt_base_max < -21. * units.ns:
-            continue
-
-        any_in_window = False
-        for i in range(n_z):
-            tt[i] = -(length[i] - (beta * c * tobs - xn * R[i])) / (c * beta)
-            if tt[i] < 20. * units.ns and tt[i] > -20. * units.ns:
-                any_in_window = True
-        if not any_in_window:
-            continue
-
-        profile_dense2, profile_ce_interp2, refined = _refine_profile_numba(
-            tt, profile_dense, profile_ce_interp, interp_factor2)
-        z = length
-        if refined:
-            z = profile_dense2 / rho
-
-        vp[it] = _integrate_vector_potential_numba(
-            X, z, profile_ce_interp2, tobs, xn, amplitude,
-            t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm)
-
-
-def _vector_potential_times_threads(n_threads, ttt, t_offset, tt_base_min, tt_base_max, length, R, X, xn,
-                                    profile_dense, profile_ce_interp, interp_factor2, amplitude,
-                                    t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm, vp):
-    """
-    `_vector_potential_times` on ``n_threads`` threads (meant to be compiled with numba's ``parallel=True``).
-
-    Thread k computes the observer times k, k + n_threads, ...: the expensive times around the Cherenkov
-    time are adjacent, so a split into contiguous blocks would leave most of the work to one thread.
-    """
-    for k in prange(n_threads):
-        _vector_potential_times_numba(
-            k, n_threads, ttt, t_offset, tt_base_min, tt_base_max, length, R, X, xn,
-            profile_dense, profile_ce_interp, interp_factor2, amplitude,
-            t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm, vp)
-
-
 def _get_vector_potential_loops(
         shower_energy, theta, N, dt, profile_depth, profile_ce,
         Af, freq_pos, freq_neg, exp_pos, exp_neg, t0_pos, t0_neg,
@@ -460,13 +410,8 @@ def _get_vector_potential_loops(
     trapezoid integration as `get_vector_potential`; the results agree up to floating point rounding.
     It avoids temporary arrays and skips observer times for which no part of the shower can contribute
     (the vector potential is zero there). It is only fast if compiled with numba, use `get_vector_potential`
-    without numba. See `get_vector_potential` for the parameters, except:
-
-    Parameters
-    ----------
-    n_threads: int (default 1)
-        number of threads over which the observer times are distributed (numba's ``prange``). Each time is
-        computed independently with the same operations, so the result does not depend on the number of threads.
+    without numba. See `get_vector_potential` for the parameters; ``n_threads`` > 1 needs the compilation with
+    ``parallel=True`` (`get_vector_potential_numba_parallel`), the result does not depend on it.
     """
     if shower_type != "HAD":
         em_factor = 1.
@@ -480,6 +425,7 @@ def _get_vector_potential_loops(
         N, dt, theta, profile_depth, profile_ce, n_index, distance, interp_factor, shift_for_xmax)
     N = len(ttt)
     xn = n_index
+    beta = 1.
     factor = -xmu / (4. * np.pi)
     fc = 4. * np.pi / (xmu * np.sin(np.arccos(1. / n_index)))
     amplitude = Af * shower_energy / units.TeV
@@ -498,31 +444,36 @@ def _get_vector_potential_loops(
     t_offset = (X[0] ** 2 + X[1] ** 2 + X[2] ** 2) ** 0.5 / c * xn
 
     vp = np.zeros((N, 3))
-    args = (ttt, t_offset, tt_base_min, tt_base_max, length, R, X, xn, profile_dense, profile_ce_interp,
-            interp_factor2, amplitude, t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm, vp)
-    if n_threads > 1:
-        _vector_potential_times_threads_numba(n_threads, *args)
-    else:
-        _vector_potential_times_numba(0, 1, *args)
+    # In parallel over n_threads threads if compiled with parallel=True: thread k takes the observer times k,
+    # k + n_threads, ..., so the expensive times around the Cherenkov time are shared out (numba's default split
+    # into contiguous blocks would leave them to one thread). Each time is computed in the same way.
+    for k in prange(n_threads):
+        tt = np.empty(n_z)
+        for it in range(k, N, n_threads):
+            tobs = ttt[it] + t_offset
+            if tobs + tt_base_min > 21. * units.ns or tobs + tt_base_max < -21. * units.ns:
+                continue
+
+            any_in_window = False
+            for i in range(n_z):
+                tt[i] = -(length[i] - (beta * c * tobs - xn * R[i])) / (c * beta)
+                if tt[i] < 20. * units.ns and tt[i] > -20. * units.ns:
+                    any_in_window = True
+            if not any_in_window:
+                continue
+
+            profile_dense2, profile_ce_interp2, refined = _refine_profile_numba(
+                tt, profile_dense, profile_ce_interp, interp_factor2)
+            # one expression: a conditional reassignment of z gives wrong results with parallel=True (numba 0.65)
+            z = profile_dense2 / rho if refined else length
+
+            vp[it] = _integrate_vector_potential_numba(
+                X, z, profile_ce_interp2, tobs, xn, amplitude,
+                t0_pos, freq_pos, exp_pos, t0_neg, freq_neg, exp_neg, norm)
 
     vp *= factor
 
     return vp
-
-
-def _get_number_of_threads():
-    """
-    Number of threads for the numba implementation of the vector potential: environment variable
-    ``NURADIOMC_ARZ_THREADS``, default 1 (clusters usually run one simulation per core).
-    """
-    value = os.environ.get("NURADIOMC_ARZ_THREADS", "1")
-    try:
-        n_threads = int(value)
-    except ValueError:
-        raise ValueError(f"NURADIOMC_ARZ_THREADS has to be a positive integer, got '{value}'")
-    if n_threads < 1:
-        raise ValueError(f"NURADIOMC_ARZ_THREADS has to be a positive integer, got '{value}'")
-    return n_threads
 
 
 if numba_available:
@@ -531,12 +482,15 @@ if numba_available:
     _prepare_vector_potential_numba = jit(_prepare_vector_potential, nopython=True, cache=True, error_model='numpy')
     _refine_profile_numba = jit(_refine_profile, nopython=True, cache=True, error_model='numpy')
     _integrate_vector_potential_numba = jit(_integrate_vector_potential, nopython=True, cache=True, error_model='numpy')
-    _vector_potential_times_numba = jit(_vector_potential_times, nopython=True, cache=True, error_model='numpy')
-    # parallel=True only for the loop over the threads: numba's parallel transformations (e.g. of array
-    # expressions and reductions) would change the order of operations, and with it the rounding
-    _vector_potential_times_threads_numba = jit(
-        _vector_potential_times_threads, nopython=True, cache=True, error_model='numpy', parallel=True)
     get_vector_potential_numba = jit(_get_vector_potential_loops, nopython=True, cache=True, error_model='numpy')
+    # for NURADIOMC_ARZ_THREADS > 1. Compiled from a renamed copy: numba caches by function name, and both
+    # compilations of the same function would share (and overwrite) one cache entry
+    _loops_copy = types.FunctionType(
+        _get_vector_potential_loops.__code__.replace(co_name="_get_vector_potential_loops_parallel"),
+        globals(), "_get_vector_potential_loops_parallel", _get_vector_potential_loops.__defaults__)
+    _loops_copy.__qualname__ = "_get_vector_potential_loops_parallel"
+    get_vector_potential_numba_parallel = jit(
+        _loops_copy, nopython=True, cache=True, error_model='numpy', parallel=True)
 else:
     # Without numba, get_vector_potential is used (get_vector_potential_numba is not defined). These aliases only
     # allow running _get_vector_potential_loops as python (slow), e.g. to measure its test coverage, which
@@ -544,8 +498,6 @@ else:
     _prepare_vector_potential_numba = _prepare_vector_potential
     _refine_profile_numba = _refine_profile
     _integrate_vector_potential_numba = _integrate_vector_potential
-    _vector_potential_times_numba = _vector_potential_times
-    _vector_potential_times_threads_numba = _vector_potential_times_threads
 
 
 def thetaprime_to_theta(thetaprime, xmax, R_prime):
@@ -911,12 +863,14 @@ class ARZ(metaclass=Singleton):
                 logger.error(msg)
                 raise NotImplementedError(msg)
             if self._use_numba:
-                vp = get_vector_potential_numba(
+                n_threads = int(os.environ.get("NURADIOMC_ARZ_THREADS", 1))
+                vp_function = get_vector_potential_numba_parallel if n_threads > 1 else get_vector_potential_numba
+                vp = vp_function(
                     shower_energy, theta, N, dt, profile_depth, profile_ce,
                     shower_type=shower_type, n_index=n_index, distance=R,
                     interp_factor=self._interp_factor, interp_factor2=self._interp_factor2,
                     shift_for_xmax=shift_for_xmax, **model_parameters, em_factor=em_factor,
-                    n_threads=_get_number_of_threads()
+                    n_threads=max(n_threads, 1)
                 )
             else:
                 vp = get_vector_potential(
