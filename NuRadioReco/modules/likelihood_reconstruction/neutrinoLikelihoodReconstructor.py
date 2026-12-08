@@ -610,7 +610,10 @@ class neutrinoLikelihoodReconstructor:
         # likelihood scan:
         if likelihood_scan:
             print("Likelihood scan:")
-            parameter_keys = ["energy", "zenith", "azimuth", "vertex_r_rel", "vertex_theta_rel", "vertex_phi_rel", "pulse_time"]
+            signal_parameter_keys = ["energy", "zenith", "azimuth", "vertex_r_rel", "vertex_theta_rel", "vertex_phi_rel", "pulse_time"]
+            nuis_parameter_keys = [f"nuis_{ind}" for ind in range(len(nuis_parameters_initial))]
+            parameter_keys = signal_parameter_keys + nuis_parameter_keys
+            assert len(parameter_keys) == len(params_fit)
             n_grid = 50
             for i_param in range(len(params_fit)):
                 print("i_param:", i_param)
