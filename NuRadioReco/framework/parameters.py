@@ -77,7 +77,7 @@ class channelParameters(Enum):
     bandwidth_NuRadioMC_simulation = 20  #: the integrated channel response (=bandwidth for signal chains without amplification) used in the MC simulation
     Vrms_trigger_NuRadioMC_simulation = 21  #: the noise rms of the trigger channels (optional) used in the MC simulation
     root_power_ratio = 22 #: the root power ratio (float)
-    impulsivity = 23  #: average of the CDF about the peak of the coherently summed waveform
+    impulsivity = 23  #: impulsivity of the channel trace, 2 * mean(CDF) - 1 in [-1, 1] (see `NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     entropy = 24  #: Shannon entropy of a waveform
     kurtosis = 25  #: kurtosis of a waveform
 
@@ -90,7 +90,7 @@ class channelParametersRNOG(Enum):
 class stationParametersRNOG(Enum):
     # RNO-G specific station parameters
     coherent_snr = 1  #: Signal to Noise Ratio of the coherently summed waveform using the SNR definition of #63 avg_ch_snr
-    coherent_impulsivity = 2  #: impulsivity of the coherently summed waveform
+    coherent_impulsivity = 2  #: impulsivity of the coherently summed waveform, in [-1, 1] (see `NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     coherent_entropy = 3  #: Shannon entropy of the coherently summed waveform
     coherent_kurtosis = 4  #: kurtosis of the coherently summed waveform
     coherent_time_lags = 5  #: time lags T_ref - T_i (in units of time, not samples) by which each channel was shifted (rolled) to align with the reference channel (coherent_ref_channel_id, lag 0) for the coherent sum, dict with channel id as key
