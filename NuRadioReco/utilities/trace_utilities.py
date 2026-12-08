@@ -573,7 +573,9 @@ def get_impulsivity(trace, envelope=None):
     to obtain an analytic signal (Hilbert envelope) and then determining the
     cumulative distribution function (CDF) of the square of the sorted envelope values i.e. power values based on their
     closeness to the maximum value. The average of the CDF is then scaled and returned
-    as the impulsivity value.
+    as the impulsivity value, 2 * mean(CDF) - 1, in [-1, 1]: 1 for all power in the maximum sample,
+    about 0 for power spread evenly over the trace, negative for less power near the envelope maximum
+    than an even spread would put there.
 
     Parameters
     ----------
@@ -585,14 +587,14 @@ def get_impulsivity(trace, envelope=None):
     Returns
     -------
     impulsivity: float or array of floats
-        Impulsivity of the signal (scaled between 0 and 1) (one value per row for 2D input)
+        Impulsivity of the signal, between -1 and 1 (one value per row for 2D input)
     """
 
     if envelope is None:
         envelope = get_hilbert_envelope(trace)
 
     cdf = _power_cdf(envelope)
-    impulsivity = np.maximum(np.mean(cdf, axis=-1) * 2.0 - 1.0, 0.0)
+    impulsivity = np.mean(cdf, axis=-1) * 2.0 - 1.0
 
     return impulsivity
 

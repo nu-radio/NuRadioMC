@@ -248,7 +248,7 @@ class channelParameters(TypedEnum):
         22,
         OneOf(per_window=Dict[float, float], value=float),
     )  #: the root power ratio per window length (key: window length in NuRadio time units, i.e. ns); a single float in older files
-    impulsivity = 23, float  #: average of the CDF about the peak of the coherently summed waveform
+    impulsivity = 23, float  #: impulsivity of the channel trace, 2 * mean(CDF) - 1 in [-1, 1] (see `NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     entropy = 24, float  #: Shannon entropy of a waveform
     kurtosis = 25, float  #: kurtosis of a waveform
     spectral_energy_ratios = 26, List[float]  #: target/reference band energy ratios, one per target band. See `NuRadioReco.modules.channelFrequencyContentCalculator`
@@ -272,7 +272,7 @@ class stationParametersRNOG(TypedEnum):
         1,
         float,
     )  #: Signal to Noise Ratio of the coherently summed waveform using the SNR definition of #63 avg_ch_snr
-    coherent_impulsivity = 2, float  #: impulsivity of the coherently summed waveform
+    coherent_impulsivity = 2, float  #: impulsivity of the coherently summed waveform, in [-1, 1] (see `NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     coherent_entropy = 3, float  #: Shannon entropy of the coherently summed waveform
     coherent_kurtosis = 4, float  #: kurtosis of the coherently summed waveform
     coherent_time_lags = 5, Dict[int, float]  #: time lags T_ref - T_i (in units of time, not samples) by which each channel was shifted (rolled) to align with the reference channel (coherent_ref_channel_id, lag 0) for the coherent sum, dict with channel id as key
