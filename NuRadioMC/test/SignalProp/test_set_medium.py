@@ -90,11 +90,7 @@ def test_same_medium_type_update():
 def test_switch_between_medium_types():
     """Switching between single layer and multilayer media rebuilds the 2D raytracing module."""
     model_single = medium.southpole_simple()
-<<<<<<< HEAD
-    model_multi = medium.greenland_simple_layered()
-=======
     model_multi = medium.greenland_3exp_density()
->>>>>>> raytracing-set-ice-model
 
     propagator = _traced(model_single)
 
