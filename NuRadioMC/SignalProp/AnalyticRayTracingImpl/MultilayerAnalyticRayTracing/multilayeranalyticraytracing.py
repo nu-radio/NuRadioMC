@@ -249,7 +249,12 @@ class multi_layer_ray_tracing_2D():
         return solution_type
 
     def find_solutions(self, x1, x2, plot=False, *_, **__):
+        """
+        Find the ray tracing solutions between x1 and x2 ((y, z) coordinates).
 
+        Rays that turn in the air (from an emitter in air beyond the horizontal reach of the direct ray)
+        are not supported: their solutions are dropped with a warning.
+        """
 
         dx = abs(x2[0] - x1[0])
         dz = abs(x2[1] - x1[1])
@@ -475,7 +480,7 @@ class multi_layer_ray_tracing_2D():
                 freqs = np.append(freqs, np.linspace(frequency[~det_mask].min(), frequency[~det_mask].max(), n_freqs // 2))
 
 
-        self._logger.debug("Frequency vector for attenuation calculation: {}".format(freqs))
+        self._logger.debug("Frequency vector for attenuation calculation: %s", freqs)
         return freqs
 
 

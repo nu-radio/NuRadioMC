@@ -1,5 +1,3 @@
-from NuRadioReco.detector.response import Response
-
 from NuRadioReco.detector.RNO_G.rnog_detector import \
     Detector, _keys_not_in_dict, _check_detector_time, _component_entry_to_response
 
@@ -205,7 +203,7 @@ class ModDetector(Detector):
         channel_id: int
             The channel id
 
-        componennt: dict
+        component: dict
             A dictionary with the properties of the component to be added.
 
         """
@@ -224,6 +222,27 @@ class ModDetector(Detector):
         self._Detector__buffered_stations[station_id]["channels"][channel_id]['signal_chain'] = signal_chain_dict
 
     def remove_component(self, station_id, channel_id, component):
+        """
+        Remove a component from the response chain of a given channel.
+
+        The component is looked up by value, i.e. ``component`` has to be the same
+        dictionary that is stored in the response chain. If no matching component is
+        found, the signal chain is left unchanged.
+
+        The cached total response is discarded and recalculated by the next call to
+        ``get_signal_chain_response``.
+
+        Parameters
+        ----------
+        station_id: int
+            The station id
+
+        channel_id: int
+            The channel id
+
+        component: dict
+            The component entry (as stored in the response chain) to be removed.
+        """
 
         signal_chain_dict = self.get_channel_signal_chain(station_id, channel_id)
 
@@ -231,6 +250,7 @@ class ModDetector(Detector):
         try:
             signal_chain_dict["response_chain"].remove(component)
         except ValueError:
+            self.logger.error(f"Component to be removed does not exist in signal chain for station '{station_id}', channel '{channel_id}'. No changes made to signal chain.")
             return
 
         # Invalidate the cached total response
@@ -240,6 +260,27 @@ class ModDetector(Detector):
         self._Detector__buffered_stations[station_id]["channels"][channel_id]['signal_chain'] = signal_chain_dict
 
     def get_component_by_name(self, station_id, channel_id, component_name):
+        """
+        Return the component with the given name from the response chain of a given channel.
+
+        Only the (non-trigger) response chain is searched.
+
+        Parameters
+        ----------
+        station_id: int
+            The station id
+
+        channel_id: int
+            The channel id
+
+        component_name: str
+            The ``name`` of the component to look for.
+
+        Returns
+        -------
+        component: dict or None
+            The matching component entry, or None if no component with this name exists.
+        """
         signal_chain_dict = self.get_channel_signal_chain(station_id, channel_id)
         for ind, existing_component in enumerate(signal_chain_dict["response_chain"]):
             if component_name == existing_component["name"]:
@@ -247,11 +288,45 @@ class ModDetector(Detector):
         return None
 
     def remove_component_by_name(self, station_id, channel_id, component_name):
+        """
+        Remove the component with the given name from the channel's response chain.
+
+        Does nothing if no component with this name exists. See ``remove_component``.
+
+        Parameters
+        ----------
+        station_id: int
+            The station id
+
+        channel_id: int
+            The channel id
+
+        component_name: str
+            The ``name`` of the component to be removed.
+        """
         component = self.get_component_by_name(station_id, channel_id, component_name)
         if component is not None:
             self.remove_component(station_id, channel_id, component)
 
     def set_component(self, station_id, channel_id, component):
+        """
+        Add a component to the channel's response chain, replacing an existing component
+        with the same name.
+
+        If no component with this name exists, this is equivalent to ``add_component``.
+
+        Parameters
+        ----------
+        station_id: int
+            The station id
+
+        channel_id: int
+            The channel id
+
+        component: dict
+            A dictionary with the properties of the component to be set. The ``name``
+            entry determines which existing component is replaced.
+        """
 
         # Check if there already is a component with the same name in the signal chain. If so, remove it.
         existing_component = self.get_component_by_name(station_id, channel_id, component["name"])
