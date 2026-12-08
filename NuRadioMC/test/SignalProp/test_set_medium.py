@@ -2,24 +2,9 @@
 """
 Tests for updating the medium of the analytic ray tracer on a per-ray basis.
 
-<<<<<<< HEAD
-`ray_tracing_base.set_medium` is the generic interface; the analytic ray tracer
-(``NuRadioMC.SignalProp.analyticraytracing.ray_tracing``) extends it because it keeps
-medium-derived state that has to be refreshed: the 2D ray tracing module (single layer or
-multilayer), the index of refraction at the surface and the internal raytracer used for
-the numerical focusing correction.
-
-The reference for every check is a freshly constructed ray tracer for the new medium: an
-updated ray tracer has to reproduce it exactly, while not reproducing the results for the
-old medium. Rejected media have to leave the ray tracer unchanged (the update is
-transactional).
-
-Run with ``python test_set_medium.py`` or ``python -m pytest test_set_medium.py``.
-=======
 The reference for every check is a freshly constructed ray tracer for the new medium: an
 updated ray tracer has to reproduce it exactly, while not reproducing the results for the
 old medium.
->>>>>>> raytracing-set-ice-model
 """
 import numpy as np
 
