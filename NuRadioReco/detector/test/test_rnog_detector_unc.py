@@ -393,52 +393,52 @@ def test_uncertainty_aware_detector():
         var1_up = _load_detector(os.path.join(folder, f"{prefix}_var_1__1_up.json.xz"))
         var1_dn = _load_detector(os.path.join(folder, f"{prefix}_var_1__1_dn.json.xz"))
 
+        def assert_current(reference, getters=("get_time_delay", "get_relative_position")):
+            interpolated = detector.as_detector()
+            for getter in getters:
+                _assert_detectors_close(interpolated, reference, getter)
+            _assert_ice_models_close(interpolated, reference)
+
+        def assert_current_interpolated(reference, variation, alpha):
+            interpolated = detector.as_detector()
+            _assert_interpolated_close(
+                interpolated, reference, variation, alpha, "get_time_delay")
+            _assert_interpolated_close(
+                interpolated, reference, variation, alpha, "get_relative_position")
+            _assert_ice_model_interpolated_close(
+                interpolated, reference, variation, alpha)
+
         # All nuisance parameters zero reproduce the nominal detector.
         detector.set_nuisance_values(np.zeros(2))
-        _assert_detectors_close(detector, nominal, "get_time_delay")
-        _assert_detectors_close(detector, nominal, "get_cable_delay")
-        _assert_detectors_close(detector, nominal, "get_relative_position")
-        _assert_ice_models_close(detector, nominal)
+        assert_current(
+            nominal, ("get_time_delay", "get_cable_delay", "get_relative_position"))
 
         # +/-1 reproduces the corresponding eigenvariation.
         detector.set_nuisance_values(np.array([1.0, 0.0]))
-        _assert_detectors_close(detector, var0_up, "get_time_delay")
-        _assert_detectors_close(detector, var0_up, "get_relative_position")
-        _assert_ice_models_close(detector, var0_up)
+        assert_current(var0_up)
 
         detector.set_nuisance_values(np.array([-1.0, 0.0]))
-        _assert_detectors_close(detector, var0_dn, "get_time_delay")
-        _assert_detectors_close(detector, var0_dn, "get_relative_position")
-        _assert_ice_models_close(detector, var0_dn)
+        assert_current(var0_dn)
 
         detector.set_nuisance_values(np.array([0.0, 1.0]))
-        _assert_detectors_close(detector, var1_up, "get_time_delay")
-        _assert_detectors_close(detector, var1_up, "get_relative_position")
-        _assert_ice_models_close(detector, var1_up)
+        assert_current(var1_up)
 
         detector.set_nuisance_values(np.array([0.0, -1.0]))
-        _assert_detectors_close(detector, var1_dn, "get_time_delay")
-        _assert_detectors_close(detector, var1_dn, "get_relative_position")
-        _assert_ice_models_close(detector, var1_dn)
+        assert_current(var1_dn)
 
         # Fractional values interpolate linearly between nominal and the corresponding variation.
         detector.set_nuisance_values(np.array([0.5, 0.0]))
-        _assert_interpolated_close(detector, nominal, var0_up, 0.5, "get_time_delay")
-        _assert_interpolated_close(detector, nominal, var0_up, 0.5, "get_relative_position")
-        _assert_ice_model_interpolated_close(detector, nominal, var0_up, 0.5)
+        assert_current_interpolated(nominal, var0_up, 0.5)
 
         detector.set_nuisance_values(np.array([-0.5, 0.0]))
-        _assert_interpolated_close(detector, nominal, var0_dn, 0.5, "get_time_delay")
-        _assert_interpolated_close(detector, nominal, var0_dn, 0.5, "get_relative_position")
-        _assert_ice_model_interpolated_close(detector, nominal, var0_dn, 0.5)
+        assert_current_interpolated(nominal, var0_dn, 0.5)
 
         detector.set_nuisance_values(np.array([0.0, 0.5]))
-        _assert_interpolated_close(detector, nominal, var1_up, 0.5, "get_time_delay")
-        _assert_interpolated_close(detector, nominal, var1_up, 0.5, "get_relative_position")
-        _assert_ice_model_interpolated_close(detector, nominal, var1_up, 0.5)
+        assert_current_interpolated(nominal, var1_up, 0.5)
 
         # Different variations can be combined.
         detector.set_nuisance_values(np.array([0.5, -0.5]))
+        interpolated = detector.as_detector()
         for channel_id in CHANNEL_IDS:
             expected_time_delay = (
                 nominal.get_time_delay(STATION_ID, channel_id)
@@ -447,7 +447,7 @@ def test_uncertainty_aware_detector():
                 + 0.5 * (var1_dn.get_time_delay(STATION_ID, channel_id)
                          - nominal.get_time_delay(STATION_ID, channel_id)))
             np.testing.assert_allclose(
-                detector.get_time_delay(STATION_ID, channel_id), expected_time_delay,
+                interpolated.get_time_delay(STATION_ID, channel_id), expected_time_delay,
                 rtol=1e-12, atol=1e-12,
                 err_msg=f"combined time delay differs for channel {channel_id}")
 
@@ -458,7 +458,7 @@ def test_uncertainty_aware_detector():
                 + 0.5 * (var1_dn.get_relative_position(STATION_ID, channel_id)
                          - nominal.get_relative_position(STATION_ID, channel_id)))
             np.testing.assert_allclose(
-                detector.get_relative_position(STATION_ID, channel_id), expected_position,
+                interpolated.get_relative_position(STATION_ID, channel_id), expected_position,
                 rtol=1e-12, atol=1e-12,
                 err_msg=f"combined position differs for channel {channel_id}")
 
@@ -467,7 +467,7 @@ def test_uncertainty_aware_detector():
             + _interpolated_ice_model(nominal, var1_dn, 0.5)
             - _index_of_refraction(nominal))
         np.testing.assert_allclose(
-            _index_of_refraction(detector), expected_ice_model,
+            _index_of_refraction(interpolated), expected_ice_model,
             rtol=1e-12, atol=1e-12, err_msg="combined ice model differs")
 
         # A wrong number of nuisance parameters is rejected.
