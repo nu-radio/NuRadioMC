@@ -82,6 +82,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   interpolated with np.interp (for the default 'complex' interpolation), which brackets the whole vector at once in C.
   The bilinear interpolation of the two angular axes is written as a single weighted sum of the four corners. Together
   ~3x faster for a 2048 sample trace, results agree to 1e-15.
+- `coreas.read_CORSIKA7` reads FAERIE simulations: the new argument `observer_group` selects the observer group
+  (e.g. `observers_geant` for the in-ice emission), traces with an odd number of samples are padded with one zero,
+  and `create_sim_shower_from_hdf5` no longer requires `GroundLevelRefractiveIndex`.
 - The rotation of the vector effective length into the NuRadio on-sky system is skipped when the antenna is only rolled
   about the polar axis (i.e. for vertically oriented Vpols/Hpols and upward facing LPDAs), where it is the identity for
   every direction. This is ~8-15% of the antenna response lookup and applies to 126 of the 168 channels of RNO_season_2023.

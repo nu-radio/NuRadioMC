@@ -296,7 +296,7 @@ def convert_nuradio_positions_to_ground(geo_pos, declination=0):
 
 
 # READER FUNCTIONS
-def read_CORSIKA7(input_file, declination=None, site=None):
+def read_CORSIKA7(input_file, declination=None, site=None, observer_group="observers"):
     """
     This function reads in a CORSIKA/CoREAS HDF5 file and returns an Event object with all relevant information
     from the file. This Event object can then be used to create an interpolator, for example.
@@ -321,6 +321,9 @@ def read_CORSIKA7(input_file, declination=None, site=None):
     site: str, default=None
         Instead of declination, a site name can be given to retrieve the declination using the magnetic field
         as obtained from the radiotools.helper.get_magnetic_field_vector() function
+    observer_group: str, default="observers"
+        Name of the group in ``CoREAS`` from which the observers are read. FAERIE simulations store the
+        in-ice emission in the group ``observers_geant``.
 
     Returns
     -------
@@ -358,7 +361,13 @@ def read_CORSIKA7(input_file, declination=None, site=None):
 
     sim_station.set_is_cosmic_ray()
 
-    for j_obs, observer in enumerate(corsika['CoREAS']['observers'].values()):
+    if observer_group not in corsika['CoREAS']:
+        available_groups = [key for key in corsika['CoREAS'] if isinstance(corsika['CoREAS'][key], h5py.Group)]
+        corsika.close()
+        raise KeyError(
+            f"No observer group '{observer_group}' in {input_file}. Available groups: {available_groups}")
+
+    for j_obs, observer in enumerate(corsika['CoREAS'][observer_group].values()):
         obs_positions_geo = convert_obs_positions_to_nuradio_on_ground(
             observer.attrs['position'], declination
         )

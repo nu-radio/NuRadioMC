@@ -348,6 +348,11 @@ jobs:
       run: |
         python NuRadioReco/test/utilities/test_trace_utilities.py
 
+    - name: "Test reading CoREAS and FAERIE HDF5 files"
+      if: always()
+      run: |
+        python NuRadioReco/test/io/test_read_corsika7.py
+
     - name: "Test calibration pulser example"
       if: always()
       run: |
