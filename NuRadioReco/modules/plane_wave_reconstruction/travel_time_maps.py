@@ -218,11 +218,10 @@ def load_map_non_interp(path: str | Path) -> dict:
 
 
 if __name__ == "__main__":
-    
-    ## Build and save the travel-time map for the specified station and calibration.
-    
-    from reconstruction import _build_travel_time_map, _load_ice_model
 
+    ## Build and save the travel-time map for the specified station and calibration.
+    import pandas as pd
+    from NuRadioReco.modules.plane_wave_reconstruction.reconstruction import _build_travel_time_map, _load_ice_model
     
     arg_parser = ArgumentParser()
     arg_parser.add_argument("--station", type=int, required=True, help="Station number")
@@ -234,12 +233,12 @@ if __name__ == "__main__":
     station_ = args.station
     det_file = args.calibration
     
-    if station_ == 11 and det_file !="null":
+    if station_ == 11 and det_file != "null":
         det_file = "/cvmfs/rnog.opensciencegrid.org/calibration/latest/station_11.json.xz"
     if det_file == "null":
         det_file = None
 
-    channels = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23]  # All channels TODO: account for new stations' channel mappin
+    channels = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23]  # All channels TODO: account for new stations' channel mapping
     map_path = args.map
 
     if det_file is not None:
@@ -252,7 +251,7 @@ if __name__ == "__main__":
         else:
             detector.update(pd.to_datetime("2024-06-01T00:00:00"))
 
-            # load calibrated ice model
+        # load calibrated ice model
         ice_model = _load_ice_model(det_file)
         map_path += "_calib.h5"
 
