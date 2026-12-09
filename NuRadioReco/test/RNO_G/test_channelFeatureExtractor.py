@@ -2,6 +2,7 @@
 Test of ``channelFeatureExtractor`` on a synthetic station: a pulse in channel 0, noise only in channels 1-3,
 a constant trace (not read out) in channel 4.
 """
+import logging
 import warnings
 
 import numpy as np
@@ -83,12 +84,33 @@ def test_channel_selection():
     assert [ch.has_parameter(chp.impulsivity) for ch in station.iter_channels()] == [False, False, True, False, False]
 
 
-def test_windows_and_existing_snr():
+def test_windows():
+    station = run(dict(root_power_ratio_windows=[25 * units.ns]))
+    assert list(station.get_channel(0)[chp.root_power_ratio]) == [25 * units.ns]
+
+
+def test_existing_snr_is_overwritten():
+    class Records(logging.Handler):
+        def __init__(self):
+            super().__init__()
+            self.messages = []
+
+        def emit(self, record):
+            self.messages.append(record.getMessage())
+
     station = make_station()
     station.get_channel(0).set_parameter(chp.SNR, {"peak_amplitude": 1.})
-    run(dict(root_power_ratio_windows=[25 * units.ns]), station=station)
-    assert list(station.get_channel(0)[chp.root_power_ratio]) == [25 * units.ns]
-    assert set(station.get_channel(0)[chp.SNR]) == {"peak_amplitude", "peak_2_peak_amplitude_split_noise_rms"}
+    records = Records()
+    logger = logging.getLogger("NuRadioReco.RNO_G.channelFeatureExtractor")
+    logger.addHandler(records)
+    try:
+        run(station=station)
+    finally:
+        logger.removeHandler(records)
+
+    assert set(station.get_channel(0)[chp.SNR]) == {"peak_2_peak_amplitude_split_noise_rms"}
+    assert [m for m in records.messages if "SNR" in m] == [
+        "Channel 0 already has an SNR parameter: it is overwritten (logged once per channel)."]
 
 
 

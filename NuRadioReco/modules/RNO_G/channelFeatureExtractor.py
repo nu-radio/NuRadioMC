@@ -26,8 +26,9 @@ class channelFeatureExtractor:
     - ``noise_rms``: that noise RMS
     - ``SNR``: the entry ``'peak_2_peak_amplitude_split_noise_rms'`` of the SNR definitions dict, i.e. the
       maximum peak to peak amplitude within ``coincidence_window_size`` over twice the noise RMS
-      (as `NuRadioReco.utilities.trace_utilities.get_signal_to_noise_ratio`). Other definitions already stored
-      on the channel (e.g. by `NuRadioReco.modules.channelSignalReconstructor`) are kept.
+      (as `NuRadioReco.utilities.trace_utilities.get_signal_to_noise_ratio`). An SNR already stored on the
+      channel (e.g. by `NuRadioReco.modules.channelSignalReconstructor`) is overwritten, with a warning
+      (logged once per channel).
     - ``impulsivity``: impulsivity of the Hilbert envelope (`NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     - ``root_power_ratio``: {window length: root power ratio}
       (`NuRadioReco.utilities.trace_utilities.get_root_power_ratio`)
@@ -57,6 +58,8 @@ class channelFeatureExtractor:
         self.__root_power_ratio_windows = [float(window) for window in root_power_ratio_windows]
         # Channels with a constant trace already logged (once per channel)
         self.__logged_constant = set()
+        # Channels whose existing SNR parameter was overwritten, already logged (once per channel)
+        self.__logged_snr = set()
 
     @register_run()
     def run(self, evt, station, det=None, channel_ids=None):
@@ -110,16 +113,14 @@ class channelFeatureExtractor:
                 self.__store(channel, rms[i], snr[i], impulsivity[i],
                              {window: float(values[i]) for window, values in root_power_ratio.items()})
 
-    @staticmethod
-    def __store(channel, rms, snr, impulsivity, root_power_ratio):
-        snr_definitions = {}
-        if channel.has_parameter(chp.SNR) and isinstance(channel.get_parameter(chp.SNR), dict):
-            snr_definitions = dict(channel.get_parameter(chp.SNR))
-
-        snr_definitions['peak_2_peak_amplitude_split_noise_rms'] = float(snr)
+    def __store(self, channel, rms, snr, impulsivity, root_power_ratio):
+        if channel.has_parameter(chp.SNR) and channel.get_id() not in self.__logged_snr:
+            logger.warning(f"Channel {channel.get_id()} already has an SNR parameter: it is overwritten "
+                           f"(logged once per channel).")
+            self.__logged_snr.add(channel.get_id())
 
         channel.set_parameter(chp.noise_rms, float(rms))
-        channel.set_parameter(chp.SNR, snr_definitions)
+        channel.set_parameter(chp.SNR, {'peak_2_peak_amplitude_split_noise_rms': float(snr)})
         channel.set_parameter(chp.impulsivity, float(impulsivity))
         channel.set_parameter(chp.root_power_ratio, root_power_ratio)
 
