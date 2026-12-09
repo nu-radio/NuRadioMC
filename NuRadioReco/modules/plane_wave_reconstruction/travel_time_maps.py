@@ -267,18 +267,18 @@ if __name__ == "__main__":
 
         # load standard ice model
         from NuRadioMC.utilities import medium
-        ice_model = medium.greenland_3exp_layered()
+        ice_model = medium.greenland_3exp_density()
         map_path += "_null.h5"
 
     print(f"Building travel-time map for station {station_} with calibration: {args.calibration}")
 
     prep_map = _build_travel_time_map(detector, ice_model, station_, channels,
-                                      zeniths=np.linspace(0.001, np.pi / 2, 90*1),
-                                      azimuths=np.linspace(0, 2 * np.pi, 360*1),
+                                      zeniths_steps=90,
+                                      azimuths_steps=360,
                                       #use_multiprocessing=True
                                       )
 
-    save_map(map_path, prep_map)
+    save_map(map_path, prep_map, compression_level=args.compression_level)
 
     file_size = os.path.getsize(map_path) / (1024 * 1024)  # Size in MB
     print(f"Travel-time map saved to {map_path} (Size: {file_size:.2f} MB)")
