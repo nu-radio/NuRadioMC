@@ -46,20 +46,6 @@ class GlitchInfo:
         with gzip.open(self.filepath, "rt", encoding="utf-8") as f:
             self.all_data = json.load(f)
         
-        """
-        # Extract information for the requested run
-        self.data = all_data.get(str(self.run_number))
-
-        if self.data is None:
-            raise KeyError(
-                f"Glitch information not found for station "
-                f"{self.station_id}, year {year}, "
-                f"run {self.run_number}"
-            )
-
-        self.status = self.data.get("status", "unknown")
-        self.channels = self.data.get("channels", {})
-        """
     # --------------------------------------------------
     # Event timestamp extraction
     # --------------------------------------------------

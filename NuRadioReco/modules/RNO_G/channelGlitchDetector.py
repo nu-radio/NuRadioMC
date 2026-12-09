@@ -2,7 +2,7 @@ from NuRadioReco.modules.base.module import register_run
 from NuRadioReco.utilities import units
 from NuRadioReco.framework.parameters import channelParametersRNOG as chp
 from NuRadioReco.framework.event import Event
-from NuRadioReco.utilities.read_glitch_json import GlitchInfo
+from NuRadioReco.utilities.RNOG.read_glitch_json import GlitchInfo
 import numpy as np
 import logging
 import collections
@@ -278,4 +278,27 @@ def has_transition(event_or_station):
             return True
 
     return False
+
+def glitch_filter(event_or_station):
+    """
+    Removes transition channels from event
+
+    Requires the RNO_G.glitchDetector module to have ran on the event.
+
+    Parameters
+    ----------
+    event_or_station : Event or Station
+        The event or station to check for transition channels. If an event is given, the first station is used
+        (if multiple stations exist in the event an error is raised).
+
+    """ 
+    if isinstance(event_or_station, Event):
+        # This will throw an error if the event has more than one station
+        station = event_or_station.get_station()
+    else:
+        station = event_or_station
+
+    for channel in station.iter_channels():
+        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+            station.remove_channel(channel.get_id())
 
