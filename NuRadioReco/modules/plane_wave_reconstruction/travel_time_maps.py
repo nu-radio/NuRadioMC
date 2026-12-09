@@ -10,13 +10,12 @@ from pathlib import Path
 
 import h5py
 import numpy as np
-import pandas as pd
 from scipy.interpolate import RectSphereBivariateSpline
 
 from NuRadioReco.detector.RNO_G.rnog_detector import Detector
 
 
-def save_map(path: str | Path, tt_map: dict) -> None:
+def save_map(path: str | Path, tt_map: dict, compression_level: int = 4) -> None:
     """Save a travel-time map using gzip-compressed HDF5 datasets.
 
     Parameters
@@ -25,6 +24,8 @@ def save_map(path: str | Path, tt_map: dict) -> None:
         The file path to save the travel-time map.
     tt_map : dict
         The travel-time map to save, containing 'zeniths', 'azimuths', and channel-pair arrays.
+    compression_level : int, optional
+        gzip compression level (0-9). Default is 4.
     """
     destination = Path(path)
     with tempfile.NamedTemporaryFile(
@@ -43,10 +44,14 @@ def save_map(path: str | Path, tt_map: dict) -> None:
             for pair, values in tt_map.items():
                 if isinstance(pair, tuple):
                     channel_a, channel_b = pair
-                    maps.create_dataset(f"{channel_a}_{channel_b}", data=values, compression="gzip")
+                    maps.create_dataset(f"{channel_a}_{channel_b}", data=values, compression="gzip",
+                                        compression_opts=compression_level)
         os.replace(temporary_path, destination)
     except Exception:
-        temporary_path.unlink(missing_ok=True)
+        try:
+            temporary_path.unlink()
+        except FileNotFoundError:
+            pass
         raise
 
 
