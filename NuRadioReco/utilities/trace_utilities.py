@@ -535,7 +535,9 @@ def get_root_power_ratio(trace, times, noise_rms, window=25 * units.ns):
     if sum_win_idx < 1:
         raise ValueError(f"Window of {window / units.ns:.3g} ns is shorter than half a sample ({dt / units.ns:.3g} ns).")
 
-    smoothed_root_power = np.sqrt(scipy.ndimage.uniform_filter1d(trace ** 2, size=sum_win_idx, axis=-1, mode='constant'))
+    # Clip at 0: the running mean can come out slightly negative (rounding) where the trace is exactly zero
+    smoothed_power = scipy.ndimage.uniform_filter1d(trace ** 2, size=sum_win_idx, axis=-1, mode='constant')
+    smoothed_root_power = np.sqrt(np.maximum(smoothed_power, 0))
     max_val = np.max(smoothed_root_power, axis=-1)
 
     with np.errstate(divide='ignore', invalid='ignore'):
