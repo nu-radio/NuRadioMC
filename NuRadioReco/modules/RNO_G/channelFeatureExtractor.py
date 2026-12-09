@@ -34,6 +34,8 @@ class channelFeatureExtractor:
       (`NuRadioReco.utilities.trace_utilities.get_root_power_ratio`)
 
     A channel with a constant trace (e.g. not read out) gets NaN for these features (logged once per channel).
+    A channel with a noise RMS of 0 but a signal (e.g. a noiseless simulation, with at least half of the trace
+    zero) gets an SNR and root power ratio of inf (logged once per channel).
     """
 
     def __init__(self):
@@ -60,6 +62,8 @@ class channelFeatureExtractor:
         self.__logged_constant = set()
         # Channels whose existing SNR parameter was overwritten, already logged (once per channel)
         self.__logged_snr = set()
+        # Channels with a noise RMS of 0 already logged (once per channel)
+        self.__logged_zero_rms = set()
 
     @register_run()
     def run(self, evt, station, det=None, channel_ids=None):
@@ -99,7 +103,14 @@ class channelFeatureExtractor:
 
             rms = trace_utilities.get_split_trace_noise_RMS(traces, segments=4, lowest=2)
             p2p = np.amax(trace_utilities.peak_to_peak_amplitudes(traces, window), axis=-1)
-            snr = p2p / (2 * rms)
+            with np.errstate(divide='ignore'):
+                snr = p2p / (2 * rms)
+
+            for channel in np.array(channels, dtype=object)[rms == 0]:
+                if channel.get_id() not in self.__logged_zero_rms:
+                    logger.warning(f"Channel {channel.get_id()} has a noise RMS of 0 (noiseless trace?): its SNR and "
+                                   f"root power ratio are inf (logged once per channel).")
+                    self.__logged_zero_rms.add(channel.get_id())
 
             envelopes = trace_utilities.get_hilbert_envelope(traces)
             impulsivity = trace_utilities.get_impulsivity(traces, envelope=envelopes)

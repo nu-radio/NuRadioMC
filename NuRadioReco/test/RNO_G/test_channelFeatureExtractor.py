@@ -75,6 +75,24 @@ def test_constant_channel():
     assert all(np.isnan(value) for value in channel[chp.root_power_ratio].values())
 
 
+def test_zero_noise_rms():
+    # Noiseless trace: a pulse in the first quarter, zeros elsewhere
+    station = Station(11)
+    channel = Channel(0)
+    times = np.arange(N_SAMPLES) / SAMPLING_RATE
+    channel.set_trace(np.exp(-0.5 * ((times - 50) / 2) ** 2) * np.sin(2 * np.pi * 0.25 * (times - 50)), SAMPLING_RATE)
+    station.add_channel(channel)
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="divide by zero")
+        run(station=station)
+
+    assert channel[chp.noise_rms] == 0
+    assert np.isinf(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'])
+    assert all(np.isinf(value) for value in channel[chp.root_power_ratio].values())
+    assert channel[chp.impulsivity] > 0.5
+
+
 def test_channel_selection():
     station = run(dict(channel_ids=[0, 1]))
     assert [ch.has_parameter(chp.impulsivity) for ch in station.iter_channels()] == [True, True, False, False, False]
