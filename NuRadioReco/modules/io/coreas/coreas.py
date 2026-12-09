@@ -367,6 +367,10 @@ def read_CORSIKA7(input_file, declination=None, site=None):
             observer, zenith, azimuth, magnetic_field_vector
         )
 
+        # traces need an even number of samples (FAERIE writes traces of any length): pad one zero at the end
+        if efield.shape[-1] % 2:
+            efield = np.pad(efield, ((0, 0), (0, 1)))
+
         add_electric_field_to_sim_station(
             sim_station, [j_obs],
             efield, efield_time[0],
