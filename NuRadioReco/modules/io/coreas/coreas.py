@@ -522,11 +522,11 @@ def create_sim_shower_from_hdf5(corsika, declination=0):
     - the core position
     - the depth of the shower maximum (in g/cm2, converted to internal units)
     - the distance of the shower maximum (in cm, converted to internal units)
-    - the refractive index at ground level
     - the declination of the magnetic field
 
     Lastly, these parameters are also saved IF they are available in the HDF5 file:
 
+    - the refractive index at ground level (not written by FAERIE)
     - the atmospheric model used for the simulation
     - the electromagnetic energy of the shower (only present in high-level quantities are present)
 
@@ -571,9 +571,10 @@ def create_sim_shower_from_hdf5(corsika, declination=0):
     sim_shower.set_parameter(
         shp.distance_shower_maximum_geometric, corsika['CoREAS'].attrs["DistanceOfShowerMaximum"] * units.cm
     )
-    sim_shower.set_parameter(
-        shp.refractive_index_at_ground, corsika['CoREAS'].attrs["GroundLevelRefractiveIndex"]
-    )
+    if "GroundLevelRefractiveIndex" in corsika['CoREAS'].attrs:
+        sim_shower.set_parameter(
+            shp.refractive_index_at_ground, corsika['CoREAS'].attrs["GroundLevelRefractiveIndex"]
+        )
     sim_shower.set_parameter(
         shp.magnetic_field_rotation, corsika['CoREAS'].attrs["RotationAngleForMagfieldDeclination"] * units.degree
     )
