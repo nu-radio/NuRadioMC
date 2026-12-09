@@ -60,7 +60,7 @@ def compare(case, reference=ARZ.get_vector_potential, implementation=loop_implem
                   shift_for_xmax=case["shift_for_xmax"], em_factor=case["em_factor"],
                   **model_parameters[library_type])
     results = []
-    for function in (reference, implementation):
+    for function in (ARZ.get_vector_potential, loop_implementation):
         try:
             with np.errstate(all="ignore"):
                 results.append(function(*args, **kwargs))
