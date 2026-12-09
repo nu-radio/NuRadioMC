@@ -140,6 +140,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   Moore's Bay for single rays) and C0, focusing and transmission of ice-air rays (~2e-4).
 
 bugfixes:
+- `trace_utilities.get_root_power_ratio` no longer returns NaN for traces with a stretch of exact zeros (rounding
+  made the sliding mean power slightly negative there; it is now clipped at 0 before the square root).
 - `ray_tracing.get_time_difference_plane_wave` no longer raises a ZeroDivisionError for a vertical plane wave (zenith 0).
   The zenith angle is the one in air at the surface (ray parameter p = n_air * sin(zenith), n_air of the model's air layer).
 - The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) was upside down: n rose from 1.0 at the

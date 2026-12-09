@@ -10,6 +10,7 @@ Run with ``--generate`` to print the reference dictionaries for the current impl
 """
 import pprint
 import sys
+import warnings
 
 import numpy as np
 
@@ -115,6 +116,23 @@ def test_root_power_ratio_2d():
     assert np.isinf(rpr[1]) and np.isinf(trace_utilities.get_root_power_ratio(trace, times, 0))
 
 
+def test_root_power_ratio_zero_stretch():
+    # Exact zeros (second half of the trace) give no NaN or sqrt warning: the same values as tiny noise there
+    times, trace = make_trace(2048, 2048)
+    trace[1024:] = 0
+    tiny = trace.copy()
+    tiny[1024:] = 1e-12
+    rms = trace_utilities.get_split_trace_noise_RMS(trace[:1024])
+    for window in [5 * units.ns, 10 * units.ns, 25 * units.ns]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            rpr = trace_utilities.get_root_power_ratio(trace, times, rms, window=window)
+
+        assert np.isfinite(rpr), window
+        check(f"root_power_ratio, zero stretch, {window} ns", rpr,
+              trace_utilities.get_root_power_ratio(tiny, times, rms, window=window))
+
+
 def gaussian_pulse_widths(sampling_rate, offset, sigma=1 * units.ns, length=400 * units.ns):
     """ Power widths of a Gaussian envelope of width `sigma` centred `offset` after the middle of
     the trace (the envelope is passed directly, without a Hilbert transform). """
@@ -158,6 +176,7 @@ if __name__ == "__main__":
         test_trace_utilities()
         test_root_power_ratio_window()
         test_root_power_ratio_2d()
+        test_root_power_ratio_zero_stretch()
         test_power_widths_interpolation()
         test_power_widths_2d()
         print("OK")

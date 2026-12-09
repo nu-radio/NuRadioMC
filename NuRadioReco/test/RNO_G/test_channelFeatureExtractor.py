@@ -84,7 +84,7 @@ def test_zero_noise_rms():
     station.add_channel(channel)
 
     with warnings.catch_warnings():
-        warnings.filterwarnings("error", message="divide by zero")
+        warnings.simplefilter("error")  # no divide by zero or invalid sqrt RuntimeWarning
         run(station=station)
 
     assert channel[chp.noise_rms] == 0
