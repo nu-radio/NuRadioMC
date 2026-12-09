@@ -35,7 +35,8 @@ class channelFeatureExtractor:
     - ``signal_time``: time of the maximum of the Hilbert envelope (relative to the station time, as
       ``channel.get_times()``)
 
-    A channel with a constant trace (e.g. not read out) gets NaN for these features (logged once per channel).
+    A channel with a constant trace (e.g. not read out) or with NaN / inf samples gets NaN for these features
+    (logged once per channel).
     A channel with a noise RMS of 0 but a signal (e.g. a noiseless simulation, with at least half of the trace
     zero) gets an SNR and root power ratio of inf (logged once per channel).
     """
@@ -60,7 +61,7 @@ class channelFeatureExtractor:
         self.__channel_ids = channel_ids
         self.__coincidence_window_size = coincidence_window_size
         self.__root_power_ratio_windows = [float(window) for window in root_power_ratio_windows]
-        # Channels with a constant trace already logged (once per channel)
+        # Channels with a constant or non-finite trace already logged (once per channel)
         self.__logged_constant = set()
         # Channels whose existing SNR parameter was overwritten, already logged (once per channel)
         self.__logged_snr = set()
@@ -86,10 +87,11 @@ class channelFeatureExtractor:
 
         groups = defaultdict(list)
         for channel in station.iter_channels(use_channels=channel_ids):
-            if np.ptp(channel.get_trace()) == 0:
+            trace = channel.get_trace()
+            if not np.all(np.isfinite(trace)) or np.ptp(trace) == 0:
                 if channel.get_id() not in self.__logged_constant:
-                    logger.warning(f"Channel {channel.get_id()} has a constant trace: its features are NaN "
-                                   f"(logged once per channel).")
+                    logger.warning(f"Channel {channel.get_id()} has a constant trace or NaN / inf samples: its "
+                                   f"features are NaN (logged once per channel).")
                     self.__logged_constant.add(channel.get_id())
 
                 self.__store(channel, np.nan, np.nan, np.nan,

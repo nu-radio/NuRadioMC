@@ -77,6 +77,18 @@ def test_constant_channel():
     assert all(np.isnan(value) for value in channel[chp.root_power_ratio].values())
 
 
+def test_non_finite_trace():
+    # A NaN sample: all features NaN (also the signal time, which argmax would put at the NaN)
+    station = make_station()
+    trace = station.get_channel(0).get_trace()
+    trace[100] = np.nan
+    station.get_channel(0).set_trace(trace, SAMPLING_RATE)
+    channel = run(station=station).get_channel(0)
+    assert np.isnan(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'])
+    assert np.isnan(channel[chp.impulsivity]) and np.isnan(channel[chp.signal_time])
+    assert all(np.isnan(value) for value in channel[chp.root_power_ratio].values())
+
+
 def test_zero_noise_rms():
     # Noiseless trace: a pulse in the first quarter, zeros elsewhere
     station = Station(11)
