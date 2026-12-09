@@ -1,0 +1,99 @@
+"""
+Test of ``channelFeatureExtractor`` on a synthetic station: a pulse in channel 0, noise only in channels 1-3,
+a constant trace (not read out) in channel 4.
+"""
+import warnings
+
+import numpy as np
+
+from NuRadioReco.framework.channel import Channel
+from NuRadioReco.framework.event import Event
+from NuRadioReco.framework.parameters import channelParameters as chp
+from NuRadioReco.framework.station import Station
+from NuRadioReco.modules.RNO_G.channelFeatureExtractor import channelFeatureExtractor
+from NuRadioReco.utilities import units
+
+SAMPLING_RATE = 3.2 * units.GHz
+N_SAMPLES = 2048
+NOISE = 0.05
+AMPLITUDE = 1.
+WINDOWS = [5 * units.ns, 10 * units.ns]
+
+
+def make_station(seed=1):
+    rng = np.random.default_rng(seed)
+    times = np.arange(N_SAMPLES) / SAMPLING_RATE
+    station = Station(11)
+    for ch_id in range(5):
+        trace = rng.normal(0, NOISE, N_SAMPLES)
+        if ch_id == 0:
+            trace += AMPLITUDE * np.exp(-0.5 * ((times - 300) / 2) ** 2) * np.sin(2 * np.pi * 0.25 * (times - 300))
+        elif ch_id == 4:
+            trace = np.zeros(N_SAMPLES)
+
+        channel = Channel(ch_id)
+        channel.set_trace(trace, SAMPLING_RATE)
+        station.add_channel(channel)
+
+    return station
+
+
+def run(begin_kwargs=None, run_kwargs=None, station=None):
+    station = station or make_station()
+    module = channelFeatureExtractor()
+    module.begin(**(begin_kwargs or {}))
+    module.run(Event(0, 0), station, None, **(run_kwargs or {}))
+    return station
+
+
+def test_features():
+    station = run()
+    signal, noise = station.get_channel(0), [station.get_channel(i) for i in [1, 2, 3]]
+
+    # The split noise RMS ignores the segment with the pulse; p2p of the pulse is about 2 * AMPLITUDE
+    assert abs(signal[chp.noise_rms] / NOISE - 1) < 0.1
+    snr = signal[chp.SNR]['peak_2_peak_amplitude_split_noise_rms']
+    assert abs(snr / (AMPLITUDE / NOISE) - 1) < 0.15
+    for channel in noise:
+        assert channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'] < 5
+
+    assert signal[chp.impulsivity] > 0.5
+    assert all(abs(channel[chp.impulsivity]) < 0.3 for channel in noise)
+
+    rpr = signal[chp.root_power_ratio]
+    assert list(rpr) == WINDOWS
+    assert rpr[WINDOWS[0]] > rpr[WINDOWS[1]] > 5
+    for channel in noise:
+        assert all(value < 3 for value in channel[chp.root_power_ratio].values())
+
+
+def test_constant_channel():
+    channel = run().get_channel(4)
+    assert np.isnan(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'])
+    assert np.isnan(channel[chp.impulsivity])
+    assert all(np.isnan(value) for value in channel[chp.root_power_ratio].values())
+
+
+def test_channel_selection():
+    station = run(dict(channel_ids=[0, 1]))
+    assert [ch.has_parameter(chp.impulsivity) for ch in station.iter_channels()] == [True, True, False, False, False]
+
+    # channel_ids of run overrides that of begin
+    station = run(dict(channel_ids=[0, 1]), dict(channel_ids=[2]))
+    assert [ch.has_parameter(chp.impulsivity) for ch in station.iter_channels()] == [False, False, True, False, False]
+
+
+def test_windows_and_existing_snr():
+    station = make_station()
+    station.get_channel(0).set_parameter(chp.SNR, {"peak_amplitude": 1.})
+    run(dict(root_power_ratio_windows=[25 * units.ns]), station=station)
+    assert list(station.get_channel(0)[chp.root_power_ratio]) == [25 * units.ns]
+    assert set(station.get_channel(0)[chp.SNR]) == {"peak_amplitude", "peak_2_peak_amplitude_split_noise_rms"}
+
+
+if __name__ == "__main__":
+    warnings.simplefilter("always")
+    for name, func in list(globals().items()):
+        if name.startswith("test_"):
+            func()
+            print(f"{name}: ok")
