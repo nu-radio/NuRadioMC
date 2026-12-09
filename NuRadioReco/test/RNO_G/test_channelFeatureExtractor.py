@@ -59,6 +59,7 @@ def test_features():
         assert channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'] < 5
 
     assert signal[chp.impulsivity] > 0.5
+    assert abs(signal[chp.signal_time] - 300) < 1  # pulse centre (trace starts at 0)
     assert all(abs(channel[chp.impulsivity]) < 0.3 for channel in noise)
 
     rpr = signal[chp.root_power_ratio]
@@ -72,6 +73,7 @@ def test_constant_channel():
     channel = run().get_channel(4)
     assert np.isnan(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'])
     assert np.isnan(channel[chp.impulsivity])
+    assert np.isnan(channel[chp.signal_time])
     assert all(np.isnan(value) for value in channel[chp.root_power_ratio].values())
 
 
@@ -151,6 +153,7 @@ def test_batch_matches_single_traces():
         assert np.isclose(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'],
                           trace_utilities.get_signal_to_noise_ratio(trace, rms, window_size=window))
         assert np.isclose(channel[chp.impulsivity], trace_utilities.get_impulsivity(trace))
+        assert channel[chp.signal_time] == channel.get_times()[np.argmax(trace_utilities.get_hilbert_envelope(trace))]
         for rpr_window, value in channel[chp.root_power_ratio].items():
             assert np.isclose(value, trace_utilities.get_root_power_ratio(trace, times, rms, window=rpr_window))
 

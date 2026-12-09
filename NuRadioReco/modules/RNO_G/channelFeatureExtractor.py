@@ -1,5 +1,5 @@
 """
-Per-channel signal features: peak to peak SNR, impulsivity and root power ratio.
+Per-channel signal features: peak to peak SNR, impulsivity, root power ratio and signal time.
 
 The features are computed as for the coherently summed waveform in
 `NuRadioReco.modules.RNO_G.stationCoherentlySummedWaveforms`, but on each channel trace.
@@ -32,6 +32,8 @@ class channelFeatureExtractor:
     - ``impulsivity``: impulsivity of the Hilbert envelope (`NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     - ``root_power_ratio``: {window length: root power ratio}
       (`NuRadioReco.utilities.trace_utilities.get_root_power_ratio`)
+    - ``signal_time``: time of the maximum of the Hilbert envelope (relative to the station time, as
+      ``channel.get_times()``)
 
     A channel with a constant trace (e.g. not read out) gets NaN for these features (logged once per channel).
     A channel with a noise RMS of 0 but a signal (e.g. a noiseless simulation, with at least half of the trace
@@ -90,7 +92,8 @@ class channelFeatureExtractor:
                                    f"(logged once per channel).")
                     self.__logged_constant.add(channel.get_id())
 
-                self.__store(channel, np.nan, np.nan, np.nan, {window: np.nan for window in self.__root_power_ratio_windows})
+                self.__store(channel, np.nan, np.nan, np.nan,
+                             {window: np.nan for window in self.__root_power_ratio_windows}, np.nan)
             else:
                 groups[(channel.get_sampling_rate(), channel.get_number_of_samples())].append(channel)
 
@@ -114,6 +117,7 @@ class channelFeatureExtractor:
 
             envelopes = trace_utilities.get_hilbert_envelope(traces)
             impulsivity = trace_utilities.get_impulsivity(traces, envelope=envelopes)
+            max_envelope_idx = np.argmax(envelopes, axis=-1)
 
             times = np.arange(n_samples) / sampling_rate
             root_power_ratio = {
@@ -122,9 +126,10 @@ class channelFeatureExtractor:
 
             for i, channel in enumerate(channels):
                 self.__store(channel, rms[i], snr[i], impulsivity[i],
-                             {window: float(values[i]) for window, values in root_power_ratio.items()})
+                             {window: float(values[i]) for window, values in root_power_ratio.items()},
+                             channel.get_times()[max_envelope_idx[i]])
 
-    def __store(self, channel, rms, snr, impulsivity, root_power_ratio):
+    def __store(self, channel, rms, snr, impulsivity, root_power_ratio, signal_time):
         if channel.has_parameter(chp.SNR) and channel.get_id() not in self.__logged_snr:
             logger.warning(f"Channel {channel.get_id()} already has an SNR parameter: it is overwritten "
                            f"(logged once per channel).")
@@ -134,6 +139,7 @@ class channelFeatureExtractor:
         channel.set_parameter(chp.SNR, {'peak_2_peak_amplitude_split_noise_rms': float(snr)})
         channel.set_parameter(chp.impulsivity, float(impulsivity))
         channel.set_parameter(chp.root_power_ratio, root_power_ratio)
+        channel.set_parameter(chp.signal_time, float(signal_time))
 
     def end(self):
         """(Unused)"""
