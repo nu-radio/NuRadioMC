@@ -54,6 +54,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - The Sensitivities example `E2_fluxes3.py` is now `limit_plot.py` (`get_limit_figure`, `add_limit`) with a command line,
   options for the models of the RNO-G multimessenger figure and no side effects on import (no data loading, no change of
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
+- Added `NuRadioReco.modules.plane_wave_reconstruction`, a plane-wave direction reconstruction for RNO-G. It provides
+  utilities to build travel-time maps using the multilayer analytic ray tracer (stored as compressed HDF5 with lazy
+  spline interpolation) and reconstructs zenith and azimuth by cross-correlating the channel traces.
 
 bugfixes:
 - The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards
