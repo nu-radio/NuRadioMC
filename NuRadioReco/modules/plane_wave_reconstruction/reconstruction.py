@@ -1,8 +1,9 @@
+from __future__ import annotations
+
 import itertools
 import json
 import logging
 import lzma
-import os
 
 import numpy as np
 import scipy.signal
@@ -42,6 +43,7 @@ def _load_ice_model(calibration_file):
 def _compute_pair_tt_map(pos_a: np.ndarray, pos_b: np.ndarray, delay_a: float, delay_b: float, zeniths: np.ndarray, azimuths: np.ndarray, rt) -> np.ndarray:
     """
     Compute the travel-time map for a pair of channels given their positions, delays, and the ray-tracing object.
+
     Parameters
     ----------
     pos_a : np.ndarray
@@ -80,12 +82,12 @@ def _build_travel_time_map(det, ice_model, station_id: int, channels: list[int],
                            use_multiprocessing: bool = False):
     """
     Build the travel-time map for all pairs of channels in the given station.
+
     Parameters
     ----------
     det : Detector
         The detector object containing station and channel information.
     ice_model : IceModel
-        The ice model used for ray tracing. 
         The ice model used for ray tracing.
     station_id : int
         The ID of the station for which to build the travel-time map.
@@ -242,7 +244,7 @@ def _run_deep_reco(channels: list[int], station, tt_maps: dict, trace_preprocess
     corr_map : np.ndarray
         The cross-correlation map used for the reconstruction.
     """
-    #TODO: allow user to pss custom channel weights
+    # TODO: allow the user to pass custom channel weights
 
     # Trace preprocessing
     resample_factor = 8
@@ -321,6 +323,7 @@ class PlaneWaveReconstructor():
     @register_run()
     def run(self, evt, station, return_corr_map=False):
         """Run the plane wave reconstructor
+
         Parameters
         ----------
         evt : Event object
