@@ -98,10 +98,15 @@ class ShowerSimulator:
         # Initialize simulation config
         self.config = sim.get_config(config_file)
 
+        try:
+            self.ice = det.get_ice_model(station_id)
+        except:
+            self.ice = self.ice = medium.get_ice_model(self.config['propagation']['ice_model'])
+
         # Initialize detector and propagator
         det = detector.Detector(json_filename=detectorfile) if det is None else det
         prop_module = propagation.get_propagation_module(self.config['propagation']['module'])
-        self.propagator = prop_module(det.get_ice_model(station_id), detector=det, config=self.config)
+        self.propagator = prop_module(self.ice, detector=det, config=self.config)
         self.set_detector(det)
 
         if use_channels is not None:
@@ -138,7 +143,6 @@ class ShowerSimulator:
             self.propagator.set_medium(self.ice)
             logger.status("Using ice model attached to detector")
         except Exception as e:
-            raise e
             pass
 
     def simulate_showers(self, showers, trace_start_times=None):

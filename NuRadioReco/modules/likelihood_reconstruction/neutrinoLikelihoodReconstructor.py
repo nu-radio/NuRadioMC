@@ -176,7 +176,7 @@ class neutrinoLikelihoodReconstructor:
         full_output = True,
         bounds = None,
         likelihood_scan = False,
-        with_det_uncertainty = True
+        with_det_uncertainty = False
         ):
         """
         Run the likelihood reconstruction to fit a hadronic shower signal model to the traces in the station object.
