@@ -11,7 +11,7 @@ from NuRadioReco.framework.event import Event
 from NuRadioReco.framework.parameters import channelParameters as chp
 from NuRadioReco.framework.station import Station
 from NuRadioReco.modules.RNO_G.channelFeatureExtractor import channelFeatureExtractor
-from NuRadioReco.utilities import units
+from NuRadioReco.utilities import trace_utilities, units
 
 SAMPLING_RATE = 3.2 * units.GHz
 N_SAMPLES = 2048
@@ -89,6 +89,30 @@ def test_windows_and_existing_snr():
     run(dict(root_power_ratio_windows=[25 * units.ns]), station=station)
     assert list(station.get_channel(0)[chp.root_power_ratio]) == [25 * units.ns]
     assert set(station.get_channel(0)[chp.SNR]) == {"peak_amplitude", "peak_2_peak_amplitude_split_noise_rms"}
+
+
+
+def test_batch_matches_single_traces():
+    # Channel 5 has another length: a group of its own. Batched values equal those of the 1D helpers
+    station = make_station()
+    channel = Channel(5)
+    channel.set_trace(np.random.default_rng(2).normal(0, NOISE, 1000), SAMPLING_RATE)
+    station.add_channel(channel)
+    run(station=station)
+
+    for ch_id in [0, 1, 2, 3, 5]:
+        channel = station.get_channel(ch_id)
+        trace = channel.get_trace()
+        rms = trace_utilities.get_split_trace_noise_RMS(trace, segments=4, lowest=2)
+        times = np.arange(len(trace)) / SAMPLING_RATE
+        window = int(round(6 * units.ns * SAMPLING_RATE))
+
+        assert np.isclose(channel[chp.noise_rms], rms)
+        assert np.isclose(channel[chp.SNR]['peak_2_peak_amplitude_split_noise_rms'],
+                          trace_utilities.get_signal_to_noise_ratio(trace, rms, window_size=window))
+        assert np.isclose(channel[chp.impulsivity], trace_utilities.get_impulsivity(trace))
+        for rpr_window, value in channel[chp.root_power_ratio].items():
+            assert np.isclose(value, trace_utilities.get_root_power_ratio(trace, times, rms, window=rpr_window))
 
 
 if __name__ == "__main__":

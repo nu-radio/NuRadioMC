@@ -5,6 +5,7 @@ The features are computed as for the coherently summed waveform in
 `NuRadioReco.modules.RNO_G.stationCoherentlySummedWaveforms`, but on each channel trace.
 """
 import logging
+from collections import defaultdict
 
 import numpy as np
 
@@ -25,7 +26,7 @@ class channelFeatureExtractor:
     - ``noise_rms``: that noise RMS
     - ``SNR``: the entry ``'peak_2_peak_amplitude_split_noise_rms'`` of the SNR definitions dict, i.e. the
       maximum peak to peak amplitude within ``coincidence_window_size`` over twice the noise RMS
-      (`NuRadioReco.utilities.trace_utilities.get_signal_to_noise_ratio`). Other definitions already stored
+      (as `NuRadioReco.utilities.trace_utilities.get_signal_to_noise_ratio`). Other definitions already stored
       on the channel (e.g. by `NuRadioReco.modules.channelSignalReconstructor`) are kept.
     - ``impulsivity``: impulsivity of the Hilbert envelope (`NuRadioReco.utilities.trace_utilities.get_impulsivity`)
     - ``root_power_ratio``: {window length: root power ratio}
@@ -62,6 +63,8 @@ class channelFeatureExtractor:
         """
         Compute the features of the channels and store them as channel parameters (see class docstring).
 
+        Channels with the same sampling rate and number of samples are processed together as one 2D array.
+
         Parameters
         ----------
         evt, station, det
@@ -72,32 +75,40 @@ class channelFeatureExtractor:
         if channel_ids is None:
             channel_ids = self.__channel_ids
 
+        groups = defaultdict(list)
         for channel in station.iter_channels(use_channels=channel_ids):
-            trace = channel.get_trace()
-            sampling_rate = channel.get_sampling_rate()
-
-            if np.ptp(trace) == 0:
+            if np.ptp(channel.get_trace()) == 0:
                 if channel.get_id() not in self.__logged_constant:
                     logger.warning(f"Channel {channel.get_id()} has a constant trace: its features are NaN "
                                    f"(logged once per channel).")
                     self.__logged_constant.add(channel.get_id())
 
                 self.__store(channel, np.nan, np.nan, np.nan, {window: np.nan for window in self.__root_power_ratio_windows})
-                continue
+            else:
+                groups[(channel.get_sampling_rate(), channel.get_number_of_samples())].append(channel)
+
+        for (sampling_rate, n_samples), channels in groups.items():
+            traces = np.array([channel.get_trace() for channel in channels])
 
             window = int(round(self.__coincidence_window_size * sampling_rate))
-            rms = trace_utilities.get_split_trace_noise_RMS(trace, segments=4, lowest=2)
-            snr = trace_utilities.get_signal_to_noise_ratio(trace, rms, window_size=window)
+            if window < 2:
+                raise ValueError(f"Coincidence window of {window} samples is too small (must be at least 2).")
 
-            envelope = trace_utilities.get_hilbert_envelope(trace)
-            impulsivity = trace_utilities.get_impulsivity(trace, envelope=envelope)
+            rms = trace_utilities.get_split_trace_noise_RMS(traces, segments=4, lowest=2)
+            p2p = np.amax(trace_utilities.peak_to_peak_amplitudes(traces, window), axis=-1)
+            snr = p2p / (2 * rms)
 
-            times = np.arange(len(trace)) / sampling_rate
+            envelopes = trace_utilities.get_hilbert_envelope(traces)
+            impulsivity = trace_utilities.get_impulsivity(traces, envelope=envelopes)
+
+            times = np.arange(n_samples) / sampling_rate
             root_power_ratio = {
-                window: float(trace_utilities.get_root_power_ratio(trace, times, rms, window=window))
+                window: trace_utilities.get_root_power_ratio(traces, times, rms, window=window)
                 for window in self.__root_power_ratio_windows}
 
-            self.__store(channel, rms, snr, impulsivity, root_power_ratio)
+            for i, channel in enumerate(channels):
+                self.__store(channel, rms[i], snr[i], impulsivity[i],
+                             {window: float(values[i]) for window, values in root_power_ratio.items()})
 
     @staticmethod
     def __store(channel, rms, snr, impulsivity, root_power_ratio):
