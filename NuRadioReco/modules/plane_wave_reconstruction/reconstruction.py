@@ -301,10 +301,10 @@ class PlaneWaveReconstructor():
     """
     Plane wave reconstructor class.
     """
-    def __init__(self, station, detector, channels, ice_model, tt_map_path=None):
+    def __init__(self, station_id, detector, channels, ice_model, tt_map_path=None):
         """Initialize class
         """
-        self.station = station
+        self.station_id = station_id
         self.detector = detector
         self.channels = channels
         self.ice_model = ice_model
@@ -317,7 +317,7 @@ class PlaneWaveReconstructor():
             self.tt_map = load_map(self.tt_map_path)
         else:
             from NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps import map_from_dict
-            self.tt_map = map_from_dict( _build_travel_time_map(self.detector, self.ice_model, self.station, self.channels) )
+            self.tt_map = map_from_dict( _build_travel_time_map(self.detector, self.ice_model, self.station_id, self.channels) )
 
     
     @register_run()
