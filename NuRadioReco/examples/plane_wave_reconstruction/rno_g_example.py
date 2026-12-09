@@ -33,50 +33,35 @@ arg_parser.add_argument("--skymap_outdir", type = str, required = False, dest = 
 args = arg_parser.parse_args()
 
 if args.skymap_outdir is not None:
-    os.makedirs(args.skymap_outdir)
+    os.makedirs(args.skymap_outdir, exist_ok = True)
 
 detector = Detector()
 detector.update(datetime(2024, 1, 2, 0, 0, 0))
 
 channels = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23]
 
-# set up all the standard NuRadio modules
+# set up modules
 provider = dataProviderRNOG()
-
-reader = provider.reader
-reader.logger.setLevel(60)
-logging.getLogger("NuRadioMC").setLevel(logging.ERROR)
-logging.getLogger("NuRadioReco").setLevel(logging.CRITICAL)
-
 signal_reconstructor = channelSignalReconstructor()
-
-# initialize all the NuRadio modules
-reader_kwargs = {
-    "mattak_kwargs": {"backend": "uproot"},
-    "apply_baseline_correction": None,
-}
-reader.begin([args.run_path], **reader_kwargs)
-
-provider.channelBlockOffsetFitter.begin()
-provider.channelGlitchDetector.begin()
-provider.channelCableDelayAdder.begin()
 
 # setup reconstruction
 ice_model = medium.greenland_3exp_density()
 plane_wave_reconstructor = PlaneWaveReconstructor(
-    station = args.station_id,
+    station_id = args.station_id,
     detector = detector,
     channels = channels,
     ice_model = ice_model
 )
+
+provider.begin(args.run_path, detector)
 plane_wave_reconstructor.begin()
 prep_map = plane_wave_reconstructor.tt_map
 signal_reconstructor.begin()
 
 # begin loop over events
-for event in reader.run():
+for event in provider.run():
     station = event.get_station()
-    station_id = station.get_station_id()
+    station_id = station.get_id()
     event_id = event.get_id()
 
     if args.station_id != station_id:
@@ -93,8 +78,8 @@ for event in reader.run():
     print(f"Event {event_id}: zenith={zenith}, azimuth={azimuth}, correlation={correlation:.2f}")
  
     if args.skymap_outdir:
-        skymap_path = os.path.join(skymap_outdir, 
-                                   f"station_{station_id}_run_{run_id}_evt_{event_id}_corr_{correlation:.2f}.pdf")
+        skymap_path = os.path.join(args.skymap_outdir, 
+                                   f"station_{station_id}_evt_{event_id}_corr_{correlation:.2f}.pdf")
         plot_skymap(skymap_path, corr_map, prep_map["zeniths"], prep_map["azimuths"])
 
 plane_wave_reconstructor.end()
