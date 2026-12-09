@@ -358,7 +358,7 @@ class readRNOGData:
 
         # Don't find and load the voltage calibration file if calibrated waveforms aren't requested
         if not read_calibrated_data and "voltage_calibration" not in self._mattak_kwargs.keys():
-            self._mattak_kwargs["voltage_calibration"] = False
+            self._mattak_kwargs["voltage_calibration"] = None
 
         for dir_file in dirs_files:
 
