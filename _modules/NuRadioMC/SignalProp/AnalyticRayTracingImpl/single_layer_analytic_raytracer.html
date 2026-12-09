@@ -1167,6 +1167,8 @@
     <span class="c1"># 2) the rays start decreasing -&gt; we need to find the position left of the start point that</span>
     <span class="c1">#    has rising rays that go through the point x1</span>
     <span class="k">if</span> <span class="n">reflection</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">reflection_case</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="c1"># copy x1: the root finders pass the same array to every call of this function</span>
+        <span class="n">x1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">x1</span><span class="p">)</span>
         <span class="n">y_turn</span> <span class="o">=</span> <span class="n">_get_y_turn</span><span class="p">(</span><span class="n">C_0_first</span><span class="p">,</span> <span class="n">x1</span><span class="p">,</span> <span class="n">n_ice</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">delta_n</span><span class="p">,</span> <span class="n">z_0</span><span class="p">)</span>
         <span class="n">dy</span> <span class="o">=</span> <span class="n">y_turn</span> <span class="o">-</span> <span class="n">x1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">x1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">x1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">dy</span>

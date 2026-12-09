@@ -662,6 +662,9 @@
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    Case class of ray tracer. All ray tracing modules need to prodide the following functions</span>
 <span class="sd">    """</span>
+    <span class="c1">#: Whether the ray tracer can calculate reflections off a reflective bottom layer (``n_reflections &gt; 0``)</span>
+    <span class="n">supports_bottom_reflections</span> <span class="o">=</span> <span class="kc">True</span>
+
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">medium</span><span class="p">,</span> <span class="n">attenuation_model</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">NOTSET</span><span class="p">,</span>
                  <span class="n">n_frequencies_integration</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">n_reflections</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
                  <span class="n">detector</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">ray_tracing_2D_kwards</span><span class="o">=</span><span class="p">{},</span> <span class="n">use_cpp</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
@@ -779,6 +782,20 @@
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_attenuation_model</span> <span class="o">=</span> <span class="n">attenuation_model</span> <span class="ow">or</span> <span class="s1">'SP1'</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_reflections</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">supports_bottom_reflections</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> does not support reflections off a reflective bottom layer, "</span>
+                       <span class="sa">f</span><span class="s2">"but n_reflections = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_reflections</span><span class="si">}</span><span class="s2"> was requested."</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">,</span> <span class="s2">"reflection"</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="o">.</span><span class="n">reflection</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"n_reflections = </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_reflections</span><span class="si">}</span><span class="s2"> was requested, but the ice model "</span>
+                       <span class="sa">f</span><span class="s2">"(</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_medium</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">) has no reflective bottom layer. Set n_reflections to 0 "</span>
+                       <span class="s2">"(IceModelExpLayers does not support reflective bottom layers)."</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">__logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        
         <span class="c1"># remember the requested number of reflections before any medium-dependent adjustments are</span>
         <span class="c1"># made. The effective number of reflections is re-evaluated whenever the medium is updated</span>
         <span class="c1"># (see `set_medium`), which requires access to the originally requested value.</span>
