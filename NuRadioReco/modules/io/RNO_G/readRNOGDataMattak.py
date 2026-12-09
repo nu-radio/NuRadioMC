@@ -332,7 +332,6 @@ class readRNOGData:
 
         # Read data
         self._time_begin = 0
-        self._time_run = 0
         self._event_idx = -1 # only for logging
         self.__counter = 0
         self.__skipped = 0
@@ -343,6 +342,7 @@ class readRNOGData:
         self.__n_events_per_dataset = []
         self._runs = []
         self._stations = []
+        self.get_run_info.cache_clear()
 
         if not isinstance(dirs_files, (list, np.ndarray)):
             dirs_files = [dirs_files]
@@ -354,7 +354,11 @@ class readRNOGData:
 
         # Set verbose for mattak
         self._verbose = mattak_kwargs.pop("verbose", self.logger.level <= logging.DEBUG)
-        self._mattak_kwargs = mattak_kwargs
+        self._mattak_kwargs = dict(mattak_kwargs)
+
+        # Don't find and load the voltage calibration file if calibrated waveforms aren't requested
+        if not read_calibrated_data and "voltage_calibration" not in self._mattak_kwargs.keys():
+            self._mattak_kwargs["voltage_calibration"] = False
 
         for dir_file in dirs_files:
 
@@ -406,6 +410,23 @@ class readRNOGData:
     def get_run_numbers(self):
         """ Get run numbers of the datasets which are read in """
         return np.array(self._runs)
+
+    @lru_cache(maxsize=128)
+    def get_run_info(self, run_number, station_id=None):
+        """ Get run info of a specific run number and station. If more than one station
+        is loaded, the station_id must be specified."""
+
+        if station_id is None:
+            if len(np.unique(self._stations)) > 1:
+                raise ValueError("Multiple stations found. Please specify a station_id.")
+            station_id = self._stations[0]
+
+        stations_runs = list(zip(self._stations, self._runs))
+        if (station_id, run_number) not in stations_runs:
+            raise ValueError(f"Station {station_id}, Run {run_number} not found in the datasets which are read in.")
+        idx = stations_runs.index((station_id, run_number))
+        dataset = self.__get_dataset(self._datasets_paths[idx])
+        return dataset.run_info
 
     def get_station_id(self, except_multiple_stations=False):
         """ Get station ids of the datasets which are read in
@@ -824,9 +845,8 @@ class readRNOGData:
                     calibrated=self._read_calibrated_data, selectors=self._select_events,
                     max_entries_in_mem=self._max_in_mem):
 
-                t0 = time.time()
                 evt = self._get_event(evtinfo, wf)
-                self._time_run += time.time() - t0
+
                 yield evt
 
 
@@ -845,7 +865,6 @@ class readRNOGData:
         """
 
         self.logger.debug(f"Processing event number {event_index} out of total {self._n_events_total}")
-        t0 = time.time()
 
         dataset = self.__get_dataset_for_event(event_index)
         event_info = dataset.eventInfo()  # returns a single eventInfo
@@ -858,7 +877,6 @@ class readRNOGData:
 
         evt = self._get_event(event_info, waveforms)
 
-        self._time_run += time.time() - t0
         self.__counter += 1
 
         return evt
@@ -881,7 +899,6 @@ class readRNOGData:
         """
 
         self.logger.debug(f"Getting event {event_id}")
-        t0 = time.time()
 
         event_infos = self.get_events_information(keys=["eventNumber", "run"])
         event_idx_ids = np.array([[index, ele["eventNumber"], ele["run"]] for index, ele in event_infos.items()])
@@ -910,7 +927,6 @@ class readRNOGData:
 
         evt = self._get_event(event_info, waveforms)
 
-        self._time_run += time.time() - t0
         self.__counter += 1
 
         return evt
@@ -920,14 +936,11 @@ class readRNOGData:
             self.logger.info(
                 f"\n\tRead {self.__counter} events ({self.__skipped} events are skipped (filtered), {self.__invalid} invalid events)"
                 f"\n\tTime to initialize data sets  : {self._time_begin:.2f}s"
-                f"\n\tTime to read all events       : {self._time_run:.4f}s"
-                f"\n\tTime to per event             : {self._time_run / self.__counter:.4f}s"
                 f"\n\tRead {self.__n_runs} runs, skipped {self.__skipped_runs} runs.")
         else:
             self.logger.warning(
                 f"\n\tRead {self.__counter} events   (skipped {self.__skipped} events, {self.__invalid} invalid events)"
-                f"\n\tTime to initialize data sets  : {self._time_begin:.2f}s"
-                f"\n\tTime to read all events       : {self._time_run:.2f}s")
+                f"\n\tTime to initialize data sets  : {self._time_begin:.2f}s")
 
         if self._blockoffsetfitter is not None:
             self._blockoffsetfitter.end()

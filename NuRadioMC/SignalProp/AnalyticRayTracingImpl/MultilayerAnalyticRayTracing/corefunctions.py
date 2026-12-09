@@ -1,9 +1,29 @@
+"""
+Core functions of the multilayer analytic ray tracer: ray paths y(z) through layers with an exponential index
+of refraction n(z) = n_ice - delta_n * exp(z / z0).
 
+Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:
+
+- Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; `analytic_F`, turning point): gamma = delta_n exp(z / z0)
+  (Eq. C.14), b = 2 n_ice, c = n_ice^2 - C0^-2; the code calls the square-root argument
+  root = gamma^2 - b gamma + c = n(z)^2 - C0^-2.
+- Path length and travel time (Eq. C.48-C.51, Appendix C.5; ``getrayparameters``):
+  beta = n(z) sin(theta) = 1 / C0, alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2,
+  l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z)), l2 = n(z) + sqrt(gamma(z)).
+
+So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. beta = 1 / C0:
+dz/dy = sqrt(C0^2 n^2 - 1) (Eq. C.12) gives n sin(theta) = 1 / C0, with theta measured from the vertical,
+the constant of Snell's law (Eq. C.39). In Appendix C.5 the paper also uses z0 for the start depth and c for
+the speed of light; in the code z0 is always the scale height.
+"""
 import numpy as np
 
 from NuRadioMC.SignalProp.propagation import solution_types_revert
 
-from NuRadioMC.SignalProp.AnalyticRayTracingImpl.maybenumba import njit
+from NuRadioMC.SignalProp.AnalyticRayTracingImpl._maybenumba import njit
 
 
 NumbaList = list # fallback for get_path_segments function
@@ -127,6 +147,122 @@ def get_layer_index(z, z_min, z_max):
     return -1
 
 
+# Notation of `analytic_F` (Eq. C.17, see the module docstring) with beta = 1 / c0: c = n_ice^2 - beta^2,
+# gamma = delta_n exp(z / z0), root = n^2 - beta^2 = gamma^2 - b gamma + c. The logarithmic closed forms of
+# `analytic_F` need c > 0;
+# `use_no_log_forms` selects `inverse_root_integral_no_log` for c <= C_EPS (in air: rays with beta >= 1).
+# Close to c = 0 the log forms lose precision (1 / sqrt(c) times a difference of nearly equal logs); air-to-ice
+# travel times for abs(beta - 1) <= 1e-5 stay within 0.035 ns of quadrature (emitters at 50 m to 5 km height).
+C_EPS = 1e-12
+
+
+@njit(cache = True)
+def use_no_log_forms(c):
+    """Whether a layer with c = n_ice^2 - beta^2 uses `inverse_root_integral_no_log` (see ``C_EPS``)."""
+    return c <= C_EPS
+
+
+@njit(cache = True)
+def _no_log_terms(z, beta, n_ice, delta_n, z0):
+    """gamma, n - beta and root (clipped at 0) for `inverse_root_integral_no_log` (notation: see ``C_EPS``)."""
+    gamma = delta_n * np.exp(z / z0)
+    # n - beta without the cancellation of n ~ beta near a turning point
+    n_minus_beta = (n_ice - beta) - gamma
+    root = max(n_minus_beta * (n_minus_beta + 2 * beta), 0.0)
+    return gamma, n_minus_beta, root
+
+
+@njit(cache = True)
+def _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0):
+    """J0 of `inverse_root_integral_no_log` from the terms of `_no_log_terms` (gamma != 0)."""
+    c = n_ice * n_ice - beta * beta
+    if c < -C_EPS:
+        if gamma < 0:
+            # arcsin(x) = 2 arcsin(sqrt((1 + x) / 2)) - pi / 2,
+            # with 1 + x = (n - beta) (n_ice + beta) / (abs(gamma) beta)
+            # (x -> -1 at the turning point, where arcsin(x) is ill-conditioned)
+            half_1px = 0.5 * n_minus_beta * (n_ice + beta) / (abs(gamma) * beta)
+            return z0 / np.sqrt(-c) * (2 * np.arcsin(np.sqrt(min(max(half_1px, 0.0), 1.0))) - 0.5 * np.pi)
+        n = n_ice - gamma
+        arg = (n_ice * n - beta * beta) / (abs(gamma) * beta)
+        return z0 / np.sqrt(-c) * np.arcsin(min(max(arg, -1.0), 1.0))
+
+    return z0 * np.sqrt(root) / (n_ice * gamma)
+
+
+@njit(cache = True)
+def _value_at_infinity(beta, n_ice):
+    """
+    The antiderivatives at z = inf in an air layer (gamma = 0): without a turning point (c >= 0) the ray
+    reaches z = inf and the integrals diverge to +inf; with one (c < 0) z = inf is not on the ray.
+    """
+    return np.inf if n_ice * n_ice - beta * beta >= 0 else np.nan
+
+
+@njit(cache = True)
+def inverse_root_integral_no_log(z, beta, n_ice, delta_n, z0):
+    """
+    Antiderivative J0(z) of 1 / sqrt(n(z)^2 - beta^2) for n(z) = n_ice - delta_n * exp(z / z0), where the
+    logarithmic closed forms fail (see `use_no_log_forms`).
+
+    Notation as in `analytic_F` (see ``C_EPS``): c = n_ice^2 - beta^2, gamma = delta_n exp(z / z0) and
+    root = n^2 - beta^2 = gamma^2 - b gamma + c. In an air layer, whose index tends to n_ice = 1 far above the
+    surface, c <= 0 holds for rays with beta >= 1. These rays exist where n(z) > beta, i.e. near the surface,
+    where n(z) > 1:
+
+    - c < 0: J0 = z0 / sqrt(-c) * arcsin((n_ice n - beta^2) / (abs(gamma) beta))
+    - c = 0: J0 = z0 sqrt(root) / (n_ice gamma)
+
+    The path length and the travel time follow from J0:
+    int n / sqrt(root) dz = n_ice J0 + z0 log(n + sqrt(root)) and
+    int n^2 / sqrt(root) dz = n_ice^2 J0 + z0 (sqrt(root) + n_ice log(n + sqrt(root))).
+
+    Parameters
+    ----------
+    z : float
+        Depth coordinate.
+    beta : float
+        Ray parameter beta = 1 / c0.
+    n_ice, delta_n, z0 : float
+        Layer parameters.
+
+    Returns
+    -------
+    float
+        J0(z), defined up to a constant.
+    """
+    gamma, n_minus_beta, root = _no_log_terms(z, beta, n_ice, delta_n, z0)
+    if gamma == 0.0:
+        return _value_at_infinity(beta, n_ice)
+    return _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0)
+
+
+@njit(cache = True)
+def path_integrals_no_log(z, beta, n_ice, delta_n, z0):
+    """
+    Antiderivatives of ds/dz = n / sqrt(n^2 - beta^2) and of the optical path n^2 / sqrt(n^2 - beta^2)
+    where the logarithmic closed forms fail, see `inverse_root_integral_no_log`.
+
+    Returns
+    -------
+    s : float
+        Path length antiderivative.
+    optical_path : float
+        Antiderivative of n ds; the travel time is its difference divided by the speed of light.
+    """
+    gamma, n_minus_beta, root = _no_log_terms(z, beta, n_ice, delta_n, z0)
+    if gamma == 0.0:
+        value = _value_at_infinity(beta, n_ice)
+        return value, value
+    j0 = _inverse_root_integral(gamma, n_minus_beta, root, beta, n_ice, z0)
+    n = n_ice - gamma
+    sqrt_root = np.sqrt(root)
+    log_term = np.log(n + sqrt_root)
+    s = n_ice * j0 + z0 * log_term
+    optical_path = n_ice * n_ice * j0 + z0 * (sqrt_root + n_ice * log_term)
+    return s, optical_path
+
+
 @njit(cache = True)
 def analytic_F(z, c0, n_ice, delta_n, z0):
     """
@@ -136,6 +272,9 @@ def analytic_F(z, c0, n_ice, delta_n, z0):
     ray displacement in a medium with exponential refractive index
 
         n(z) = n_ice - delta_n * exp(z / z0)
+
+    F(z) is Eq. 10 (= Eq. C.17) of the NuRadioMC paper without the offset C1, in its notation
+    (gamma = delta_n exp(z / z0), b = 2 n_ice, c = n_ice^2 - c0^-2; see the module docstring).
 
     Parameters
     ----------
@@ -174,14 +313,13 @@ def analytic_F(z, c0, n_ice, delta_n, z0):
     n_ice = float(n_ice)
     delta_n = float(delta_n)
     z0 = float(z0)
+
+    c = n_ice * n_ice - 1.0 / (c0 * c0)
+    if use_no_log_forms(c):
+        # dy/dz = beta / sqrt(root), beta = 1 / c0
+        return float(inverse_root_integral_no_log(z, 1.0 / c0, n_ice, delta_n, z0) / c0)
+
     b = 2.0 * n_ice
-    n = n_ice - delta_n*np.exp(z / z0)
-    c = max(abs(n_ice*n_ice - 1.0/(c0*c0)),1e-14)
-
-    # f only valid for positive c
-    if c < 0 :
-        return np.nan
-
 
     gamma = delta_n * np.exp(z / z0)
     root = max(gamma*gamma - gamma*b + c, 1e-14)

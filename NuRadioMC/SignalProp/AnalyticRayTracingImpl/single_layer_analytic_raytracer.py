@@ -1,3 +1,22 @@
+"""
+Single-layer analytic ray tracer for an exponential index of refraction n(z) = n_ice - delta_n * exp(z / z_0).
+
+Notation: the code keeps the symbols of the NuRadioMC paper, Glaser et al., arXiv:1906.01670v3
+(https://arxiv.org/abs/1906.01670v3, revised 2026; equation numbers refer to it). The journal version,
+Eur. Phys. J. C 80, 77 (2020), prints earlier, numerically less stable forms of Eqs. C.48-C.51. The paper uses
+two sets of symbols:
+
+- Ray path y(z) (Eq. 10 = Eq. C.17, Appendix C.1-C.4; ``_get_y``, ``_get_turning_point``): gamma = delta_n exp(z / z_0)
+  (Eq. C.14, ``_get_gamma``), b = 2 n_ice, c = n_ice^2 - C_0^-2; the code calls the square-root argument
+  root = gamma^2 - b gamma + c = n(z)^2 - C_0^-2.
+- Path length, travel time and focusing (Eq. C.48-C.51, Appendix C.5; ``ray_tracing_2D.get_path_length_analytic``
+  and related methods, whose docstrings cite Sjoerd Bouma's PhD thesis): beta = n(z) sin(theta) = 1 / C_0,
+  alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1 = n_ice n(z) - beta^2 + sqrt(alpha gamma(z))
+  (k_1 in the docstrings of those methods), l2 = n(z) + sqrt(gamma(z)).
+
+So alpha = c and gamma(z) of Eq. C.48 = root: the two gammas are different quantities. theta is measured from
+the vertical.
+"""
 from NuRadioReco.utilities import units, geometryUtilities, constants as nu_constants
 from NuRadioMC.utilities import attenuation as attenuation_util
 
@@ -23,7 +42,10 @@ except Exception:
     try:
         import subprocess
         import os
-        subprocess.call(os.path.join(os.path.dirname(os.path.abspath(__file__)), "install.sh"))
+        import sys
+        # build with the running interpreter, which need not be `python` on PATH
+        subprocess.call(os.path.join(os.path.dirname(os.path.abspath(__file__)), "install.sh"),
+                        env=dict(os.environ, PYTHON=sys.executable))
         from NuRadioMC.SignalProp.AnalyticRayTracingImpl.CPPAnalyticRayTracing import wrapper as cpp_wrapper
         cpp_available = True
         logger.status("compilation was successful, CPP version of ray tracer is available")
@@ -136,10 +158,12 @@ def _get_y(gamma, C_0, C_1, n_ice, b, z_0):
     """
     Analytic form of the ray tracing part given an exponential index of refraction profile
 
+    Eq. 10 (= Eq. C.17) of the NuRadioMC paper, in its notation (see the module docstring).
+
     Parameters
     ----------
     gamma: (float or array)
-        gamma is a function of the depth z
+        gamma = delta_n * exp(z / z_0), see ``_get_gamma``
     C_0: (float)
         First parameter
     C_1: (float)
@@ -157,7 +181,9 @@ def _get_y(gamma, C_0, C_1, n_ice, b, z_0):
 
 def _get_gamma(z, delta_n, z_0):
     """
-    Transforms z coordinate into gamma
+    Transforms z coordinate into gamma = delta_n * exp(z / z_0) (Eq. C.14 of the NuRadioMC paper).
+
+    Not the gamma(z) = n(z)^2 - beta^2 of the path-length formulas (Eq. C.48), see the module docstring.
     """
     return delta_n * np.exp(z / z_0)
 
@@ -171,6 +197,8 @@ def _get_turning_point(c, b, z_0, delta_n):
     or the point where the saddle point of the ray (transition from upward to downward going)
 
     Technically, the turning point is set to z=0 if the saddle point is above the surface.
+
+    gamma_turn = b / 2 - sqrt(b^2 / 4 - c) is Eq. C.33 of the NuRadioMC paper.
 
     Parameters
     ----------
@@ -489,6 +517,8 @@ def _get_delta_y(C_0, x1, x2, n_ice, b, delta_n, z_0, medium_reflection, C0range
     # 2) the rays start decreasing -> we need to find the position left of the start point that
     #    has rising rays that go through the point x1
     if reflection > 0 and reflection_case == 2:
+        # copy x1: the root finders pass the same array to every call of this function
+        x1 = np.copy(x1)
         y_turn = _get_y_turn(C_0_first, x1, n_ice, b, delta_n, z_0)
         dy = y_turn - x1[0]
         x1[0] = x1[0] - 2.0 * dy
@@ -708,27 +738,13 @@ class ray_tracing_2D():
         self.use_cpp, self.compile_numba = self._resolve_use_cpp_and_numba(
             use_cpp, compile_numba, cpp_available, numba_available, self.__logger)
 
-        self.medium = medium
-        if self.medium.delta_n == 0:
-            msg = ('Analytic raytracer does not work with a uniform ice model (delta_n = 0). '
-                   'Abort.... ! Use direct raytracing or a non-uniform ice model instead.')
-            self.__logger.error(msg)
-            raise RuntimeError(msg)
-
-        if not hasattr(self.medium, "reflection"):
-            self.medium.reflection = None
-
-        # This variable is needed for numba optimization as numba cannot associate None to a type
-        self.reflection = 100
-        if self.medium.reflection is not None:
-            self.reflection = self.medium.reflection
+        self.set_medium(medium)
 
         self.attenuation_model = attenuation_model or "SP1"
         if self.attenuation_model not in attenuation_util.model_to_int:
             raise NotImplementedError("attenuation model {} is not implemented".format(self.attenuation_model))
 
         self.attenuation_model_int = attenuation_util.model_to_int[self.attenuation_model]
-        self.__b = 2 * self.medium.n_ice
 
         self.__n_frequencies_integration = n_frequencies_integration or 100
         self.__use_optimized_start_values = use_optimized_start_values
@@ -743,6 +759,33 @@ class ray_tracing_2D():
             except Exception as e:
                 self.__logger.error(f"Error in compiling methods using jit: \"{e}\" - proceeding without numba")
 
+    def set_medium(self, medium):
+        """
+        Update the medium in which rays are propagated.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile
+        """
+
+        if medium.delta_n == 0:
+            msg = ('Analytic raytracer does not work with a uniform ice model (delta_n = 0). '
+                   'Abort.... ! Use direct raytracing or a non-uniform ice model instead.')
+            self.__logger.error(msg)
+            raise RuntimeError(msg)
+
+        self.medium = medium
+
+        if not hasattr(self.medium, "reflection"):
+            self.medium.reflection = None
+
+        # This variable is needed for numba optimization as numba cannot associate None to a type
+        self.reflection = 100
+        if self.medium.reflection is not None:
+            self.reflection = self.medium.reflection
+
+        self.__b = 2 * self.medium.n_ice
 
     @staticmethod
     def _resolve_use_cpp_and_numba(use_cpp, compile_numba, cpp_available, numba_available, logger):
@@ -912,7 +955,7 @@ class ray_tracing_2D():
         only differ in how they combine these into the final antiderivative (`get_s`/`get_ct`).
 
         See the notation in the docstrings of those two methods (based on Sjoerd Bouma's PhD
-        thesis).
+        thesis; Eq. C.48 of the NuRadioMC paper, see the module docstring).
 
         Returns
         -------
@@ -920,7 +963,7 @@ class ray_tracing_2D():
             medium parameters (returned for convenience so callers don't need self.medium again)
         alpha: float
         gamma, l1, l2: callable
-            gamma(z), l1(z), l2(z) as defined in the referenced thesis
+            gamma(z) = n(z)^2 - beta^2, l1(z) (k_1 in the docstrings), l2(z) as defined in the referenced thesis
         """
         launch_angle = self.get_launch_angle(x1, C_0, reflection, reflection_case)
         n_ice = self.medium.n_ice
@@ -1019,7 +1062,9 @@ class ray_tracing_2D():
 	      \gamma(z) &= n(z)^2 - \beta^2, \\
 	      k_1(z) &= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,
 
-        the path length for one segment is given by
+        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not
+        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),
+        the path length for one segment is given by (Eq. C.50)
 
         .. math::
 
@@ -1061,7 +1106,9 @@ class ray_tracing_2D():
 	      \gamma(z) &= n(z)^2 - \beta^2, \\
 	      k_1(z) &= \sqrt{\alpha\gamma(z)} + n_\mathrm{ice} n(z) - \beta^2,
 
-        the propagation time along one ray segment is given by:
+        (Eq. C.48 of the NuRadioMC paper, where :math:`k_1` is :math:`\ell_1`; this :math:`\gamma(z)` is not
+        the :math:`\gamma = \Delta n e^{z/z_0}` of ``_get_gamma``, see the module docstring),
+        the propagation time along one ray segment is given by (Eq. C.51):
 
         .. math::
 
@@ -1357,8 +1404,9 @@ class ray_tracing_2D():
 
                 attenuation_factor_segment = np.ones_like(frequency)
                 attenuation_factor_segment[mask] = np.interp(frequency[mask], freqs, attenuation_factor_segment_tmp)
-                self.__logger.info("calculating attenuation from ({:.0f}, {:.0f}) to ({:.0f}, {:.0f}) = ({:.0f}, {:.0f}) =  a factor {}".format(
-                    x1[0], x1[1], x2[0], x2[1], x2_mirrored[0], x2_mirrored[1],  attenuation_factor_segment))
+                self.__logger.info(
+                    "calculating attenuation from (%.0f, %.0f) to (%.0f, %.0f) = (%.0f, %.0f) =  a factor %s",
+                    x1[0], x1[1], x2[0], x2[1], x2_mirrored[0], x2_mirrored[1], attenuation_factor_segment)
 
             iF = len(frequency) // 3
             output += "adding attenuation for path segment {:d} -> {:.2g} at {:.0f} MHz, ".format(
@@ -1653,6 +1701,10 @@ class ray_tracing_2D():
 
         returns an array of the C_0 paramters of the solutions (the array might be empty)
 
+        Raises
+        ------
+        NotImplementedError
+            With the C++ backend, if x2 is above the surface: it does not support paths through air.
         """
 
         if(reflection > 0 and self.medium.reflection is None):
@@ -1660,6 +1712,12 @@ class ray_tracing_2D():
             raise AttributeError("a solution for {:d} reflection(s) off the bottom reflective layer is requested, but ice model does not specify a reflective layer".format(reflection))
 
         if(self.use_cpp):
+            if x2[1] > 0:
+                raise NotImplementedError(
+                    f"The C++ backend of the single-layer analytic ray tracer does not support paths with an end point "
+                    f"in air (z > 0; here (y, z) = {x1} -> {x2}). Use the numba/python backend "
+                    f"(ray_tracing(..., use_cpp=False)), or a layered ice model with an air layer "
+                    f"(e.g. IceModelContinuousExpLayers) for the multilayer ray tracer.")
             tmp_reflection = copy.copy(self.medium.reflection)
             if(tmp_reflection is None):
                 tmp_reflection = 100  # this parameter will never be used but is required to be an into to be able to pass it to the C++ module, so set it to a positive number, i.e., a reflective layer above the ice
@@ -1669,7 +1727,12 @@ class ray_tracing_2D():
 
             tol = 1e-6
             results = []
-            C0s = []  # intermediate storage of results
+            logC0s = []  # logC0 of the solutions found so far
+            # The brentq searches for further roots start logC0_offset away from the first root. Roots closer than
+            # logC0_tol are the same solution: it must exceed logC0_offset (a first root found again is at least that far off)
+            # and stay below the gap between genuine solution pairs (>= ~3e-3 in T10unit_test_C0_greenland3exp).
+            logC0_offset = 1e-4
+            logC0_tol = 1e-3
 
             if(x2[1] > 0):
                 # special case of ice to air ray tracing. There is always one unique solution between C_0 = inf and C_0 that
@@ -1686,7 +1749,7 @@ class ray_tracing_2D():
                 result = optimize.brentq(self.obj_delta_y, logC0_start, logC0_stop, args=(x1, x2, reflection, reflection_case))
 
                 C_0 = _get_C0_from_log(result, self.medium.n_ice)
-                C0s.append(C_0)
+                logC0s.append(result)
                 solution_type = self.determine_solution_type(x1, x2, C_0)
                 self.__logger.info("found {} solution C0 = {:.2f} (internal logC = {:.2f})".format(solution_types[solution_type], C_0, result))
                 results.append({'type': solution_type,
@@ -1720,9 +1783,9 @@ class ray_tracing_2D():
             if(result.fun < 1e-7):
                 if(plot):
                     self.plot_result(x1, x2, _get_C0_from_log(result.x[0], self.medium.n_ice), ax)
-                if(np.round(result.x[0], 3) not in np.round(C0s, 3)):
+                if not np.any(np.isclose(result.x[0], logC0s, rtol=0, atol=logC0_tol)):
                     C_0 = _get_C0_from_log(result.x[0], self.medium.n_ice)
-                    C0s.append(C_0)
+                    logC0s.append(result.x[0])
                     solution_type = self.determine_solution_type(x1, x2, C_0)
                     self.__logger.info("found {} solution C0 = {:.2f}".format(solution_types[solution_type], C_0))
                     results.append({'type': solution_type,
@@ -1732,7 +1795,7 @@ class ray_tracing_2D():
                                     'reflection_case': reflection_case})
 
             # check if another solution with higher logC0 exists
-            logC0_start = result.x[0] + 0.0001
+            logC0_start = result.x[0] + logC0_offset
             logC0_stop = 100
             delta_start = self.obj_delta_y(logC0_start, x1, x2, reflection, reflection_case)
             delta_stop = self.obj_delta_y(logC0_stop, x1, x2, reflection, reflection_case)
@@ -1741,9 +1804,9 @@ class ray_tracing_2D():
                 result2 = optimize.brentq(self.obj_delta_y, logC0_start, logC0_stop, args=(x1, x2, reflection, reflection_case))
                 if(plot):
                     self.plot_result(x1, x2, _get_C0_from_log(result2, self.medium.n_ice), ax)
-                if(np.round(result2, 3) not in np.round(C0s, 3)):
+                if not np.any(np.isclose(result2, logC0s, rtol=0, atol=logC0_tol)):
                     C_0 = _get_C0_from_log(result2, self.medium.n_ice)
-                    C0s.append(C_0)
+                    logC0s.append(result2)
                     solution_type = self.determine_solution_type(x1, x2, C_0)
                     self.__logger.info("found {} solution C0 = {:.2f}".format(solution_types[solution_type], C_0))
                     results.append({'type': solution_type,
@@ -1755,7 +1818,7 @@ class ray_tracing_2D():
                 self.__logger.info("no solution with logC0 > {:.3f} exists".format(result.x[0]))
 
             logC0_start = -100
-            logC0_stop = result.x[0] - 0.0001
+            logC0_stop = result.x[0] - logC0_offset
             delta_start = self.obj_delta_y(logC0_start, x1, x2, reflection, reflection_case)
             delta_stop = self.obj_delta_y(logC0_stop, x1, x2, reflection, reflection_case)
             if(np.sign(delta_start) != np.sign(delta_stop)):
@@ -1764,9 +1827,9 @@ class ray_tracing_2D():
 
                 if(plot):
                     self.plot_result(x1, x2, _get_C0_from_log(result3, self.medium.n_ice), ax)
-                if(np.round(result3, 3) not in np.round(C0s, 3)):
+                if not np.any(np.isclose(result3, logC0s, rtol=0, atol=logC0_tol)):
                     C_0 = _get_C0_from_log(result3, self.medium.n_ice)
-                    C0s.append(C_0)
+                    logC0s.append(result3)
                     solution_type = self.determine_solution_type(x1, x2, C_0)
                     self.__logger.info("found {} solution C0 = {:.2f}".format(solution_types[solution_type], C_0))
                     results.append({'type': solution_type,

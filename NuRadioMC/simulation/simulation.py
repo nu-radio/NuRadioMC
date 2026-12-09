@@ -33,6 +33,7 @@ from NuRadioMC.simulation.output_writer_hdf5 import outputWriterHDF5
 
 from NuRadioReco.utilities import units, signal_processing, trace_utilities
 from NuRadioReco.utilities.logging import LOGGING_STATUS
+from NuRadioReco.utilities.coding_helper import get_rng
 
 import NuRadioReco.modules.io.eventWriter
 import NuRadioReco.modules.channelAddCableDelay
@@ -750,7 +751,10 @@ def build_NuRadioEvents_from_hdf5(fin, fin_attrs, idxs):
     # add event generator info event
     for enum_entry in genattrs:
         if enum_entry.name in fin_attrs:
-            event_group.set_parameter(enum_entry, fin_attrs[enum_entry.name])
+            value = fin_attrs[enum_entry.name]
+            if isinstance(value, np.ndarray):  # h5py returns list attributes (flavors) as arrays
+                value = value.tolist()
+            event_group.set_parameter(enum_entry, value)
 
     particle_mode = "simulation_mode" not in fin_attrs or fin_attrs['simulation_mode'] != "emitter"
     if particle_mode:  # first case: simulation of a particle interaction which produces showers
@@ -952,16 +956,17 @@ def calculate_particle_weight(event_group, idx, cfg, fin=None):
             logger.error(
                 "config file specifies to use weights from the input hdf5 file but the input file does not contain this information.")
     elif cfg['weights']['weight_mode'] is None:
-        primary[simp.weight][simp.weight] = 1.
+        primary[simp.weight] = 1.
     else:
-        primary[simp.weight] = get_weight(
+        # float(): get_weight returns a 0-d array for neutrinos from above
+        primary[simp.weight] = float(get_weight(
             primary[simp.zenith],
             primary[simp.energy],
             primary[simp.flavor],
             mode=cfg['weights']['weight_mode'],
             cross_section_type=cfg['weights']['cross_section_type'],
             vertex_position=primary[simp.vertex],
-            phi_nu=primary[simp.azimuth])
+            phi_nu=primary[simp.azimuth]))
     # all entries for the event for this primary get the calculated primary's weight
     return primary[simp.weight]
 
@@ -1283,7 +1288,7 @@ class simulation:
             # the config seeting None means a random seed. To have the simulation be reproducable, we generate a new
             # random seed once and save this seed to the config setting. If the simulation is rerun, we can get
             # the same random sequence.
-            self._config['seed'] = np.random.randint(0, 2 ** 32 - 1)
+            self._config['seed'] = int(get_rng().integers(0, 2 ** 32 - 1))
 
         self._rnd = Generator(Philox(self._config['seed']))
 
@@ -1818,12 +1823,14 @@ class simulation:
 
                     remove_all_traces(evt)  # remove all traces to save memory
 
+            # end station loop: output_buffer holds the triggered events of all stations, write it once
+            if any(output_buffer.values()):
                 self._output_writer_hdf5.add_event_group(output_buffer)
 
         time_logger.show_time(len(unique_event_group_ids), i_event_group_id + 1, num_triggers=i_triggered_events, force=True)
 
         if self._outputfilenameNuRadioReco is not None:
-            eventWriter.end()
+            eventWriter.close()
             logger.debug("closing nur file")
 
         self._output_writer_hdf5.calculate_Veff()

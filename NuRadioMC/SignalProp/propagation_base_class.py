@@ -10,6 +10,9 @@ class ray_tracing_base:
     """
     Case class of ray tracer. All ray tracing modules need to prodide the following functions
     """
+    #: Whether the ray tracer can calculate reflections off a reflective bottom layer (``n_reflections > 0``)
+    supports_bottom_reflections = True
+
     def __init__(self, medium, attenuation_model=None, log_level=logging.NOTSET,
                  n_frequencies_integration=None, n_reflections=None, config=None,
                  detector=None, ray_tracing_2D_kwards={}, use_cpp=None):
@@ -128,11 +131,45 @@ class ray_tracing_base:
             self._attenuation_model = attenuation_model or 'SP1'
 
         if self._n_reflections:
+            if not self.supports_bottom_reflections:
+                msg = (f"{type(self).__name__} does not support reflections off a reflective bottom layer, "
+                       f"but n_reflections = {self._n_reflections} was requested.")
+                self.__logger.error(msg)
+                raise NotImplementedError(msg)
+
             if not hasattr(self._medium, "reflection") or self._medium.reflection is None:
+                msg = (f"n_reflections = {self._n_reflections} was requested, but the ice model "
+                       f"({type(self._medium).__name__}) has no reflective bottom layer. Set n_reflections to 0 "
+                       "(IceModelExpLayers does not support reflective bottom layers).")
+                self.__logger.error(msg)
+                raise ValueError(msg)
+        
+        # remember the requested number of reflections before any medium-dependent adjustments are
+        # made. The effective number of reflections is re-evaluated whenever the medium is updated
+        # (see `set_medium`), which requires access to the originally requested value.
+        self._n_reflections_requested = self._n_reflections
+        self._update_n_reflections()
+
+    def _update_n_reflections(self):
+        """ Helper function to keep the effective number of bottom reflections consistent
+        with the current medium.
+
+        Rays can only reflect off the bottom if the medium has a reflective layer. If the
+        current medium does not have one, the effective number of reflections
+        (``self._n_reflections``) is set to zero; otherwise, the requested number of
+        reflections (``self._n_reflections_requested``) is used.
+        """
+        if self._n_reflections_requested and (
+                not hasattr(self._medium, "reflection") or self._medium.reflection is None):
+            # warn only if the effective value actually changes to avoid repeated
+            # warnings when updating media without a reflective layer
+            if self._n_reflections:
                 self.__logger.warning(
                     "Ray paths with bottom reflections requested but medium does "
                     "not have any reflective layer, setting number of reflections to zero.")
-                self._n_reflections = 0
+            self._n_reflections = 0
+        else:
+            self._n_reflections = self._n_reflections_requested
 
     def reset_solutions(self):
         self._X1 = None
@@ -185,6 +222,33 @@ class ray_tracing_base:
                     self._medium.reflection / units.m))
 
         return True
+
+    def set_medium(self, medium):
+        """
+        Update the medium in which rays are propagated.
+
+        Existing ray tracing solutions are invalidated (they are only valid for
+        the medium they were calculated in); call `set_start_and_end_point` and
+        `find_solutions` again afterwards. Passing the same medium object as the
+        current one is a no-op and keeps existing solutions.
+
+        The base class implementation only replaces the medium reference (and
+        adjusts the number of bottom reflections); subclasses that cache
+        medium-derived quantities have to extend this function accordingly.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile
+        """
+        if medium is self._medium:
+            self.__logger.debug("medium is unchanged, keeping existing ray tracing solutions")
+            return
+
+        self.__logger.debug("updating medium, resetting ray tracing solutions")
+        self._medium = medium
+        self._update_n_reflections()
+        self.reset_solutions()
 
     def use_optional_function(self, function_name, *args, **kwargs):
         """
