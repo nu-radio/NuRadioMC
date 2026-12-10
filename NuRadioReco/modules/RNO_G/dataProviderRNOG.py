@@ -17,7 +17,7 @@ class dataProviderRNOG:
     This module is a wrapper around the following modules (in this order):
 
     - `NuRadioReco.modules.io.RNO_G.readRNOGDataMattak`
-    - `NuRadioReco.modules.RNO_G.GlitchDetector`
+    - `NuRadioReco.modules.RNO_G.channelGlitchDetector`
     - `NuRadioReco.modules.RNO_G.channelBlockOffsetFitter`
     - `NuRadioReco.modules.channelAddCableDelay`
 
@@ -52,7 +52,7 @@ class dataProviderRNOG:
 
         self.channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
         self.channelCableDelayAdder = NuRadioReco.modules.channelAddCableDelay.channelAddCableDelay()
-        self.glitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.glitchDetector()
+        self.channelGlitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.channelGlitchDetector()
 
     def begin(self, files, det, reader_kwargs={}, glitch_kwargs={}):
         """ Call the begin method of the modules.
@@ -86,7 +86,7 @@ class dataProviderRNOG:
         self.reader.begin(self.files, apply_baseline_correction=None, **reader_kwargs)
         self.channelBlockOffsetFitter.begin()
         self.channelCableDelayAdder.begin()
-        self.glitchDetector.begin(glitch_kwargs)
+        self.channelGlitchDetector.begin(glitch_kwargs)
 
     @register_run()
     def run(self):
@@ -105,7 +105,7 @@ class dataProviderRNOG:
             
             # Detector object is not used in the channelBlockOffsetFitter and channelGlitchDetector, so we set it to None to avoid confusion.
             self.channelBlockOffsetFitter.run(event, station, det=None)
-            self.glitchDetector.run(event, station, det=None)
+            self.channelGlitchDetector.run(event, station)
 
             # channelCableDelayAdder needs the detector object to retrieve the cable delays. 
             # If the detector object is not set, we skip this step and do not add/subtract cable delays.

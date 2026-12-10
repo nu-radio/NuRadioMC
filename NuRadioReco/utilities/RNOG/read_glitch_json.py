@@ -120,11 +120,11 @@ class GlitchInfo:
 
         return problem_run
 
-    def get_channel_classification(self, event, channel_id, run_number):
+    def get_channel_classification(self, event, channel_id):
         """
         Return the classification of a channel at the event timestamp.
         """
-
+        run_number = event.get_run_number()
         problem_run = self._check_run_status(run_number)
         
         if (problem_run):
@@ -149,11 +149,11 @@ class GlitchInfo:
         return None
 
 
-    def get_glitch_channels(self, event, run_number):
+    def get_glitch_channels(self, event):
         """
         Return channels classified as glitching at the event timestamp.
         """
-
+        run_number = event.get_run_number()
         problem_run = self._check_run_status(run_number)
         
         if (problem_run):
@@ -183,11 +183,11 @@ class GlitchInfo:
         return glitch_channels
 
 
-    def get_non_glitch_channels(self, event, run_number):
+    def get_non_glitch_channels(self, event):
         """
         Return channels classified as non-glitch at the event timestamp.
         """
-
+        run_number = event.get_run_number()
         problem_run = self._check_run_status(run_number)
         
         if (problem_run):
@@ -217,11 +217,11 @@ class GlitchInfo:
         return non_glitch_channels
 
 
-    def get_classified_channels(self, event, run_number):
+    def get_classified_channels(self, event):
         """
         Return all channels with a classification at the event timestamp.
         """
-
+        run_number = event.get_run_number()
         problem_run = self._check_run_status()
         
         if (problem_run):

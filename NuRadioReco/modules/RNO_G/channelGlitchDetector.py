@@ -12,7 +12,7 @@ LAB4D_READOUT_SIZE = 2048
 # Length of a sampling block in the LAB4D: 64 samples
 LAB4D_SAMPLING_BLOCK_SIZE = 64
 
-class glitchDetector:
+class channelGlitchDetector:
     """
     This module unscrambles scrambled data (digitizer "glitches") in the channels 
     and flags events/channels in transition (between glitching and non-glitching regions)
@@ -105,7 +105,7 @@ class glitchDetector:
                                  f"/ {self.events_checked} = {100*glitching_fraction:.2f}% of events!")
 
     
-    def get_evt_glitch_ts(self, event, station, det=None):
+    def calculate_evt_glitch_ts(self, event, station):
         """ Run over channel traces and get glitch test statistic of individual event/channels.
         Use distributions of these test statistic values to identify glitch, non-glitching 
         and transition regions
@@ -116,8 +116,6 @@ class glitchDetector:
             The event object
         station : `NuRadioReco.framework.station.Station`
             The station object
-        det : `NuRadioReco.detector.detector.Detector` (default: None)
-            Detector object, not used!
         """
         # update event counter
         self.events_checked += 1
@@ -137,7 +135,7 @@ class glitchDetector:
             self.events_glitching_per_channel[ch_id] += glitch_disc
 
     @register_run()
-    def run(self, event, station, det=None):
+    def run(self, event, station):
         """ Run over channel traces and unscramble glitch channels, flag transition channels`.
 
         Parameters
@@ -146,15 +144,12 @@ class glitchDetector:
             The event object
         station : `NuRadioReco.framework.station.Station`
             The station object
-        det : `NuRadioReco.detector.detector.Detector` (default: None)
-            Detector object, not used!
         """
 
         if (self.glitch_info != None): 
-            run_number = event.get_run_number()
             for ch in station.iter_channels():
                 ch_id = ch.get_id()
-                classification = self.glitch_info.get_channel_classification(event, ch_id, run_number)
+                classification = self.glitch_info.get_channel_classification(event, ch_id)
                 if classification == "glitch":
                     trace = ch.get_trace()
                     trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)

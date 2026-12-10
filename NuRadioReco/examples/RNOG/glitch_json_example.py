@@ -56,14 +56,14 @@ def get_all_classfications(file, station_id):
 
     reader = NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData()
     channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
-    glitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.glitchDetector()
+    channelGlitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.channelGlitchDetector()
     reader.begin(file, apply_baseline_correction=None)
     channelBlockOffsetFitter.begin()
-    glitchDetector.begin()
+    channelGlitchDetector.begin()
     for event in reader.run():
         station = event.get_station(station_id)
         channelBlockOffsetFitter.run(event, station, det=None)
-        glitchDetector.get_evt_glitch_ts(event, station, det=None)
+        channelGlitchDetector.calculate_evt_glitch_ts(event, station)
         time = iso_to_unix(station.get_station_time())
         glitch_ts_all[time] = {}
         triggers = station.get_triggers()
