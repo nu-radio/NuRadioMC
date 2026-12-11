@@ -3,11 +3,7 @@ import json
 import gzip
 import warnings
 from astropy.time import Time
-
-
-def iso_to_unix(timestamp):
-    return Time(timestamp, format="isot", scale="utc").unix
-
+from NuRadioReco.utilities.framework_utilities import iso_to_unix
 
 class GlitchInfo:
 

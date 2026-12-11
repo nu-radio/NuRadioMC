@@ -11,22 +11,7 @@ from NuRadioReco.utilities.RNOG.glitch_json_single import get_classifications
 import argparse
 import json 
 import numpy as np
-
-def iso_to_unix(timestamp):
-    """
-    Convert an iso timestamp to a Unix timestamp.
-
-    Parameters
-    ----------
-    timestamp : str
-        Timestamp in iso format (isot), interpreted as UTC.
-
-    Returns
-    -------
-    float
-        Unix timestamp.
-    """
-    return Time(timestamp, format="isot", scale="utc").unix
+from NuRadioReco.utilities.framework_utilities import iso_to_unix
 
 def get_all_classfications(file, station_id):
     """
@@ -63,7 +48,7 @@ def get_all_classfications(file, station_id):
     for event in reader.run():
         station = event.get_station(station_id)
         channelBlockOffsetFitter.run(event, station, det=None)
-        channelGlitchDetector.calculate_evt_glitch_ts(event, station)
+        channelGlitchDetector.run(event, station, mode = "calculate_ts")
         time = iso_to_unix(station.get_station_time())
         glitch_ts_all[time] = {}
         triggers = station.get_triggers()

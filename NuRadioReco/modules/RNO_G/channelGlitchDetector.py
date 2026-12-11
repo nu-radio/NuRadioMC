@@ -81,7 +81,7 @@ class channelGlitchDetector:
         missing_keys = required_keys - glitch_kwargs.keys()
         if missing_keys:
             self.logger.warning(
-                f"Skipping glitchDetector: missing required arguments "
+                f"Cannot run channelGlitchDetector in unscramble mode: missing required arguments "
                 f"{', '.join(sorted(missing_keys))}"
             )
             self.glitch_info = None
@@ -104,38 +104,9 @@ class channelGlitchDetector:
                 self.logger.info(f"Channel {ch_id} shows glitches in {events_glitching} "
                                  f"/ {self.events_checked} = {100*glitching_fraction:.2f}% of events!")
 
-    
-    def calculate_evt_glitch_ts(self, event, station):
-        """ Run over channel traces and get glitch test statistic of individual event/channels.
-        Use distributions of these test statistic values to identify glitch, non-glitching 
-        and transition regions
-
-        Parameters
-        ----------
-        event : `NuRadioReco.framework.event.Event`
-            The event object
-        station : `NuRadioReco.framework.station.Station`
-            The station object
-        """
-        # update event counter
-        self.events_checked += 1
-
-        for ch in station.iter_channels():
-            ch_id = ch.get_id()
-
-            trace = ch.get_trace()
-            trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
-
-            # glitching test statistic and boolean discriminate
-            glitch_ts = (diff_sq(trace, block_size=self._lab4d_sampling_blocksize) -
-                         diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
-
-            ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
-            glitch_disc = glitch_ts > self.ts_cut_value
-            self.events_glitching_per_channel[ch_id] += glitch_disc
 
     @register_run()
-    def run(self, event, station):
+    def run(self, event, station, mode = "unscramble"):
         """ Run over channel traces and unscramble glitch channels, flag transition channels`.
 
         Parameters
@@ -144,9 +115,15 @@ class channelGlitchDetector:
             The event object
         station : `NuRadioReco.framework.station.Station`
             The station object
+        mode : str
+            This function has two modes
+                "unscramble": Runs over channel traces and unscramble glitch channels, flag transition channels (default)
+                "calculate_ts": Runs over channel traces and get glitch test statistic of individual event/channels. 
+                                Use distributions of these test statistic values to identify glitch, non-glitching 
+                                and transition regions
         """
-
-        if (self.glitch_info != None): 
+        
+        if (mode == "unscramble" and self.glitch_info != None): 
             for ch in station.iter_channels():
                 ch_id = ch.get_id()
                 classification = self.glitch_info.get_channel_classification(event, ch_id)
@@ -157,6 +134,23 @@ class channelGlitchDetector:
                     ch.set_parameter(chp.glitch, True)
                 elif classification == "transition":
                     ch.set_parameter(chp.transition, True)
+        elif (mode == "calculate_ts"):
+            # update event counter
+            self.events_checked += 1
+
+            for ch in station.iter_channels():
+                ch_id = ch.get_id()
+
+                trace = ch.get_trace()
+                trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+
+                # glitching test statistic and boolean discriminate
+                glitch_ts = (diff_sq(trace, block_size=self._lab4d_sampling_blocksize) -
+                            diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
+
+                ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
+                glitch_disc = glitch_ts > self.ts_cut_value
+                self.events_glitching_per_channel[ch_id] += glitch_disc
 
 def unscramble(trace, block_size=LAB4D_SAMPLING_BLOCK_SIZE, readout_size=LAB4D_READOUT_SIZE):
     """
