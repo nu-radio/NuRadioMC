@@ -2,11 +2,10 @@ from NuRadioReco.modules.base.module import register_run
 from NuRadioReco.utilities import units
 from NuRadioReco.framework.parameters import channelParametersRNOG as chp
 from NuRadioReco.framework.event import Event
-
+from NuRadioReco.utilities.RNOG.read_glitch_json import GlitchInfo
 import numpy as np
 import logging
 import collections
-
 
 # Total sampling buffer of the LAB4D: 2048 samples
 LAB4D_READOUT_SIZE = 2048
@@ -15,13 +14,13 @@ LAB4D_SAMPLING_BLOCK_SIZE = 64
 
 class channelGlitchDetector:
     """
-    This module detects scrambled data (digitizer "glitches") in the channels.
+    This module unscrambles scrambled data (digitizer "glitches") in the channels 
+    and flags events/channels in transition (between glitching and non-glitching regions)
 
     RNO-G data (in particular the RNO-G data recorded with the LAB4D digitizers on the
     first-generation radiants) is known to have "glitches" in the channels.
     When a glitch is present in a channel, the 64-sample readout blocks were scrambled
     by the readout electronics which results in sudden unphyiscal jumps in the signal.
-    These jumps are detected with this module (but not corrected).
     """
 
     def __init__(self, cut_value=0.0, glitch_fraction_warn_level=0.1, log_level=logging.NOTSET):
@@ -45,11 +44,10 @@ class channelGlitchDetector:
             (Default: logging.NOTSET, ie adhere to general log level)
 
         """
-
         self.logger = logging.getLogger('NuRadioReco.RNO_G.channelGlitchDetector')
 
-        self.ts_cut_value = cut_value
         self.glitch_fraction_warn_level = glitch_fraction_warn_level
+        self.ts_cut_value = cut_value
 
         # Total sampling buffer of the LAB4D: 2048 samples
         self._lab4d_readout_size = LAB4D_READOUT_SIZE
@@ -57,11 +55,44 @@ class channelGlitchDetector:
         # Length of a sampling block in the LAB4D: 64 samples
         self._lab4d_sampling_blocksize = LAB4D_SAMPLING_BLOCK_SIZE
 
-    def begin(self):
-        # Per-run glitching statistics
+
+    def begin(self, glitch_kwargs = {}):
+        """
+        Load and cache timestamp-based glitch information for a station.
+
+        Parameters
+        ----------
+        glitch_kwargs: "station_id", "year", "directory"
+
+        station_id : int
+            Station number.
+
+        year : int
+            Year
+
+        directory : string
+            Parent directory containing station/year wise glitch json files.
+        """
+        
         self.events_checked = 0
         self.events_glitching_per_channel = collections.defaultdict(int)
 
+        required_keys = {"station_id", "year", "directory"}
+        missing_keys = required_keys - glitch_kwargs.keys()
+        if missing_keys:
+            self.logger.warning(
+                f"Cannot run channelGlitchDetector in unscramble mode: missing required arguments "
+                f"{', '.join(sorted(missing_keys))}"
+            )
+            self.glitch_info = None
+        else:
+            self.glitch_info = GlitchInfo(
+                station_id=glitch_kwargs["station_id"],
+                year=glitch_kwargs["year"],
+                directory=glitch_kwargs["directory"]
+            )
+        
+    
     def end(self):
         # Print glitch statistic summary
         for ch_id, events_glitching in self.events_glitching_per_channel.items():
@@ -73,9 +104,10 @@ class channelGlitchDetector:
                 self.logger.info(f"Channel {ch_id} shows glitches in {events_glitching} "
                                  f"/ {self.events_checked} = {100*glitching_fraction:.2f}% of events!")
 
+
     @register_run()
-    def run(self, event, station, det=None):
-        """ Run over channel traces and sets `channelParameter.glitch`.
+    def run(self, event, station, mode = "unscramble"):
+        """ Run over channel traces and unscramble glitch channels, flag transition channels`.
 
         Parameters
         ----------
@@ -83,29 +115,42 @@ class channelGlitchDetector:
             The event object
         station : `NuRadioReco.framework.station.Station`
             The station object
-        det : `NuRadioReco.detector.detector.Detector` (default: None)
-            Detector object, not used!
+        mode : str
+            This function has two modes
+                "unscramble": Runs over channel traces and unscramble glitch channels, flag transition channels (default)
+                "calculate_ts": Runs over channel traces and get glitch test statistic of individual event/channels. 
+                                Use distributions of these test statistic values to identify glitch, non-glitching 
+                                and transition regions
         """
+        
+        if (mode == "unscramble" and self.glitch_info != None): 
+            for ch in station.iter_channels():
+                ch_id = ch.get_id()
+                classification = self.glitch_info.get_channel_classification(event, ch_id)
+                if classification == "glitch":
+                    trace = ch.get_trace()
+                    trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+                    ch.set_trace(trace_us, ch.get_sampling_rate())
+                    ch.set_parameter(chp.glitch, True)
+                elif classification == "transition":
+                    ch.set_parameter(chp.transition, True)
+        elif (mode == "calculate_ts"):
+            # update event counter
+            self.events_checked += 1
 
-        # update event counter
-        self.events_checked += 1
+            for ch in station.iter_channels():
+                ch_id = ch.get_id()
 
-        for ch in station.iter_channels():
-            ch_id = ch.get_id()
+                trace = ch.get_trace()
+                trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
 
-            trace = ch.get_trace()
-            trace_us = unscramble(trace, block_size=self._lab4d_sampling_blocksize, readout_size=self._lab4d_readout_size)
+                # glitching test statistic and boolean discriminate
+                glitch_ts = (diff_sq(trace, block_size=self._lab4d_sampling_blocksize) -
+                            diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
 
-            # glitching test statistic and boolean discriminate
-            glitch_ts = (diff_sq(trace, block_size=self._lab4d_sampling_blocksize) - 
-                         diff_sq(trace_us, block_size=self._lab4d_sampling_blocksize)) / np.var(trace)
-            glitch_disc = glitch_ts > self.ts_cut_value
-
-            ch.set_parameter(chp.glitch, glitch_disc)
-            ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
-
-            # update glitching statistics
-            self.events_glitching_per_channel[ch_id] += glitch_disc
+                ch.set_parameter(chp.glitch_test_statistic, glitch_ts)
+                glitch_disc = glitch_ts > self.ts_cut_value
+                self.events_glitching_per_channel[ch_id] += glitch_disc
 
 def unscramble(trace, block_size=LAB4D_SAMPLING_BLOCK_SIZE, readout_size=LAB4D_READOUT_SIZE):
     """
@@ -159,20 +204,20 @@ def diff_sq(eventdata, block_size=LAB4D_SAMPLING_BLOCK_SIZE):
 
 def has_glitch(event_or_station):
     """
-    Returns true if any channel in any station has a "glitch".
+    Returns true if any channel in any station is glitching.
 
-    Requires the RNO_G.channelGlitchDetector module to have ran on the event.
+    Requires the RNO_G.glitchDetector module to have ran on the event.
 
     Parameters
     ----------
     event_or_station : Event or Station
-        The event or station to check for glitches. If an event is given, the first station is used
+        The event or station to check for glitch channels. If an event is given, the first station is used
         (if multiple stations exist in the event an error is raised).
 
     Returns
     -------
     has_glitch : bool
-        True if any channel has a glitch, False otherwise.
+        True if any channel is a glitch channel, False otherwise.
 
     See Also
     --------
@@ -189,3 +234,60 @@ def has_glitch(event_or_station):
             return True
 
     return False
+
+def has_transition(event_or_station):
+    """
+    Returns true if any channel in any station is a transition channel.
+
+    Requires the RNO_G.glitchDetector module to have ran on the event.
+
+    Parameters
+    ----------
+    event_or_station : Event or Station
+        The event or station to check for transition channels. If an event is given, the first station is used
+        (if multiple stations exist in the event an error is raised).
+
+    Returns
+    -------
+    has_glitch : bool
+        True if any channel is a transition channel, False otherwise.
+
+    See Also
+    --------
+    NuRadioReco.modules.RNO_G.channelGlitchDetector
+    """
+    if isinstance(event_or_station, Event):
+        # This will throw an error if the event has more than one station
+        station = event_or_station.get_station()
+    else:
+        station = event_or_station
+
+    for channel in station.iter_channels():
+        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+            return True
+
+    return False
+
+def glitch_filter(event_or_station):
+    """
+    Removes transition channels from event
+
+    Requires the RNO_G.glitchDetector module to have ran on the event.
+
+    Parameters
+    ----------
+    event_or_station : Event or Station
+        The event or station to check for transition channels. If an event is given, the first station is used
+        (if multiple stations exist in the event an error is raised).
+
+    """ 
+    if isinstance(event_or_station, Event):
+        # This will throw an error if the event has more than one station
+        station = event_or_station.get_station()
+    else:
+        station = event_or_station
+
+    for channel in station.iter_channels():
+        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+            station.remove_channel(channel.get_id())
+

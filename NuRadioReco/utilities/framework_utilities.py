@@ -58,3 +58,19 @@ def sub_second_from_time(t: Time) -> float:
         The fractional part of the time object's UTC Unix second in the base NuRadioMC time unit
     """
     return (t - Time(int(t.unix), format='unix')).sec * units.s
+
+def iso_to_unix(timestamp):
+    """
+    Convert an iso timestamp to a Unix timestamp.
+
+    Parameters
+    ----------
+    timestamp : str
+        Timestamp in iso format (isot), interpreted as UTC.
+
+    Returns
+    -------
+    float
+        Unix timestamp.
+    """
+    return Time(timestamp, format="isot", scale="utc").unix

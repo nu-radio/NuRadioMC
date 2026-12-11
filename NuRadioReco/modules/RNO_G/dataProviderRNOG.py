@@ -1,8 +1,8 @@
 from NuRadioReco.modules.base.module import register_run
 
 import NuRadioReco.modules.io.RNO_G.readRNOGDataMattak
-import NuRadioReco.modules.RNO_G.channelGlitchDetector
 import NuRadioReco.modules.RNO_G.channelBlockOffsetFitter
+import NuRadioReco.modules.RNO_G.channelGlitchDetector
 
 import NuRadioReco.modules.channelAddCableDelay
 
@@ -21,7 +21,7 @@ class dataProviderRNOG:
     - `NuRadioReco.modules.RNO_G.channelBlockOffsetFitter`
     - `NuRadioReco.modules.channelAddCableDelay`
 
-    The module reads RNO-G data, applies a glitch detection algorithm (does not remove/fix them!),
+    The module reads RNO-G data, applies a glitch detection algorithm,
     fits block offsets (and removes them!) and subtracts cable delays. The voltage calibration is applied
     in the readRNOGDataMattak module. The module also updates the detector object with the station time.
 
@@ -42,6 +42,7 @@ class dataProviderRNOG:
     --------
     NuRadioReco.modules.io.RNO_G.readRNOGDataMattak
     NuRadioReco.modules.RNO_G.channelGlitchDetector
+    NuRadioReco.modules.RNO_G.glitchDetector
     NuRadioReco.modules.RNO_G.channelBlockOffsetFitter
     NuRadioReco.modules.channelAddCableDelay
     """
@@ -49,11 +50,11 @@ class dataProviderRNOG:
     def __init__(self):
         self.reader = NuRadioReco.modules.io.RNO_G.readRNOGDataMattak.readRNOGData()
 
-        self.channelGlitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.channelGlitchDetector()
         self.channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
         self.channelCableDelayAdder = NuRadioReco.modules.channelAddCableDelay.channelAddCableDelay()
+        self.channelGlitchDetector = NuRadioReco.modules.RNO_G.channelGlitchDetector.channelGlitchDetector()
 
-    def begin(self, files, det, reader_kwargs={}):
+    def begin(self, files, det, reader_kwargs={}, glitch_kwargs={}):
         """ Call the begin method of the modules.
 
         Parameters
@@ -66,6 +67,9 @@ class dataProviderRNOG:
             channelGlitchDetector and channelBlockOffsetFitter do not use the detector object, so they will run regardless of whether the detector object is set or not.
         reader_kwargs: dict (default: {})
             Keyword arguments passed to the reader module `NuRadioReco.modules.io.RNO_G.readRNOGDataMattak`.
+        glitch_kwargs: dict (default: {})
+            Keyword arguments passed to NuRadioReco.modules.RNO_G.glitchDetector.
+            required_keys = {"station_id", "year", "directory"}, see NuRadioReco.modules.RNO_G.glitchDetector for details 
         """
         self.files = files
         self.detector = det
@@ -80,10 +84,9 @@ class dataProviderRNOG:
                 "Instead the 'channelBlockOffsetFitter' is used explicitly in the module sequence.")
 
         self.reader.begin(self.files, apply_baseline_correction=None, **reader_kwargs)
-
         self.channelBlockOffsetFitter.begin()
-        self.channelGlitchDetector.begin()
         self.channelCableDelayAdder.begin()
+        self.channelGlitchDetector.begin(glitch_kwargs)
 
     @register_run()
     def run(self):
@@ -102,7 +105,7 @@ class dataProviderRNOG:
             
             # Detector object is not used in the channelBlockOffsetFitter and channelGlitchDetector, so we set it to None to avoid confusion.
             self.channelBlockOffsetFitter.run(event, station, det=None)
-            self.channelGlitchDetector.run(event, station, det=None)
+            self.channelGlitchDetector.run(event, station)
 
             # channelCableDelayAdder needs the detector object to retrieve the cable delays. 
             # If the detector object is not set, we skip this step and do not add/subtract cable delays.
