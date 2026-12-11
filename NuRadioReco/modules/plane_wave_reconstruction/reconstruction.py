@@ -1,3 +1,11 @@
+"""In-air plane-wave reconstruction for RNO-G in-borehole antennas.
+
+Generates reconstruction maps parameterized in terms of the in-air arrival
+direction of the plane wave (in-air zenith and azimuth). For each arrival 
+direction, the map value is defined as the waveform cross-correlation averaged
+over all antenna baselines participating in the reconstruction.
+"""
+
 from __future__ import annotations
 
 import itertools
@@ -16,10 +24,8 @@ from NuRadioReco.utilities.signal_processing import butterworth_filter_trace, re
 
 logger = logging.getLogger(__name__)
 
-
 def tqdm(*args, **kwargs):
     kwargs.setdefault("mininterval", 5)
-    #check if tqdm is available, if not, use a dummy tqdm
     try:
         from tqdm.auto import tqdm as tqdm_
     except ImportError:
@@ -30,41 +36,45 @@ def tqdm(*args, **kwargs):
 # TRAVEL-TIME MAPS
 # =============================================================================
 
-def _load_ice_model(calibration_file):
-    """
-    load the ice model from the given calibration file.
-    """
-    logger.warning("Loading ice model from %s", calibration_file)
-    with lzma.open(calibration_file, "rt") as f:
-        calibrated_ice_data = json.load(f)["additional_data"]["ice_model"]
-    medium_args = calibrated_ice_data["args"]
-    return medium_base.IceModelContinuousExpLayers(**medium_args)
+def _compute_pair_tt_map(pos_a: np.ndarray, pos_b: np.ndarray, 
+                         delay_a: float, delay_b: float, zeniths: np.ndarray, azimuths: np.ndarray, rt) -> np.ndarray:
+    """Compute the predicted arrival-time difference for one channel pair.
 
-def _compute_pair_tt_map(pos_a: np.ndarray, pos_b: np.ndarray, delay_a: float, delay_b: float, zeniths: np.ndarray, azimuths: np.ndarray, rt) -> np.ndarray:
-    """
-    Compute the travel-time map for a pair of channels given their positions, delays, and the ray-tracing object.
+    For each direction on the (zenith, azimuth) grid, the plane-wave travel time
+    between both channel positions is evaluated with the analytic ray tracer,
+    including refraction at the air/ice interface. The per-channel signal-chain
+    delays are added so that the result is the lag expected between the recorded
+    traces of the two channels.
 
     Parameters
     ----------
     pos_a : np.ndarray
-        (x, y, z) position of channel A.
+        ``(x, y, z)`` position of channel A relative to the station center, in m.
     pos_b : np.ndarray
-        (x, y, z) position of channel B.
+        ``(x, y, z)`` position of channel B relative to the station center, in m.
     delay_a : float
-        Time delay of channel A.
+        Signal-chain time delay of channel A, in NuRadioReco time units (ns).
     delay_b : float
-        Time delay of channel B.
+        Signal-chain time delay of channel B, in NuRadioReco time units (ns).
     zeniths : np.ndarray
-        Array of zenith angles.
+        In-air zenith angles of the incoming plane wave in radians, measured from the
+        surface normal.
     azimuths : np.ndarray
-        Array of azimuth angles.
-    rt : RayTracing
-        Ray-tracing object.
-    
+        Azimuth angles of the incoming plane wave in radians (NuRadioReco
+        convention: 0 east, pi/2 north).
+    rt : NuRadioMC.SignalProp.analyticraytracing.AnalyticRayTracing
+        Configured ray-tracing instance. Both receivers must be in the ice.
+
     Returns
     -------
     tt_map : np.ndarray
-        Travel-time map for the channel pair.
+        Array of shape ``(zeniths.size, azimuths.size)`` containing the
+        expected arrival-time difference ``t(A) - t(B)`` in NuRadioReco time
+        units (ns).
+
+    Notes
+    -----
+    The ray-tracing instance is mutated and must not be shared between threads.
     """
     tt_map = np.empty((zeniths.size, azimuths.size), dtype=np.float32)
 
@@ -80,30 +90,48 @@ def _build_travel_time_map(det, ice_model, station_id: int, channels: list[int],
                            zeniths_steps: int = 90,
                            azimuths_steps: int = 360,
                            use_multiprocessing: bool = False):
-    """
-    Build the travel-time map for all pairs of channels in the given station.
+    """Build travel-time maps for all channel pairs of an RNO-G station.
+
+    The map is evaluated on a regular grid in zenith and azimuth with the
+    multilayer analytic ray tracer. Channel positions and signal-chain delays
+    are taken from ``det``, so the detector must provide
+    ``get_relative_position`` and ``get_time_delay`` (currently RNO-G-specific).
 
     Parameters
     ----------
-    det : Detector
-        The detector object containing station and channel information.
+    det : NuRadioReco.detector.RNO_G.rnog_detector.Detector
+        Detector containing the station geometry and channel delays.
     ice_model : IceModel
-        The ice model used for ray tracing.
+        Ice model that should be used for ray tracing.
     station_id : int
-        The ID of the station for which to build the travel-time map.
+        ID of the station for which to build the travel-time map.
     channels : list of int
-        List of channel indices to include in the travel-time map.
-    zeniths_steps : int, optional
-        Number of steps for the zenith angle array. Default is 90.
-    azimuths_steps : int, optional
-        Number of steps for the azimuth angle array. Default is 360.
-    use_multiprocessing : bool, optional
-        Whether to use multiprocessing for computing the travel-time maps. Default is False.
+        Channel IDs to include. Maps will be generated for all baselines that can be built from the list.
+    zeniths_steps : int, default 90
+        Number of zenith samples, linearly spaced from 1e-5 to pi/2 radians.
+    azimuths_steps : int, default 360
+        Number of azimuth samples, linearly spaced from 0 to 2 pi radians.
+        The first and last columns correspond to the same direction.
+    use_multiprocessing : bool, default False
+        If True, compute channel pairs in parallel with joblib using eight
+        worker processes.
 
     Returns
     -------
     tt_maps : dict
-        Dictionary containing the travel-time maps for all pairs of channels, along with the zenith and azimuth arrays.
+        Dictionary with the keys ``"zeniths"`` and ``"azimuths"`` (arrays in
+        radians) and one entry per channel pair. Pair keys are
+        ``(channel_a, channel_b)`` tuples and values are float32 arrays of shape
+        ``(zeniths_steps, azimuths_steps)`` in NuRadioReco time units (ns).
+
+    Notes
+    -----
+    The plane-wave time-difference calculation is only implemented by the
+    multilayer analytic ray tracer and requires an exponential-layers ice model
+    (for example :func:`NuRadioMC.utilities.medium.greenland_3exp_density`).
+    Building a full-station map can take a long time; store it with
+    :func:`NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps.save_map`
+    and reload it later.
     """
     from NuRadioMC.SignalProp import propagation
     art = propagation.get_propagation_module("analytic")
@@ -129,8 +157,8 @@ def _build_travel_time_map(det, ice_model, station_id: int, channels: list[int],
 
         maps = tqdm(Parallel(n_jobs=8, backend="loky")(
             delayed(_compute_pair_tt_map)(*args) for args in pair_args
-        ),     total=len(channel_pairs),
-)
+            ),     
+            total=len(channel_pairs))
     else:
         maps = (_compute_pair_tt_map(*args) for args in tqdm(pair_args, total=len(channel_pairs)))
 
@@ -143,38 +171,61 @@ def _build_travel_time_map(det, ice_model, station_id: int, channels: list[int],
 # XCORR RECONSTRUCTION
 # =============================================================================
 
-def deep_plane_reco(trace_by_channel: dict[int, np.ndarray], fs: float, tt_maps: dict, lags: np.ndarray = None, normfact: np.ndarray = None):
-    """
-    Perform deep plane wave reconstruction by computing the cross-correlation map for all pairs of channels.
+def _deep_plane_reco(trace_by_channel: dict[int, np.ndarray], fs: float, tt_maps: dict, 
+                     lags: np.ndarray = None, normfact: np.ndarray = None,
+                     per_channel_weight = lambda ch: 1.0):
+    """Cross-correlate all channel pairs and sample them on a direction grid.
+
+    Each pair of traces is cross-correlated with :func:`scipy.signal.correlate`.
+    For every direction in ``tt_maps`` the correlation is evaluated at the lag
+    predicted by the corresponding travel-time map; the average over all pairs
+    forms the correlation sky map. Pairs involving channels 0-3 are
+    down-weighted by a factor of 0.25 per affected channel, a hard-coded
+    choice for the current RNO-G configuration.
 
     Parameters
     ----------
-    trace_by_channel : dict
-        Dictionary mapping channel indices to their corresponding traces.
+    trace_by_channel : dict of int to np.ndarray
+        Pre-processed traces keyed by channel ID. All traces must have the same
+        length and sampling rate.
     fs : float
-        Sampling frequency of the traces.
-    tt_maps : dict
-        Travel-time maps for all pairs of channels.
+        Sampling rate of the traces in NuRadioReco units (GHz). Multiplication
+        with the travel times in ns yields lags in samples.
+    tt_maps : Mapping
+        Travel-time map as returned by
+        :func:`NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps.load_map`
+        or
+        :func:`NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps.map_from_dict`.
+        It must provide ``"zeniths"``, ``"azimuths"`` and an array for every
+        channel pair.
     lags : np.ndarray, optional
-        Array of lag values for cross-correlation. Default is None.
+        Correlation lags in samples corresponding to the full-mode
+        correlation. If None, they are computed from the trace length of the
+        first pair and reused for all pairs.
     normfact : np.ndarray, optional
-        Normalization factor for cross-correlation. Default is None.
+        Normalization array for the full-mode correlation. If None, it is
+        computed for the first pair and reused for all others baselines.
+    per_channel_weight : callable, optional
+        Function that maps the channel number to the weight with which that
+        channel enters the reconstruction.
 
     Returns
     -------
     corr_map : np.ndarray
-        Cross-correlation map averaged over all pairs of channels.
+        Mean correlation as a function of direction, with shape
+        ``(len(tt_maps["zeniths"]), len(tt_maps["azimuths"]))``.
+
+    Notes
+    -----
+    The optional ``lags`` and ``normfact`` arguments are only valid for traces
+    of a common length. Pass them explicitly to avoid recomputing them when the
+    function is called repeatedly with traces of the same shape.
     """
     
     corrs = []
     
     for ((ch_a, trace_a), (ch_b, trace_b)) in itertools.combinations(trace_by_channel.items(), 2):
-        weight = 1.0
-    
-        if ch_a in [0,1,2,3]:
-            weight*=0.25
-        if ch_b in [0,1,2,3]:
-            weight*=0.25
+        weight = per_channel_weight(ch_a) * per_channel_weight(ch_b)
         
         if lags is None:
             n_samples = len(trace_a)
@@ -186,8 +237,7 @@ def deep_plane_reco(trace_by_channel: dict[int, np.ndarray], fs: float, tt_maps:
         delta_t_map = tt_maps[(ch_a, ch_b)]
         correlation = scipy.signal.correlate(
                 trace_a, trace_b,
-                mode="full"
-                ) / normfact * weight
+                mode="full") / normfact * weight
 
         expected_lags = delta_t_map * fs
         corrs.append(np.interp(expected_lags, lags, correlation, left=0.0, right=0.0))
@@ -195,56 +245,43 @@ def deep_plane_reco(trace_by_channel: dict[int, np.ndarray], fs: float, tt_maps:
     corr_map = np.mean(corrs, axis = 0)
     return corr_map
 
-
-def _get_coherent_snr(station, channels):
-    """
-    Compute the coherent signal-to-noise ratio (SNR) for a given station and set of channels.
-
-    Parameters
-    ----------
-    station : object
-        The station object containing channel data.
-    channels : list
-        List of channel indices to consider for the coherent SNR calculation.
-
-    Returns
-    -------
-    snr : float
-        The coherent signal-to-noise ratio for the given channels.
-    """
-    traces = [station.get_channel(ch).get_trace() for ch in channels]
-    SNRs = [station.get_channel(ch)[chp.SNR]["peak_2_peak_amplitude"] for ch in channels]
-    argmax = np.argmax(SNRs)
-    trace_set = [traces[i] for i in range(len(traces)) if i != argmax]
-    sum_trace = trace_utilities.get_coherent_sum(trace_set=trace_set, ref_trace=traces[argmax])
-    rms = trace_utilities.get_split_trace_noise_RMS(sum_trace, segments=4, lowest=2)
-    snr = trace_utilities.get_signal_to_noise_ratio(sum_trace, rms, 
-        window_size=round(
-            10*units.ns * station.get_channel(channels[argmax]
-            ).get_sampling_rate()))
-    return snr
-
 def _run_deep_reco(channels: list[int], station, tt_maps: dict, trace_preprocessor=None):
-    """
-    Run the deep plane wave reconstruction for a given set of channels and station.
+    """Preprocess the traces, build the correlation map and find its maximum.
+
+    The traces of ``channels`` are passed through ``trace_preprocessor``, then
+    correlated with :func:`_deep_plane_reco`, and the direction of maximum
+    correlation is returned. By default the traces are upsampled by a factor of
+    eight, zero-padded, band-pass filtered to 50-500 MHz, stripped of the
+    padding and normalized to unit standard deviation.
 
     Parameters
     ----------
-    channels : list
-        List of channel indices to consider for the reconstruction.
-    station : object
-        The station object containing channel data.
-    tt_maps : dict
-        Travel-time maps for all pairs of channels.
+    channels : list of int
+        Channel IDs to use. The first channel determines the sampling rate.
+    station : NuRadioReco.framework.station.Station
+        Station containing the channel traces.
+    tt_maps : Mapping
+        Travel-time map with ``"zeniths"``, ``"azimuths"`` and one array per
+        channel pair.
+    trace_preprocessor : callable, optional
+        Function applied to every trace before correlation. It must accept a
+        one-dimensional trace array and return an array of the same length. By
+        default, a preprocessing chain tuned for RNO-G is used.
 
     Returns
     -------
-    best_result : tuple
-        The best reconstruction result as a tuple (zenith, azimuth, correlation).
+    best_result : tuple of float
+        ``(zenith, azimuth, correlation)`` at the maximum of the correlation
+        map. The angles are in radians.
     corr_map : np.ndarray
-        The cross-correlation map used for the reconstruction.
+        Correlation map of shape
+        ``(len(tt_maps["zeniths"]), len(tt_maps["azimuths"]))``.
+
+    Notes
+    -----
+    The default preprocessing assumes an RNO-G signal band and resamples by a
+    fixed factor of eight.
     """
-    # TODO: allow the user to pass custom channel weights
 
     # Trace preprocessing
     resample_factor = 8
@@ -253,6 +290,19 @@ def _run_deep_reco(channels: list[int], station, tt_maps: dict, trace_preprocess
     if trace_preprocessor is None:
         
         def trace_preprocessor(trace):
+            """Resample, filter and normalize a single trace for correlation.
+
+            Parameters
+            ----------
+            trace : np.ndarray
+                One-dimensional waveform at the original sampling rate.
+
+            Returns
+            -------
+            np.ndarray
+                Filtered waveform at ``resample_factor`` times the original
+                sampling rate, normalized to unit standard deviation.
+            """
         
             mod_trace = resample(trace, sampling_factor=resample_factor)
 
@@ -283,26 +333,42 @@ def _run_deep_reco(channels: list[int], station, tt_maps: dict, trace_preprocess
     trace_by_channel = {ch: trace_preprocessor(station.get_channel(ch).get_trace()) for ch in channels}
 
     # Correlation map calculation
-    corr_map = deep_plane_reco(trace_by_channel, fs, tt_maps) 
+    corr_map = _deep_plane_reco(trace_by_channel, fs, tt_maps) 
    
     # Extraction of maximum-correlation direction
     corr_index = np.unravel_index(np.argmax(corr_map), corr_map.shape)
     
-    # TODO: in principle could do a parabolic fit near the maximum
     best_result = (tt_maps["zeniths"][corr_index[0]], 
                    tt_maps["azimuths"][corr_index[1]], 
                    corr_map[corr_index])
 
     return best_result, corr_map
 
-
-
 class PlaneWaveReconstructor():
+    """Reconstruct the plane-wave direction of an event from channel timing.
+
+    The module builds or loads a travel-time map in :meth:`begin` and
+    cross-correlates the station traces in :meth:`run`. It currently assumes an
+    RNO-G detector and the channel list passed to the constructor.
     """
-    Plane wave reconstructor class.
-    """
-    def __init__(self, station_id, detector, channels, ice_model, tt_map_path=None):
-        """Initialize class
+    def __init__(self, station_id, detector, channels, ice_model=None, tt_map_path=None):
+        """Initialize the plane-wave reconstructor.
+
+        Parameters
+        ----------
+        station_id : int
+            Station ID whose channels are used.
+        detector : NuRadioReco.detector.RNO_G.rnog_detector.Detector
+            Detector providing channel positions and signal-chain delays. The
+            detector must implement ``get_time_delay``.
+        channels : list of int
+            Channel IDs to use for the reconstruction.
+        ice_model : NuRadioMC.utilities.medium_base.IceModel, optional
+            Ice model used to build the travel-time map. Ignored when
+            ``tt_map_path`` is given.
+        tt_map_path : str or path-like, optional
+            Path to a previously saved travel-time map. If None, the map is
+            built from ``detector`` and ``ice_model`` in :meth:`begin`.
         """
         self.station_id = station_id
         self.detector = detector
@@ -311,32 +377,47 @@ class PlaneWaveReconstructor():
         self.tt_map_path = tt_map_path
 
     def begin(self):
-        """Begin the plane wave reconstructor"""
+        """Load the travel-time map or build it from the detector geometry.
+
+        If ``tt_map_path`` was set in the constructor, the stored map is loaded
+        and interpolated lazily. Otherwise maps for all channel pairs are
+        calculated.
+
+        Returns
+        -------
+        None
+        """
         if self.tt_map_path is not None:
             from NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps import load_map
             self.tt_map = load_map(self.tt_map_path)
         else:
+            if self.ice_model is None:
+                raise RuntimeError("You must specify either a path to the travel-time maps or an ice model to generate them for.")
             from NuRadioReco.modules.plane_wave_reconstruction.travel_time_maps import map_from_dict
-            self.tt_map = map_from_dict( _build_travel_time_map(self.detector, self.ice_model, self.station_id, self.channels) )
-
+            self.tt_map = map_from_dict( _build_travel_time_map(self.detector, self.ice_model, 
+                                                                self.station_id, self.channels) )
     
     @register_run()
     def run(self, evt, station, return_corr_map=False):
-        """Run the plane wave reconstructor
+        """Reconstruct the plane-wave direction for the given event.
 
         Parameters
         ----------
-        evt : Event object
-            The event to process.
-        station : Station object
-            The station containing the traces.
-        return_corr_map : bool, optional
-            Whether to return the correlation map, by default False.
+        evt : NuRadioReco.framework.event.Event
+            Event containing ``station``. Currently unused, but required by the
+            module interface.
+        station : NuRadioReco.framework.station.Station
+        return_corr_map : bool, default False
+            If True, also return the full correlation map.
 
         Returns
         -------
-        tuple
-            (zenith, azimuth, correlation) and optionally the correlation map.
+        result : tuple of float
+            ``(zenith, azimuth, correlation)`` of the best-fit direction. The
+            angles are in radians.
+        corr_map : np.ndarray, optional
+            Correlation map, only returned if ``return_corr_map`` is True. Its
+            axes correspond to ``tt_map["zeniths"]`` and ``tt_map["azimuths"]``.
         """
         
         (zenith, azimuth, correlation), corr_map = _run_deep_reco(
@@ -346,31 +427,46 @@ class PlaneWaveReconstructor():
             return (zenith, azimuth, correlation), corr_map
         return (zenith, azimuth, correlation)
 
-
     def end(self):
-        """Unused"""
+        """Clean up the module.
 
+        This implementation has no resources to release.
+        """
 
 def plot_skymap(outpath, corrmap, zen, az):
-    """
-    Plot the sky map of the correlation map with the reconstructed zenith and azimuth angles.
+    """Plot a correlation sky map in polar coordinates and save it to a file.
+
+    Zenith is the radial coordinate and azimuth the angular coordinate; north
+    is at 90 degrees. The global maximum is marked together with secondary
+    local maxima above 90% of the maximum absolute correlation. Peak
+    diagnostics are printed to stdout.
 
     Parameters
     ----------
-    outpath : str
-        The path to save the plot.
-    corrmap : 2D numpy array
-        The correlation map.
-    zen : 1D numpy array
-        The zenith angles corresponding to the correlation map.
-    az : 1D numpy array
-        The azimuth angles corresponding to the correlation map.
+    outpath : str or path-like
+        Output file path. The format is inferred from the extension by
+        :meth:`matplotlib.figure.Figure.savefig`.
+    corrmap : np.ndarray
+        Two-dimensional correlation map of shape
+        ``(zen.size, az.size)``.
+    zen : np.ndarray
+        Zenith angles in radians corresponding to the rows of ``corrmap``.
+    az : np.ndarray
+        Azimuth angles in radians corresponding to the columns of ``corrmap``
+        (0 east, pi/2 north).
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    The figure is closed after saving; the matplotlib objects are not returned.
     """
     
     import matplotlib.pyplot as plt
     import scipy.ndimage
     from matplotlib.gridspec import GridSpec
-
 
     fig = plt.figure(figsize = (5, 4), layout = "constrained")
     gs = GridSpec(1, 1, figure = fig)
@@ -382,8 +478,8 @@ def plot_skymap(outpath, corrmap, zen, az):
                        cmap='bwr', rasterized=True, vmin=-cmax, vmax=cmax)
     
     cbar = fig.colorbar(im, ax=ax, orientation='vertical', fraction=0.05, pad = 0.03)
-        # Run peak finder
-
+        
+    # Run peak finder
     max_zenith_index, max_azimuth_index = np.unravel_index(
         np.argmax(corrmap), corrmap.shape
     )
@@ -422,16 +518,16 @@ def plot_skymap(outpath, corrmap, zen, az):
     
     value = corrmap[y, x]
     
-    
     print(f"Found {len(x)} peaks at 2-sigma")
     
-    ax.scatter(az[x], zen[y], edgecolor="black", facecolor="none", s=50, label="Secondary Peaks $2\\sigma$", zorder=10)
+    ax.scatter(az[x], zen[y], edgecolor="black", facecolor="none", s=50, 
+               label="Secondary Peaks $2\\sigma$", zorder=10)
     for i in range(len(x)):
-        ax.annotate(f"{value[i]:.2f}", (az[x[i]], zen[y[i]]), textcoords="offset points", xytext=(0, 5), ha='center', fontsize=8, color="black", zorder=11)
+        ax.annotate(f"{value[i]:.2f}", (az[x[i]], zen[y[i]]), textcoords="offset points", 
+                    xytext=(0, 5), ha='center', fontsize=8, color="black", zorder=11)
     
     fig.legend(loc="outside upper right", fontsize=10)
     
-
     ax.set_theta_zero_location("E")
     ax.set_theta_direction(1)
     ax.set_xticks(np.deg2rad([0, 45, 90, 135, 180, 225, 270, 315]))
@@ -450,5 +546,4 @@ def plot_skymap(outpath, corrmap, zen, az):
     cbar.set_label("Correlation")
 
     fig.savefig(outpath)
-    
     plt.close()
