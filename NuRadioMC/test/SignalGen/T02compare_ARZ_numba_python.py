@@ -13,12 +13,16 @@ rounding for
   zero: both have to return the same NaN values instead of raising an error);
 * unsupported shower types: both have to raise the same exception with the same message.
 
+The parallel compilation of the loop implementation (``ARZ.set_n_threads`` > 1) has to give bit-identical results
+and is compiled only when it is first needed.
+
 coverage.py cannot trace numba-compiled code. With ``NUMBA_DISABLE_JIT=1``, the same loop implementation
 (``ARZ._get_vector_potential_loops``) runs as python and is compared on a reduced set of cases (it is slow
 without numba), which measures its test coverage.
 
 Exits with a non-zero code on failure.
 """
+import functools
 import sys
 import numpy as np
 
@@ -47,7 +51,7 @@ model_parameters = {
 }
 
 
-def compare(case):
+def compare(case, reference=ARZ.get_vector_potential, implementation=loop_implementation, rtol=RTOL):
     """ Return None if both implementations agree, otherwise a description of the difference """
     library_type = case["shower_type"] if case["shower_type"] in model_parameters else "HAD"
     profile_depth, profile_ce = arz.get_shower_profile(case["energy"], library_type, case["iN"])
@@ -57,7 +61,7 @@ def compare(case):
                   shift_for_xmax=case["shift_for_xmax"], em_factor=case["em_factor"],
                   **model_parameters[library_type])
     results = []
-    for function in (ARZ.get_vector_potential, loop_implementation):
+    for function in (reference, implementation):
         try:
             with np.errstate(all="ignore"):
                 results.append(function(*args, **kwargs))
@@ -85,7 +89,7 @@ def compare(case):
     deviation = np.max(np.abs(vp_numba[finite] - vp_python[finite]))
     if scale == 0:
         return None if deviation == 0 else f"zero vs. non-zero (max {deviation:.2e})"
-    if not deviation <= RTOL * scale:
+    if not deviation <= rtol * scale:
         return f"relative deviation {deviation / scale:.2e}"
     return None
 
@@ -153,6 +157,28 @@ for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis
         difference = compare(case)
         if difference is not None:
             failures.append(f"{name}: {difference} for {case}")
+
+if ARZ.numba_available:
+    # the parallel version is compiled only when it is first needed, and set_n_threads takes effect at runtime
+    if ARZ._vector_potential_numba_parallel is not None:
+        failures.append("the parallel version was compiled before it was needed")
+    traces = {}
+    for n_threads in [1, 4]:
+        ARZ.set_n_threads(n_threads)
+        traces[n_threads] = arz.get_time_trace(1e18 * units.eV, np.arccos(1. / 1.78) + 2 * units.deg, 1024,
+                                               0.2 * units.ns, "HAD", 1.78, 1 * units.km, iN=1)
+    ARZ.set_n_threads(1)
+    if ARZ._vector_potential_numba_parallel is None:
+        failures.append("set_n_threads(4) did not use the parallel version")
+    if not np.array_equal(traces[1], traces[4]) or np.max(np.abs(traces[1])) == 0:
+        failures.append("get_time_trace gives different (or no) traces with 1 and 4 threads")
+
+    for n_threads in [2, 3, 8]:
+        parallel = functools.partial(ARZ._get_vector_potential_numba_parallel(), n_threads=n_threads)
+        for case in random_cases(30, seed=n_threads):
+            difference = compare(case, ARZ.get_vector_potential_numba, parallel, rtol=0)
+            if difference is not None:
+                failures.append(f"{n_threads} threads: {difference} for {case}")
 
 if failures:
     print(f"{len(failures)} of {n_tested} cases differ:\n\t" + "\n\t".join(failures[:30]))

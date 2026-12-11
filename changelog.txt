@@ -58,6 +58,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   (explicit loops instead of temporary arrays, skipping observer times without signal), and another ~10% faster with
   fastmath for the integration over the shower depth. Results agree with the previous implementation up to floating
   point rounding (~1e-12); the python implementation (used without numba) is unchanged.
+- ARZ2019/ARZ2020: the numba implementation of the vector potential can distribute the observer times over threads
+  (`ARZ.set_n_threads` at runtime, or `NURADIOMC_ARZ_THREADS`; default 1; same results for any number of threads).
 
 bugfixes:
 - Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
