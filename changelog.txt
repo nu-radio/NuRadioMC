@@ -58,6 +58,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   (explicit loops instead of temporary arrays, skipping observer times without signal), and another ~10% faster with
   fastmath for the integration over the shower depth. Results agree with the previous implementation up to floating
   point rounding (~1e-12); the python implementation (used without numba) is unchanged.
+- Added `NuRadioReco.modules.plane_wave_reconstruction`, a plane-wave direction reconstruction for RNO-G. It provides
+  utilities to build travel-time maps using the multilayer analytic ray tracer (stored as compressed HDF5 with lazy
+  spline interpolation) and reconstructs zenith and azimuth by cross-correlating the channel traces.
 
 bugfixes:
 - Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
