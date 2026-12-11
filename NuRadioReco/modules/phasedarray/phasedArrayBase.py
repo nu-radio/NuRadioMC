@@ -506,10 +506,12 @@ class PhasedArrayBase():
                 # Create a sliding window
                 sig_trace, _ = self.power_sum(
                     coh_sum=phased_trace, window=window, step=step, averaging_divisor=averaging_divisor, adc_output=adc_output)
+                bin_step = step
             elif mode == "hilbert_env":
                 coeff_gain = upsampling_kwargs.get("coeff_gain")
                 sig_trace = self.hilbert_envelope(
                     coh_sum=phased_trace, adc_output=adc_output, **hilbert_transformer_kwargs)
+                bin_step = 1  # one envelope value per sample
             else:
                 raise ValueError("mode must be either 'power_sum' or 'hilbert_env'")
 
