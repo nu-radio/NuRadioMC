@@ -1,3 +1,16 @@
+"""Reconstruct the plane-wave direction of RNO-G events with a travel-time map.
+
+The script reads an RNO-G run with
+:class:`NuRadioReco.modules.RNO_G.dataProviderRNOG.dataProviderRNOG`, runs the
+:class:`NuRadioReco.modules.channelSignalReconstructor.channelSignalReconstructor`,
+and applies the :class:`NuRadioReco.modules.plane_wave_reconstruction.reconstruction.PlaneWaveReconstructor`
+to every event. It requires access to RNO-G data and the ``mattak`` reader.
+
+Usage::
+
+    python rno_g_example.py --data /path/to/run --station 11 [--skymap_outdir DIR]
+"""
+
 import logging
 import os
 import warnings
