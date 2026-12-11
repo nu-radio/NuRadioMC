@@ -16,16 +16,38 @@ from NuRadioReco.detector.RNO_G.rnog_detector import Detector
 
 
 def save_map(path: str | Path, tt_map: dict, compression_level: int = 4) -> None:
-    """Save a travel-time map using gzip-compressed HDF5 datasets.
+    """Save a travel-time map to gzip-compressed HDF5.
+
+    The zenith and azimuth grids are stored as top-level datasets and every
+    channel-pair array is written to the ``maps`` group under the name
+    ``"<channel_a>_<channel_b>"``. The file is first written to a temporary
+    file in the destination directory and then moved into place atomically, so
+    an existing file is not left partially written.
 
     Parameters
     ----------
-    path : str | Path
-        The file path to save the travel-time map.
+    path : str or path-like
+        Destination path of the HDF5 file.
     tt_map : dict
-        The travel-time map to save, containing 'zeniths', 'azimuths', and channel-pair arrays.
-    compression_level : int, optional
-        gzip compression level (0-9). Default is 4.
+        Travel-time map as returned by ``_build_travel_time_map``. It must
+        contain the ``"zeniths"`` and ``"azimuths"`` arrays (in radians) and
+        one array for every ``(channel_a, channel_b)`` tuple key.
+    compression_level : int, default 4
+        gzip compression level between 0 (no compression) and 9 (maximum).
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    OSError
+        If the destination directory does not exist or the file cannot be
+        written.
+
+    See Also
+    --------
+    load_map, load_map_non_interp
     """
     destination = Path(path)
     with tempfile.NamedTemporaryFile(
@@ -58,35 +80,47 @@ def save_map(path: str | Path, tt_map: dict, compression_level: int = 4) -> None
 
 
 class InterpolatedMap(Mapping):
-    """
-    Interpolated travel-time map that lazily computes interpolations for channel-pair arrays.
-    Provides access to 'zeniths', 'azimuths', and channel-pair arrays as a read-only mapping.
+    """Lazily interpolated travel-time map.
+
+    The object behaves like a read-only mapping. The keys ``"zeniths"`` and
+    ``"azimuths"`` return the requested target grids, while a
+    ``(channel_a, channel_b)`` key returns that pair's travel-time map
+    interpolated onto the target grid with a spherical bivariate spline. The
+    interpolation is computed on first access and cached for the lifetime of
+    the object.
     """
     def __init__(self, source_zeniths, source_azimuths, target_zeniths, target_azimuths,
                  pairs, dtype=np.float32, path=None, group=None, raw_map=None):
-        """
-        Initialize an interpolated travel-time map.
+        """Create an interpolated map from an HDF5 file or an in-memory dict.
 
         Parameters
         ----------
         source_zeniths : np.ndarray
-            Array of source zenith angles.
+            Zenith angles of the stored grid in radians.
         source_azimuths : np.ndarray
-            Array of source azimuth angles.
+            Azimuth angles of the stored grid in radians.
         target_zeniths : np.ndarray
-            Array of target zenith angles for interpolation.
+            Zenith angles onto which the maps are interpolated, in radians.
         target_azimuths : np.ndarray
-            Array of target azimuth angles for interpolation.
-        pairs : list of tuple
-            List of channel pairs to interpolate.
-        dtype : data-type, optional
-            Data type for the interpolated arrays. Default is np.float32.
-        path : str | Path, optional
-            Path to the HDF5 file containing the travel-time map. Default is None.
+            Azimuth angles onto which the maps are interpolated, in radians.
+        pairs : list of tuple of int
+            Channel pairs to make available through the mapping.
+        dtype : data-type, default np.float32
+            Data type of the interpolated arrays.
+        path : str or path-like, optional
+            HDF5 file containing the travel-time map. Required unless
+            ``raw_map`` is given.
         group : str, optional
-            HDF5 group within the file containing the travel-time map. Default is None.
+            HDF5 group containing the channel-pair datasets, for example
+            ``"/maps"``. Required when ``path`` is used.
         raw_map : dict, optional
-            In-memory dictionary containing the travel-time map. Default is None.
+            In-memory mapping from channel-pair tuples to raw arrays. Takes
+            precedence over ``path``.
+
+        Raises
+        ------
+        ValueError
+            If neither ``path`` nor ``raw_map`` is provided.
         """
         
         if path is None and raw_map is None:
@@ -98,18 +132,22 @@ class InterpolatedMap(Mapping):
         self.cache = {}  # computed interpolations persist for the lifetime of this object
 
     def _build_interpolator(self, values):
-        """
-        Build a spherical bivariate spline interpolator for the given values.
+        """Build a spherical spline interpolator for one channel-pair map.
+
+        The source azimuth grid is nudged by ``1e-6`` rad away from the strict
+        0 and 2 pi boundaries, which :class:`RectSphereBivariateSpline` does
+        not accept. A small smoothing factor ``s=1e-5`` is used.
 
         Parameters
         ----------
         values : np.ndarray
-            Array of travel-time values corresponding to the source zenith and azimuth angles.
+            Travel-time values of shape
+            ``(source_zeniths.size, source_azimuths.size)``.
 
         Returns
         -------
-        RectSphereBivariateSpline
-            Spline interpolator for the given values.
+        scipy.interpolate.RectSphereBivariateSpline
+            Spline that interpolates ``values`` over the source grid.
         """
         theta = self.source_zeniths
         phi = self.source_azimuths
@@ -125,12 +163,48 @@ class InterpolatedMap(Mapping):
         return RectSphereBivariateSpline(theta, phi, values, s=1e-5)
 
     def _get_raw_values(self, key):
+        """Return the raw travel-time array for one channel pair.
+
+        Parameters
+        ----------
+        key : tuple of int
+            Channel pair ``(channel_a, channel_b)``.
+
+        Returns
+        -------
+        np.ndarray
+            Array of shape ``(source_zeniths.size, source_azimuths.size)`` with
+            the stored travel times.
+
+        Raises
+        ------
+        KeyError
+            If the pair is not present in the in-memory map or HDF5 group.
+        """
         if self.raw_map is not None:
             return self.raw_map[key]
         with h5py.File(self.path, "r") as source:
             return source[self.group][f"{key[0]}_{key[1]}"][:]
 
     def __getitem__(self, key):
+        """Return a target grid or an interpolated channel-pair map.
+
+        Parameters
+        ----------
+        key : str or tuple of int
+            ``"zeniths"`` or ``"azimuths"`` for the target grids, otherwise a
+            channel pair ``(channel_a, channel_b)``.
+
+        Returns
+        -------
+        np.ndarray
+            Target zenith/azimuth grid or the interpolated map for the pair.
+
+        Raises
+        ------
+        KeyError
+            If the channel pair is not part of this map.
+        """
         if key in ("zeniths", "azimuths"):
             return self.target_zeniths if key == "zeniths" else self.target_azimuths
         if key not in self.cache:
@@ -140,28 +214,47 @@ class InterpolatedMap(Mapping):
         return self.cache[key]
 
     def __iter__(self):
+        """Iterate over ``"zeniths"``, ``"azimuths"`` and all channel pairs."""
         return iter(("zeniths", "azimuths", *self.pairs))
 
     def __len__(self):
+        """Return the number of mapping entries (two grids plus all pairs)."""
         return 2 + len(self.pairs)
 
 
-def load_map(path: str | Path, zeniths=90 * 10, azimuths=360 * 10) -> dict:
-    """Load a map whose channel-pair arrays interpolate lazily on access.
+def load_map(path: str | Path, zeniths=90 * 10, azimuths=360 * 10) -> InterpolatedMap:
+    """Load a travel-time map with lazy spline interpolation.
+
+    The stored channel-pair arrays are not interpolated during loading. Each
+    pair is interpolated on first access to the requested target grid.
 
     Parameters
     ----------
-    path : str | Path
-        The file path to the HDF5 travel-time map.
-    zeniths : int | np.ndarray, optional
-        Number of steps or array of target zenith angles for interpolation. Default is 90 * 10.
-    azimuths : int | np.ndarray, optional
-        Number of steps or array of target azimuth angles for interpolation. Default is 360 * 10.
+    path : str or path-like
+        HDF5 file written by :func:`save_map`.
+    zeniths : int or np.ndarray, default 900
+        Target zenith grid. An integer creates that many linearly spaced angles
+        between 0.001 and pi/2 radians; an array is used as given.
+    azimuths : int or np.ndarray, default 3600
+        Target azimuth grid. An integer creates that many linearly spaced
+        angles between 0 and 2 pi radians; an array is used as given.
 
     Returns
     -------
     InterpolatedMap
-        Lazily-interpolating travel-time map object.
+        Read-only mapping with the target grids and lazily interpolated
+        channel-pair maps.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    KeyError
+        If the file does not contain the expected grid or map datasets.
+
+    See Also
+    --------
+    save_map, map_from_dict, load_map_non_interp
     """
     with h5py.File(path, "r") as source:
         source_zeniths = source["zeniths"][:]
@@ -176,21 +269,32 @@ def load_map(path: str | Path, zeniths=90 * 10, azimuths=360 * 10) -> dict:
 
 
 def map_from_dict(tt_map: dict, zeniths=90 * 10, azimuths=360 * 10) -> InterpolatedMap:
-    """Build a lazily-interpolating map directly from an in-memory tt_map dict, no HDF5 round-trip needed.
+    """Create a lazily interpolated map directly from an in-memory dictionary.
+
+    This avoids writing the map to HDF5 and reading it back. The source arrays
+    are held by the returned object.
 
     Parameters
     ----------
     tt_map : dict
-        Dictionary containing the travel-time map with 'zeniths', 'azimuths', and channel-pair arrays.
-    zeniths : int | np.ndarray, optional
-        Number of steps or array of target zenith angles for interpolation. Default is 90 * 10.
-    azimuths : int | np.ndarray, optional
-        Number of steps or array of target azimuth angles for interpolation. Default is 360 * 10.
+        Travel-time map containing ``"zeniths"`` and ``"azimuths"`` arrays (in
+        radians) and one array for every ``(channel_a, channel_b)`` key.
+    zeniths : int or np.ndarray, default 900
+        Target zenith grid. An integer creates that many linearly spaced angles
+        between 0.001 and pi/2 radians; an array is used as given.
+    azimuths : int or np.ndarray, default 3600
+        Target azimuth grid. An integer creates that many linearly spaced
+        angles between 0 and 2 pi radians; an array is used as given.
 
     Returns
     -------
     InterpolatedMap
-        Lazily-interpolating travel-time map object.
+        Read-only mapping with the target grids and lazily interpolated
+        channel-pair maps.
+
+    See Also
+    --------
+    load_map, save_map
     """
     source_zeniths = np.asarray(tt_map["zeniths"])
     source_azimuths = np.asarray(tt_map["azimuths"])
@@ -203,7 +307,30 @@ def map_from_dict(tt_map: dict, zeniths=90 * 10, azimuths=360 * 10) -> Interpola
 
 
 def load_map_non_interp(path: str | Path) -> dict:
-    """Load the stored travel-time map arrays without interpolation."""
+    """Load the raw travel-time arrays from an HDF5 map without interpolation.
+
+    Parameters
+    ----------
+    path : str or path-like
+        HDF5 file written by :func:`save_map`.
+
+    Returns
+    -------
+    dict
+        Dictionary with ``"zeniths"`` and ``"azimuths"`` arrays (in radians)
+        and one array per ``(channel_a, channel_b)`` channel pair.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    KeyError
+        If the expected datasets are missing.
+
+    See Also
+    --------
+    load_map, save_map
+    """
     with h5py.File(path, "r") as source:
         tt_map = {
             "zeniths": source["zeniths"][:],
@@ -215,67 +342,47 @@ def load_map_non_interp(path: str | Path) -> dict:
     return tt_map
 
 
-
-
 if __name__ == "__main__":
 
     ## Build and save the travel-time map for the specified station and calibration.
     import pandas as pd
-    from NuRadioReco.modules.plane_wave_reconstruction.reconstruction import _build_travel_time_map, _load_ice_model
+    from NuRadioReco.modules.plane_wave_reconstruction.reconstruction import _build_travel_time_map
     
     arg_parser = ArgumentParser()
     arg_parser.add_argument("--station", type=int, required=True, help="Station number")
-    arg_parser.add_argument("--calibration", type=str, default=None, help="Path to calibrated detector geometry")
+    arg_parser.add_argument("--detector", type=str, default=None, required = False,
+                            help="Path to detector geometry; if not specified, load from DB")
+    arg_parser.add_argument("--detector-time", type = lambda s: datetime.datetime.strptime(s, '%Y-%m-%d'),
+                            required = True, help = "Detector time to use.")
     arg_parser.add_argument("--map", type=str, required=True, help="Prefix for the generated travel-time HDF5 file")
     arg_parser.add_argument("--compression-level", type=int, default=4, help="gzip compression level (0-9)")
+    arg_parser.add_argument("--channels", type=int, nargs = '+', help="Channels to create travel-time maps for",
+                            default = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23])
     args = arg_parser.parse_args()
 
     station_ = args.station
     det_file = args.calibration
-    
-    if station_ == 11 and det_file != "null":
-        det_file = "/cvmfs/rnog.opensciencegrid.org/calibration/latest/station_11.json.xz"
-    if det_file == "null":
-        det_file = None
-
-    channels = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23]  # All channels TODO: account for new stations' channel mapping
+    channels = args.channels 
     map_path = args.map
 
     if det_file is not None:
-        # Load calibrated RNO-G detector
+        # Load RNO-G detector and ice model from file
         detector = Detector(detector_file=det_file, select_stations=station_)
-        if station_ == 14:
-            detector.update(pd.to_datetime("2025-05-01T00:00:00"))
-        elif station_ == 22:
-            detector.update(pd.to_datetime("2023-06-01T00:00:00"))
-        else:
-            detector.update(pd.to_datetime("2024-06-01T00:00:00"))
-
-        # load calibrated ice model
-        ice_model = _load_ice_model(det_file)
-        map_path += "_calib.h5"
-
+        ice_model = detector.get_ice_model(station_)
     else:
         detector = Detector(select_stations=station_)
-        if station_ == 14:
-            detector.update(pd.to_datetime("2025-05-01T00:00:00"))
-        elif station_ == 22:
-            detector.update(pd.to_datetime("2023-06-01T00:00:00"))
-        else:
-            detector.update(pd.to_datetime("2024-06-01T00:00:00"))
 
         # load standard ice model
         from NuRadioMC.utilities import medium
         ice_model = medium.greenland_3exp_density()
-        map_path += "_null.h5"
+
+    detector.update(detector_time)
 
     print(f"Building travel-time map for station {station_} with calibration: {args.calibration}")
 
     prep_map = _build_travel_time_map(detector, ice_model, station_, channels,
                                       zeniths_steps=90,
-                                      azimuths_steps=360,
-                                      #use_multiprocessing=True
-                                      )
+                                      azimuths_steps=360)
 
     save_map(map_path, prep_map, compression_level=args.compression_level)
 
