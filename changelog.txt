@@ -59,7 +59,7 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   fastmath for the integration over the shower depth. Results agree with the previous implementation up to floating
   point rounding (~1e-12); the python implementation (used without numba) is unchanged.
 - ARZ2019/ARZ2020: the numba implementation of the vector potential can distribute the observer times over threads
-  (`NURADIOMC_ARZ_THREADS`, default 1; same results for any number of threads).
+  (`ARZ.set_n_threads` at runtime, or `NURADIOMC_ARZ_THREADS`; default 1; same results for any number of threads).
 
 bugfixes:
 - The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards

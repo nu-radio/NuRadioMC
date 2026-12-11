@@ -13,7 +13,8 @@ rounding for
   zero: both have to return the same NaN values instead of raising an error);
 * unsupported shower types: both have to raise the same exception with the same message.
 
-The parallel compilation of the loop implementation (``NURADIOMC_ARZ_THREADS`` > 1) has to give bit-identical results.
+The parallel compilation of the loop implementation (``ARZ.set_n_threads`` > 1) has to give bit-identical results
+and is compiled only when it is first needed.
 
 coverage.py cannot trace numba-compiled code. With ``NUMBA_DISABLE_JIT=1``, the same loop implementation
 (``ARZ._get_vector_potential_loops``) runs as python and is compared on a reduced set of cases (it is slow
@@ -158,8 +159,22 @@ for name, cases in [("grid", grid_cases(reduced)), ("random", random), ("on axis
             failures.append(f"{name}: {difference} for {case}")
 
 if ARZ.numba_available:
+    # the parallel version is compiled only when it is first needed, and set_n_threads takes effect at runtime
+    if ARZ._vector_potential_numba_parallel is not None:
+        failures.append("the parallel version was compiled before it was needed")
+    traces = {}
+    for n_threads in [1, 4]:
+        ARZ.set_n_threads(n_threads)
+        traces[n_threads] = arz.get_time_trace(1e18 * units.eV, np.arccos(1. / 1.78) + 2 * units.deg, 1024,
+                                               0.2 * units.ns, "HAD", 1.78, 1 * units.km, iN=1)
+    ARZ.set_n_threads(1)
+    if ARZ._vector_potential_numba_parallel is None:
+        failures.append("set_n_threads(4) did not use the parallel version")
+    if not np.array_equal(traces[1], traces[4]) or np.max(np.abs(traces[1])) == 0:
+        failures.append("get_time_trace gives different (or no) traces with 1 and 4 threads")
+
     for n_threads in [2, 3, 8]:
-        parallel = functools.partial(ARZ.get_vector_potential_numba_parallel, n_threads=n_threads)
+        parallel = functools.partial(ARZ._get_vector_potential_numba_parallel(), n_threads=n_threads)
         for case in random_cases(30, seed=n_threads):
             difference = compare(case, ARZ.get_vector_potential_numba, parallel, rtol=0)
             if difference is not None:

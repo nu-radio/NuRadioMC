@@ -46,9 +46,11 @@ The ARZ module should be the one used for reconstruction purposes, while the Alv
 
 The disadvantage of the ARZ module is that a numerical integration must be performed, so it is slower than the frequency-domain parameterisations. The way NuRadioMC integrates this formula by default is by using the trapezoid rule in two different regions. Where the integrand is larger and therefore results in more electric field, a fine subdivision is used, as opposed to the rest of the integration region, where the subdivisions are larger. This is controlled by the parameters ``interp_factor`` (for the less contributing region, default 1) and ``interp_factor2`` (for the most contributing region, default 100).
 
-With numba, the integration for the different observer times can run on several threads: set the environment variable
-``NURADIOMC_ARZ_THREADS`` (default: 1, because clusters usually run one simulation per core), e.g.
-``export NURADIOMC_ARZ_THREADS=4``. The results are the same for any number of threads. Numba uses its own threading layer
+With numba, the integration for the different observer times can run on several threads (default: 1, because
+clusters usually run one simulation per core). Set the number at runtime with
+``NuRadioMC.SignalGen.ARZ.ARZ.set_n_threads(4)`` (applies to all ARZ instances, also the one used by the simulation),
+or with the environment variable ``NURADIOMC_ARZ_THREADS``, which sets the default. The parallel version is compiled
+on its first use (and cached). The results are the same for any number of threads. Numba uses its own threading layer
 (``workqueue`` unless TBB or OpenMP is installed, see the numba documentation). ``workqueue`` aborts the process if
 several Python threads use more than one ARZ thread at the same time.
 

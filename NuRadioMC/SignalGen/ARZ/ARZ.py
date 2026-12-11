@@ -411,7 +411,7 @@ def _get_vector_potential_loops(
     It avoids temporary arrays and skips observer times for which no part of the shower can contribute
     (the vector potential is zero there). It is only fast if compiled with numba, use `get_vector_potential`
     without numba. See `get_vector_potential` for the parameters; ``n_threads`` > 1 needs the compilation with
-    ``parallel=True`` (`get_vector_potential_numba_parallel`), the result does not depend on it.
+    ``parallel=True`` (see `set_n_threads`), the result does not depend on it.
     """
     if shower_type != "HAD":
         em_factor = 1.
@@ -486,14 +486,6 @@ if numba_available:
     _integrate_vector_potential_numba = jit(_integrate_vector_potential, nopython=True, cache=True, error_model='numpy',
                                             fastmath={'reassoc', 'contract', 'arcp', 'nsz'})
     get_vector_potential_numba = jit(_get_vector_potential_loops, nopython=True, cache=True, error_model='numpy')
-    # for NURADIOMC_ARZ_THREADS > 1. Compiled from a renamed copy: numba caches by function name, and both
-    # compilations of the same function would share (and overwrite) one cache entry
-    _loops_copy = types.FunctionType(
-        _get_vector_potential_loops.__code__.replace(co_name="_get_vector_potential_loops_parallel"),
-        globals(), "_get_vector_potential_loops_parallel", _get_vector_potential_loops.__defaults__)
-    _loops_copy.__qualname__ = "_get_vector_potential_loops_parallel"
-    get_vector_potential_numba_parallel = jit(
-        _loops_copy, nopython=True, cache=True, error_model='numpy', parallel=True)
 else:
     # Without numba, get_vector_potential is used (get_vector_potential_numba is not defined). These aliases only
     # allow running _get_vector_potential_loops as python (slow), e.g. to measure its test coverage, which
@@ -501,6 +493,44 @@ else:
     _prepare_vector_potential_numba = _prepare_vector_potential
     _refine_profile_numba = _refine_profile
     _integrate_vector_potential_numba = _integrate_vector_potential
+
+_n_threads = int(os.environ.get("NURADIOMC_ARZ_THREADS", 1))
+_vector_potential_numba_parallel = None
+
+
+def set_n_threads(n_threads):
+    """
+    Set the number of threads for the numba implementation of the ARZ vector potential (all `ARZ` instances).
+
+    The default is 1, or the environment variable ``NURADIOMC_ARZ_THREADS``. The results do not depend on the
+    number of threads. Without numba, the python implementation is used, which is single-threaded.
+
+    Parameters
+    ----------
+    n_threads: int
+        Number of threads (>= 1)
+    """
+    global _n_threads
+    if int(n_threads) < 1:
+        raise ValueError(f"The number of threads must be at least 1, got {n_threads}")
+    _n_threads = int(n_threads)
+
+
+def _get_vector_potential_numba_parallel():
+    """
+    `get_vector_potential_numba` compiled with ``parallel=True``, on the first call (only needed for more than
+    one thread). Compiled from a renamed copy: numba caches by function name, and both compilations of the same
+    function would share (and overwrite) one cache entry.
+    """
+    global _vector_potential_numba_parallel
+    if _vector_potential_numba_parallel is None:
+        loops_copy = types.FunctionType(
+            _get_vector_potential_loops.__code__.replace(co_name="_get_vector_potential_loops_parallel"),
+            globals(), "_get_vector_potential_loops_parallel", _get_vector_potential_loops.__defaults__)
+        loops_copy.__qualname__ = "_get_vector_potential_loops_parallel"
+        _vector_potential_numba_parallel = jit(
+            loops_copy, nopython=True, cache=True, error_model='numpy', parallel=True)
+    return _vector_potential_numba_parallel
 
 
 def thetaprime_to_theta(thetaprime, xmax, R_prime):
@@ -866,14 +896,13 @@ class ARZ(metaclass=Singleton):
                 logger.error(msg)
                 raise NotImplementedError(msg)
             if self._use_numba:
-                n_threads = int(os.environ.get("NURADIOMC_ARZ_THREADS", 1))
-                vp_function = get_vector_potential_numba_parallel if n_threads > 1 else get_vector_potential_numba
+                vp_function = _get_vector_potential_numba_parallel() if _n_threads > 1 else get_vector_potential_numba
                 vp = vp_function(
                     shower_energy, theta, N, dt, profile_depth, profile_ce,
                     shower_type=shower_type, n_index=n_index, distance=R,
                     interp_factor=self._interp_factor, interp_factor2=self._interp_factor2,
                     shift_for_xmax=shift_for_xmax, **model_parameters, em_factor=em_factor,
-                    n_threads=max(n_threads, 1)
+                    n_threads=_n_threads
                 )
             else:
                 vp = get_vector_potential(
