@@ -346,6 +346,7 @@ if __name__ == "__main__":
 
     ## Build and save the travel-time map for the specified station and calibration.
     import pandas as pd
+    import datetime
     from NuRadioReco.modules.plane_wave_reconstruction.reconstruction import _build_travel_time_map
     
     arg_parser = ArgumentParser()
@@ -353,15 +354,15 @@ if __name__ == "__main__":
     arg_parser.add_argument("--detector", type=str, default=None, required = False,
                             help="Path to detector geometry; if not specified, load from DB")
     arg_parser.add_argument("--detector-time", type = lambda s: datetime.datetime.strptime(s, '%Y-%m-%d'),
-                            required = True, help = "Detector time to use.")
-    arg_parser.add_argument("--map", type=str, required=True, help="Prefix for the generated travel-time HDF5 file")
+                            dest = "detector_time", required = True, help = "Detector time to use.")
+    arg_parser.add_argument("--map", type=str, required=True, help="Path to the generated map.")
     arg_parser.add_argument("--compression-level", type=int, default=4, help="gzip compression level (0-9)")
     arg_parser.add_argument("--channels", type=int, nargs = '+', help="Channels to create travel-time maps for",
                             default = [0, 1, 2, 3, 5, 6, 7, 9, 10, 22, 23])
     args = arg_parser.parse_args()
 
     station_ = args.station
-    det_file = args.calibration
+    det_file = args.detector
     channels = args.channels 
     map_path = args.map
 
@@ -376,9 +377,7 @@ if __name__ == "__main__":
         from NuRadioMC.utilities import medium
         ice_model = medium.greenland_3exp_density()
 
-    detector.update(detector_time)
-
-    print(f"Building travel-time map for station {station_} with calibration: {args.calibration}")
+    detector.update(args.detector_time)
 
     prep_map = _build_travel_time_map(detector, ice_model, station_, channels,
                                       zeniths_steps=90,
