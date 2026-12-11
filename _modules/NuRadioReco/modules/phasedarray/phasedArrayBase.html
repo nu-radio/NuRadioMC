@@ -1184,10 +1184,12 @@
                 <span class="c1"># Create a sliding window</span>
                 <span class="n">sig_trace</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">power_sum</span><span class="p">(</span>
                     <span class="n">coh_sum</span><span class="o">=</span><span class="n">phased_trace</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="n">window</span><span class="p">,</span> <span class="n">step</span><span class="o">=</span><span class="n">step</span><span class="p">,</span> <span class="n">averaging_divisor</span><span class="o">=</span><span class="n">averaging_divisor</span><span class="p">,</span> <span class="n">adc_output</span><span class="o">=</span><span class="n">adc_output</span><span class="p">)</span>
+                <span class="n">bin_step</span> <span class="o">=</span> <span class="n">step</span>
             <span class="k">elif</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"hilbert_env"</span><span class="p">:</span>
                 <span class="n">coeff_gain</span> <span class="o">=</span> <span class="n">upsampling_kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"coeff_gain"</span><span class="p">)</span>
                 <span class="n">sig_trace</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hilbert_envelope</span><span class="p">(</span>
                     <span class="n">coh_sum</span><span class="o">=</span><span class="n">phased_trace</span><span class="p">,</span> <span class="n">adc_output</span><span class="o">=</span><span class="n">adc_output</span><span class="p">,</span> <span class="o">**</span><span class="n">hilbert_transformer_kwargs</span><span class="p">)</span>
+                <span class="n">bin_step</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># one envelope value per sample</span>
             <span class="k">else</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"mode must be either 'power_sum' or 'hilbert_env'"</span><span class="p">)</span>
 

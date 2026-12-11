@@ -673,7 +673,7 @@
             <span class="n">trigger</span> <span class="o">=</span> <span class="n">EnvelopeTrigger</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">trigger_type</span> <span class="o">==</span> <span class="s1">'int_power'</span><span class="p">:</span>
             <span class="n">trigger</span> <span class="o">=</span> <span class="n">IntegratedPowerTrigger</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">trigger_type</span> <span class="o">==</span> <span class="s1">'envelope_phased'</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">trigger_type</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'analog_envelope_phased'</span><span class="p">,</span> <span class="s1">'envelope_phased'</span><span class="p">):</span>
             <span class="n">trigger</span>  <span class="o">=</span> <span class="n">EnvelopePhasedTrigger</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">elif</span> <span class="n">trigger_type</span> <span class="o">==</span> <span class="s1">'digital_envelope_phased'</span><span class="p">:</span>
             <span class="n">trigger</span>  <span class="o">=</span> <span class="n">DigitalEnvelopePhasedTrigger</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -836,14 +836,15 @@
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        trigger_times : np.ndarray</span>
-<span class="sd">            Array of all times where the trigger condition was satisfied</span>
+<span class="sd">        trigger_times : np.ndarray or None</span>
+<span class="sd">            Array of all times where the trigger condition was satisfied.</span>
+<span class="sd">            None if no trigger time is set.</span>
 
 <span class="sd">        See Also</span>
 <span class="sd">        --------</span>
 <span class="sd">        get_trigger_time : method to return the (first) trigger time</span>
 <span class="sd">        """</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trigger_times</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_trigger_time</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trigger_times</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trigger_time</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_trigger_time</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_trigger_time</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_trigger_times</span></div>
 
@@ -1217,8 +1218,17 @@
         <span class="bp">self</span><span class="o">.</span><span class="n">_trigger_delays</span> <span class="o">=</span> <span class="n">trigger_delays</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_sec_trigger_delays</span> <span class="o">=</span> <span class="n">sec_trigger_delays</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_window_size</span> <span class="o">=</span> <span class="n">window_size</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_step_side</span> <span class="o">=</span> <span class="n">step_size</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_maximum_amps</span> <span class="o">=</span> <span class="n">maximum_amps</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_step_size</span> <span class="o">=</span> <span class="n">step_size</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_maximum_amps</span> <span class="o">=</span> <span class="n">maximum_amps</span>
+
+<div class="viewcode-block" id="SimplePhasedTrigger.deserialize">
+<a class="viewcode-back" href="../../../NuRadioReco/apidoc/NuRadioReco.framework.trigger.html#NuRadioReco.framework.trigger.SimplePhasedTrigger.deserialize">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">deserialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data_pkl</span><span class="p">):</span>
+        <span class="n">Trigger</span><span class="o">.</span><span class="n">deserialize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data_pkl</span><span class="p">)</span>
+        <span class="c1"># files written before NuRadioReco 3.2 store the step size as `_step_side`</span>
+        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">'_step_side'</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_step_size</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s1">'_step_side'</span><span class="p">)</span></div>
+</div>
 
 
 
