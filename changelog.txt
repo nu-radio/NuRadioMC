@@ -58,6 +58,11 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   (explicit loops instead of temporary arrays, skipping observer times without signal), and another ~10% faster with
   fastmath for the integration over the shower depth. Results agree with the previous implementation up to floating
   point rounding (~1e-12); the python implementation (used without numba) is unchanged.
+- Added `NuRadioReco.detector.RNO_G.rnog_detector_unc.UncertaintyAwareDetector`, which loads a nominal RNO-G detector
+  description together with a set of calibration eigenvariations and interpolates the detector continuously along
+  nuisance parameters. RNO-G detector descriptions can now also be imported from an in-memory dictionary
+  (`Detector.from_dict`), and `ModDetector` has methods to add, replace and remove individual signal-chain components.
+  Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
 - The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards
