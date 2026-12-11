@@ -54,6 +54,10 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - The Sensitivities example `E2_fluxes3.py` is now `limit_plot.py` (`get_limit_figure`, `add_limit`) with a command line,
   options for the models of the RNO-G multimessenger figure and no side effects on import (no data loading, no change of
   matplotlib's rc). Its data files are reorganised into `experiments/` and `veffs/`.
+- ARZ2019/ARZ2020: the numba implementation of the vector potential (`ARZ.get_vector_potential_numba`) is ~2.7x faster
+  (explicit loops instead of temporary arrays, skipping observer times without signal), and another ~10% faster with
+  fastmath for the integration over the shower depth. Results agree with the previous implementation up to floating
+  point rounding (~1e-12); the python implementation (used without numba) is unchanged.
 - Added `NuRadioReco.detector.RNO_G.rnog_detector_unc.UncertaintyAwareDetector`, which loads a nominal RNO-G detector
   description together with a set of calibration eigenvariations and interpolates the detector continuously along
   nuisance parameters. RNO-G detector descriptions can now also be imported from an in-memory dictionary
@@ -61,6 +65,14 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
+- The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards
+  (`reflection_case == 2`, e.g. Moore's Bay with `n_reflections > 0`): the objective function shifted the start point
+  in place, so the root finder saw a moving start point. Now it finds the same solutions as the C++ backend (#986).
+  CI runs the Moore's Bay ray tracing tests also with the Python backend and compares both backends (T12).
+- Ray tracers raise an error when bottom reflections are requested (`n_reflections > 0`, argument or config) but
+  cannot be calculated, instead of continuing without them: a `ValueError` if the ice model has no reflective bottom
+  layer (this includes every multilayer `IceModelExpLayers` model, #1221), a `NotImplementedError` for the direct
+  ray tracer, which does not support them.
 - The air layer of `IceModelContinuousExpLayers` (e.g. greenland_3exp_density) and of `IceModelExpLayers.from_IceModel`
   was upside down (n rose with height). It now falls from `n_air_surface` (new argument, default 1.00027) to 1 with
   scale height `air_scale_height` (default 8 km); the Greenland models use the air at Summit (`medium.N_AIR_SUMMIT`).
