@@ -20,8 +20,9 @@ Python versions >= 3.9 on the same platform. Delete the file to go back to numba
 ## Use
 
 `ARZ.ARZ` uses the Rust implementation if it is built (`ARZ.rust_available`), otherwise numba, otherwise
-python. `ARZ.ARZ(..., use_rust=False)` switches it off. The environment variable `NURADIOMC_ARZ_THREADS`
-sets the number of threads per call (default 1, e.g. for clusters running one simulation per core).
+python. `ARZ.ARZ(..., use_rust=False)` switches it off. `ARZ.set_n_threads(n)` sets the number of threads
+per call at runtime, for all `ARZ` instances; the environment variable `NURADIOMC_ARZ_THREADS` sets the default
+(default 1, e.g. for clusters running one simulation per core).
 Each observer time is computed independently, so the result does not depend on the number of threads.
 
 ## Test

@@ -424,16 +424,11 @@ fn time_loop(p: &Prepared, r: &[f64], tt_base_min: f64, tt_base_max: f64, t_offs
     Ok(out)
 }
 
-/// Number of threads: environment variable ``NURADIOMC_ARZ_THREADS`` (default 1)
-fn n_threads() -> usize {
-    std::env::var("NURADIOMC_ARZ_THREADS").ok().and_then(|v| v.parse::<usize>().ok()).filter(|&n| n > 0).unwrap_or(1)
-}
-
 #[allow(clippy::too_many_arguments)]
 fn vector_potential(shower_energy: f64, theta: f64, n: i64, dt: f64, profile_depth: &[f64], profile_ce: &[f64],
                     af: f64, freq_pos: f64, freq_neg: f64, exp_pos: f64, exp_neg: f64, t0_pos: f64, t0_neg: f64,
                     shower_type: &str, n_index: f64, distance: f64, interp_factor: f64, interp_factor2: f64,
-                    shift_for_xmax: bool, mut em_factor: f64) -> Result<(usize, Vec<f64>)> {
+                    shift_for_xmax: bool, mut em_factor: f64, n_threads: usize) -> Result<(usize, Vec<f64>)> {
     if shower_type != "HAD" {
         em_factor = 1.0;
     }
@@ -462,7 +457,7 @@ fn vector_potential(shower_energy: f64, theta: f64, n: i64, dt: f64, profile_dep
     let t_offset = ((x[0] * x[0]) + (x[1] * x[1]) + (x[2] * x[2])).sqrt() / C * xn;
 
     let mut vp = vec![0.0; 3 * n_t];
-    let threads = n_threads().min(n_t.max(1));
+    let threads = n_threads.max(1).min(n_t.max(1));
     let results = if threads <= 1 {
         vec![time_loop(&p, &r, tt_base_min, tt_base_max, t_offset, xn, interp_factor2, &m, 0, 1)?]
     } else {
@@ -495,7 +490,7 @@ fn to_f64_array<'py>(py: Python<'py>, obj: &Bound<'py, PyAny>) -> PyResult<PyRea
 }
 
 #[pyfunction]
-#[pyo3(signature = (shower_energy, theta, N, dt, profile_depth, profile_ce, Af, freq_pos, freq_neg, exp_pos, exp_neg, t0_pos, t0_neg, shower_type = None, n_index = None, distance = None, interp_factor = None, interp_factor2 = None, shift_for_xmax = None, em_factor = None))]
+#[pyo3(signature = (shower_energy, theta, N, dt, profile_depth, profile_ce, Af, freq_pos, freq_neg, exp_pos, exp_neg, t0_pos, t0_neg, shower_type = None, n_index = None, distance = None, interp_factor = None, interp_factor2 = None, shift_for_xmax = None, em_factor = None, n_threads = 1))]
 #[allow(non_snake_case, clippy::too_many_arguments)]
 fn _get_vector_potential_loops<'py>(
     py: Python<'py>, shower_energy: f64, theta: f64, N: i64, dt: f64,
@@ -503,6 +498,7 @@ fn _get_vector_potential_loops<'py>(
     Af: f64, freq_pos: f64, freq_neg: f64, exp_pos: f64, exp_neg: f64, t0_pos: f64, t0_neg: f64,
     shower_type: Option<&Bound<'py, PyAny>>, n_index: Option<f64>, distance: Option<f64>,
     interp_factor: Option<f64>, interp_factor2: Option<f64>, shift_for_xmax: Option<bool>, em_factor: Option<f64>,
+    n_threads: usize,
 ) -> PyResult<Bound<'py, PyArray2<f64>>> {
     let shower_type: String = match shower_type {
         None => "HAD".into(),
@@ -521,7 +517,7 @@ fn _get_vector_potential_loops<'py>(
     let (n_t, vp) = py.detach(|| vector_potential(
         shower_energy, theta, N, dt, depth, ce, Af, freq_pos, freq_neg, exp_pos, exp_neg, t0_pos, t0_neg,
         &shower_type, n_index.unwrap_or(1.78), distance.unwrap_or(1.0), interp_factor.unwrap_or(1.0),
-        interp_factor2.unwrap_or(100.0), shift_for_xmax.unwrap_or(false), em_factor.unwrap_or(1.0)))?;
+        interp_factor2.unwrap_or(100.0), shift_for_xmax.unwrap_or(false), em_factor.unwrap_or(1.0), n_threads))?;
     let arr = numpy::ndarray::Array2::from_shape_vec((n_t, 3), vp).expect("shape");
     Ok(PyArray2::from_owned_array(py, arr))
 }

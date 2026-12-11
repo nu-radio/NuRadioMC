@@ -15,12 +15,16 @@ point rounding for
   zero: both have to return the same NaN values instead of raising an error);
 * unsupported shower types: both have to raise the same exception with the same message.
 
+The Rust implementation has to give bit-identical results for any number of threads, and ``ARZ.set_n_threads``
+has to take effect at runtime.
+
 coverage.py cannot trace numba-compiled code. With ``NUMBA_DISABLE_JIT=1``, the same loop implementation
 (``ARZ._get_vector_potential_loops``) runs as python and is compared on a reduced set of cases (it is slow
 without numba), which measures its test coverage.
 
 Exits with a non-zero code on failure.
 """
+import functools
 import sys
 import numpy as np
 
@@ -51,7 +55,7 @@ model_parameters = {
 }
 
 
-def compare(case, loop_implementation):
+def compare(case, loop_implementation, reference=ARZ.get_vector_potential, rtol=RTOL):
     """ Return None if both implementations agree, otherwise a description of the difference """
     library_type = case["shower_type"] if case["shower_type"] in model_parameters else "HAD"
     profile_depth, profile_ce = arz.get_shower_profile(case["energy"], library_type, case["iN"])
@@ -61,7 +65,7 @@ def compare(case, loop_implementation):
                   shift_for_xmax=case["shift_for_xmax"], em_factor=case["em_factor"],
                   **model_parameters[library_type])
     results = []
-    for function in (ARZ.get_vector_potential, loop_implementation):
+    for function in (reference, loop_implementation):
         try:
             with np.errstate(all="ignore"):
                 results.append(function(*args, **kwargs))
@@ -89,7 +93,7 @@ def compare(case, loop_implementation):
     deviation = np.max(np.abs(vp_numba[finite] - vp_python[finite]))
     if scale == 0:
         return None if deviation == 0 else f"zero vs. non-zero (max {deviation:.2e})"
-    if not deviation <= RTOL * scale:
+    if not deviation <= rtol * scale:
         return f"relative deviation {deviation / scale:.2e}"
     return None
 
@@ -165,5 +169,27 @@ for label, (loop_implementation, reduced) in implementations.items():
         failed = True
     else:
         print(f"{label} and python implementation agree in all {n_tested} cases (rtol = {RTOL}).")
+
+if ARZ.rust_available:
+    failures = []
+    for n_threads in [2, 3, 8]:
+        threaded = functools.partial(ARZ.get_vector_potential_rust, n_threads=n_threads)
+        for case in random_cases(30, seed=n_threads):
+            difference = compare(case, threaded, reference=ARZ.get_vector_potential_rust, rtol=0)
+            if difference is not None:
+                failures.append(f"{n_threads} threads: {difference} for {case}")
+    traces = {}
+    for n_threads in [1, 4]:
+        ARZ.set_n_threads(n_threads)
+        traces[n_threads] = arz.get_time_trace(1e18 * units.eV, np.arccos(1. / 1.78) + 2 * units.deg, 1024,
+                                               0.2 * units.ns, "HAD", 1.78, 1 * units.km, iN=1)
+    ARZ.set_n_threads(1)
+    if not np.array_equal(traces[1], traces[4]) or np.max(np.abs(traces[1])) == 0:
+        failures.append("get_time_trace gives different (or no) traces with 1 and 4 threads")
+    if failures:
+        print(f"Rust implementation with threads: {len(failures)} checks failed:\n\t" + "\n\t".join(failures[:30]))
+        failed = True
+    else:
+        print("Rust implementation gives the same results with 1, 2, 3, 4 and 8 threads.")
 if failed:
     sys.exit(1)

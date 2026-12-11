@@ -495,6 +495,26 @@ else:
     _integrate_vector_potential_numba = _integrate_vector_potential
 
 
+_n_threads = int(os.environ.get("NURADIOMC_ARZ_THREADS", 1))
+
+
+def set_n_threads(n_threads):
+    """
+    Set the number of threads for the Rust implementation of the ARZ vector potential (all `ARZ` instances).
+
+    The default is 1, or the environment variable ``NURADIOMC_ARZ_THREADS``. The results do not depend on the
+    number of threads.
+
+    Parameters
+    ----------
+    n_threads: int
+        Number of threads (>= 1)
+    """
+    global _n_threads
+    if int(n_threads) < 1:
+        raise ValueError(f"The number of threads must be at least 1, got {n_threads}")
+    _n_threads = int(n_threads)
+
 def thetaprime_to_theta(thetaprime, xmax, R_prime):
     """
     converts a viewing angle relative to the shower maximum to a viewing angle relative to the start of the shower.
@@ -868,7 +888,8 @@ class ARZ(metaclass=Singleton):
                     shower_energy, theta, N, dt, profile_depth, profile_ce,
                     shower_type=shower_type, n_index=n_index, distance=R,
                     interp_factor=self._interp_factor, interp_factor2=self._interp_factor2,
-                    shift_for_xmax=shift_for_xmax, **model_parameters, em_factor=em_factor
+                    shift_for_xmax=shift_for_xmax, **model_parameters, em_factor=em_factor,
+                    n_threads=_n_threads
                 )
             elif self._use_numba:
                 vp = get_vector_potential_numba(
