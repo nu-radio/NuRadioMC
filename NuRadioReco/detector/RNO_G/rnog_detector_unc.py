@@ -201,7 +201,7 @@ class UncertaintyAwareDetector():
 
         prefix: str
             Common file name prefix of the detector descriptions. The files are expected to be
-            named ``<prefix>_nom.json.xz`` and ``<prefix>_var_<i>__<sigma>_<up|dn>.json.xz``.
+            named ``<prefix>.json.xz`` and ``<prefix>_var_<i>__<sigma>_<up|dn>.json.xz``.
             (Default: "calib_nuradio")
 
         Notes
@@ -268,7 +268,7 @@ class UncertaintyAwareDetector():
                 raise ValueError(f"Could not parse variation description from {path}")
             return int(match.group(1)), match.group(2)
 
-        nom_path = os.path.join(self.detector_folder, self.prefix + "_nom.json.xz")
+        nom_path = os.path.join(self.detector_folder, self.prefix + ".json.xz")
         nom_obj = _get_interpolation_obj(nom_path)
 
         var_objs = {}
