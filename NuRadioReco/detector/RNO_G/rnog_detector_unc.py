@@ -206,11 +206,11 @@ class UncertaintyAwareDetector():
 
         Notes
         -----
-        Typical use is to create the UncertaintyAwareDetector once, update it to the detector time of
-        interest, and then set the nuisance parameters before using it:
+        Typical use is to create the UncertaintyAwareDetector once, set it up for the detector time
+        of interest, and then set the nuisance parameters before using it:
 
             detector = UncertaintyAwareDetector(detector_folder)
-            detector.update(detector_time)
+            detector.setup(detector_time)
             detector.set_nuisance_values(nuisance_parameters)
             det = detector.as_detector()
 
@@ -226,7 +226,7 @@ class UncertaintyAwareDetector():
         self.interpolator = None
         self.interpolated_detector = None
 
-    def update(self, detector_time):
+    def setup(self, detector_time):
         """
         Load all detector descriptions and set up the interpolation.
 

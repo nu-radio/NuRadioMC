@@ -381,7 +381,7 @@ def test_uncertainty_aware_detector():
         _write_synthetic_detector_folder(folder, prefix)
 
         detector = UncertaintyAwareDetector(folder, prefix=prefix)
-        detector.update(DETECTOR_TIME)
+        detector.setup(DETECTOR_TIME)
 
         assert detector.get_num_nuisances() == 2
         assert detector.get_nuisance_names() == ["var_0", "var_1"]
