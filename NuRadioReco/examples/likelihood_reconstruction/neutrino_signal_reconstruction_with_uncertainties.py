@@ -37,6 +37,7 @@ det_nominal_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/calib_nuradio_nom.
 det_unc_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/"
 
 parser = argparse.ArgumentParser(description="Process and plot RNO-G calibration data")
+parser.add_argument("--n_nuis", type=int, default = -1, help="The number of nuisance parameters to include in the fit, starting with the most important one. If -1, all available nuisance parameters will be used.")
 parser.add_argument("--llh_scan_1D", action="store_true", help="Whether to perform a 1D likelihood around fitted parameters")
 parser.add_argument("--llh_scan_2D", action="store_true", help="Whether to perform a 2D likelihood around fitted parameters")
 parser.add_argument("--n_cores", type=int, default=10, help="Number of cores to use for parallelization of 2D likelihood scan")
@@ -185,7 +186,9 @@ num_nuisance_parameters = det_unc.get_num_nuisances()
 # Run reconstruction:
 
 parameters_fit, uncertainties_fit, signal_fit, minus_two_llh_initial, minus_two_llh_fit, p_value_fit = reco.run(
-    evt, station, det_unc if reconstruct_with_uncertainties else det_nominal, signal_parameters_initial, use_channels=use_channels, reference_channel=ref_ch, full_output=True, likelihood_scan = args.llh_scan_1D, with_det_uncertainty = reconstruct_with_uncertainties)
+    evt, station, det_unc if reconstruct_with_uncertainties else det_nominal, signal_parameters_initial, 
+    use_channels=use_channels, reference_channel=ref_ch, full_output=True, 
+    likelihood_scan = args.llh_scan_1D, use_n_leading_detector_nps = args.n_nuis)
 
 signal_parameters_fit = parameters_fit[:7]
 nuisance_parameters_fit = parameters_fit[7:]

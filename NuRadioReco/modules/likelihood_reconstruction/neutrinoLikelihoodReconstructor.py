@@ -63,7 +63,7 @@ class neutrinoLikelihoodReconstructor:
             overwrite_speedup_options = True,
             use_chi2 = False,
             debug = False,
-            additional_fixed_parameters = None,
+            additional_fixed_parameters = [],
             ):
         """
 
@@ -176,7 +176,7 @@ class neutrinoLikelihoodReconstructor:
         full_output = True,
         bounds = None,
         likelihood_scan = False,
-        with_det_uncertainty = False
+        use_n_leading_detector_nps = 0
         ):
         """
         Run the likelihood reconstruction to fit a hadronic shower signal model to the traces in the station object.
@@ -254,18 +254,33 @@ class neutrinoLikelihoodReconstructor:
             Only returned if `full_output` enabled
         """
 
-        if with_det_uncertainty:
-            if not isinstance(det, UncertaintyAwareDetector):
-                raise RuntimeError("Error: you need an UncertaintyAwareDetector if you want to propagate detector uncertainties")
+        if use_n_leading_detector_nps > 0:
+            print(f"Keeping only the first {use_n_leading_detector_nps} detector nuisance parameters")
 
+        if isinstance(det, UncertaintyAwareDetector):
+            with_det_uncertainty = True
             num_nuis = det.get_num_nuisances()
             nuis_initial = np.zeros(num_nuis)
             det.set_nuisance_values(nuis_initial)
         else:
+            with_det_uncertainty = False
+            if use_n_leading_detector_nps != 0:
+                raise RuntimeError("You need to pass an 'UncertaintyAwareDetector' if you want to propagate detector uncertainties!")
+
             nuis_initial = []
             num_nuis = 0
 
+        num_signal_parameters = len(signal_parameters_initial)
+        assert num_signal_parameters == 7
+
         parameters_initial = np.concat([signal_parameters_initial, nuis_initial])
+
+        # Keep certain NPs fixed, if requested
+        first_np_fixed = use_n_leading_detector_nps if use_n_leading_detector_nps >= 0 else num_nuis
+        for np_fixed in range(first_np_fixed, num_nuis):
+            var_id = num_signal_parameters + np_fixed
+            self.additional_fixed_parameters.append(var_id)
+        self.additional_fixed_parameters = list(set(self.additional_fixed_parameters))
 
         if use_channels is None:
             use_channels = station.get_channel_ids()
@@ -300,7 +315,7 @@ class neutrinoLikelihoodReconstructor:
             signal_model.config['speedup']['min_efield_amplitude'] = 0
             signal_model.config['speedup']['distance_cut'] = False
 
-        def signal_model_wrapper(parameters, num_signal_parameters = 7):
+        def signal_model_wrapper(parameters):
 
             if with_det_uncertainty:
                 nuis_values = parameters[num_signal_parameters:]
