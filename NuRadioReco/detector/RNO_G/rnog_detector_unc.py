@@ -206,18 +206,23 @@ class UncertaintyAwareDetector():
 
         Notes
         -----
+        The method ``as_detector`` returns the resulting
+        :class:`NuRadioReco.detector.RNO_G.rnog_detector.Detector`, which can be passed to any
+        (existing) code that expects a regular RNO-G detector object.
+        The interpolated detector is replaced on every call to ``set_nuisance_values``, so request
+        ``as_detector`` again after changing the nuisance parameters.
+
+        Examples
+        --------
         Typical use is to create the UncertaintyAwareDetector once, set it up for the detector time
         of interest, and then set the nuisance parameters before using it:
+
+        .. code-block:: python
 
             detector = UncertaintyAwareDetector(detector_folder)
             detector.setup(detector_time)
             detector.set_nuisance_values(nuisance_parameters)
             det = detector.as_detector()
-
-        The method ``as_detector`` returns the resulting `NuRadioReco.detector.RNO_G.rnog_detector.Detector`,
-        which can be passed to any (existing) code that expects a regular RNO-G detector object.
-        The interpolated detector is replaced on every call to ``set_nuisance_values``, so request
-        ``as_detector`` again after changing the nuisance parameters.
         """
         self.detector_folder = detector_folder
         self.prefix = prefix
