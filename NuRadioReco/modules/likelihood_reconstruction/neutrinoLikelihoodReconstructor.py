@@ -114,11 +114,19 @@ class neutrinoLikelihoodReconstructor:
                 Whether to use chi2 minimization instead of likelihood. Mostly used for debugging and method comparison.
 
             additional_fixed_parameters: list[int] or int, optional
-                List of additional parameters to fix during the fit. The parameters are indexed as follows:
-                0: energy, 1: zenith, 2: azimuth, 3: vertex_r_rel, 4: vertex_theta_rel, 5: vertex_phi_rel, 6: pulse_time
+                List of additional parameters to fix during the fit. The signal parameters are indexed as follows:
+                0: energy, 1: zenith, 2: azimuth, 3: vertex_r_rel, 4: vertex_theta_rel, 5: vertex_phi_rel, 6: pulse_time.
+                Detector nuisance parameters (when an ``UncertaintyAwareDetector`` is used) follow at indices
+                7, 8, ... and can be fixed in the same way.
                 If a single integer is provided, it will be converted to a list with one element.
-                This is, e.g., usefult to fix the neutrino zenith and azimuth angles for an externally performed profile
+                This is, e.g., useful to fix the neutrino zenith and azimuth angles for an externally performed profile
                 likelihood scan by setting additional_fixed_parameters = [1, 2].
+
+            use_n_leading_detector_nps: int, optional
+                Only used if ``det`` passed to `run` is an ``UncertaintyAwareDetector``. Number of leading detector
+                nuisance parameters (ordered by ascending variation id) to keep free in the fit; the remaining
+                nuisance parameters are fixed to zero. Set to -1 to fit all nuisance parameters, or 0 (default) to
+                fix all of them. A nonzero value with a regular detector raises a ``RuntimeError``.
 
             debug: bool, optional
                 Extra plots and printouts for debugging
@@ -190,8 +198,9 @@ class neutrinoLikelihoodReconstructor:
             The event to run the module on.
         station : NuRadioReco.framework.station.Station
             The station object containing the channels with the data traces.
-        det : NuRadioReco.framework.detector.Detector
-            The detector description.
+        det : NuRadioReco.framework.detector.Detector or UncertaintyAwareDetector
+            The detector description. If an ``UncertaintyAwareDetector`` is provided, its nuisance
+            parameters are included in the fit (see ``begin`` and ``use_n_leading_detector_nps``).
         signal_parameters_initial : np.ndarray
             Initial guess of the parameters for the reconstruction. The array should contain seven values in the
             order ``[energy, zenith, azimuth, vertex_r_rel, vertex_theta_rel, vertex_phi_rel, pulse_time]``.
@@ -220,20 +229,25 @@ class neutrinoLikelihoodReconstructor:
             - vertex_theta_rel: 90 to 180 deg
             - vertex_phi_rel: -360 to 360 deg
             - pulse_time: initial guess +/- self.signal_search_width
+            - detector nuisance parameters (if present): -5 to 5 sigma
         likelihood_scan : bool, optional
-            If ``True``, a likelihood scan (not profiled) is performed for each parameter after the fit and the plots
-            are saved to the current working directory. This is useful for debugging, checking the fit quality, and
-            the stability of the signal model.
+            If ``True``, non-profiled 1D likelihood scans are performed for each parameter and a 2D scan in
+            zenith/azimuth around the fitted values. The plots are saved to the current working directory. This is
+            useful for debugging, checking the fit quality, and the stability of the signal model.
+        use_n_leading_detector_nps : int, optional
+            Number of leading detector nuisance parameters to fit if ``det`` is an ``UncertaintyAwareDetector``.
+            See `begin` for details. Default: 0 (all fixed).
 
         Returns
         -------
         parameters_fit: np.ndarray
-            The best fit parameters of the signal model.
+            The best fit parameters of the signal model, followed by the fitted detector nuisance parameters
+            when an ``UncertaintyAwareDetector`` is used.
             Only returned if `full_output` enabled
 
         uncertainties_fit: np.ndarray
-            Estimated marginalized uncertainties on the 7 reconstructed parameters using the Fisher.
-            information matrix
+            Estimated marginalized uncertainties on the fitted parameters using the Fisher
+            information matrix.
             Only returned if `full_output` enabled
 
         signal_fit: np.ndarray
@@ -504,6 +518,37 @@ class neutrinoLikelihoodReconstructor:
                             two_step_optimization=True, bounds=None, likelihood_scan=False):
         """
         Reconstruct the signal from the given data and the provided signal model using the initial guess of the signal parameters.
+
+        Parameters
+        ----------
+        data : np.ndarray
+            Data traces for the channels to be used in the reconstruction.
+        signal_function : callable
+            Function returning the modeled signal traces for a parameter array.
+        signal_parameters_initial : np.ndarray
+            Initial guess of the seven signal parameters
+            ``[energy, zenith, azimuth, vertex_r_rel, vertex_theta_rel, vertex_phi_rel, pulse_time]``.
+        nuis_parameters_initial : array-like, optional
+            Initial values of the detector nuisance parameters (in sigma). Empty by default, meaning no
+            detector nuisance parameters are included.
+        two_step_optimization : bool, optional
+            If True, run a matched-filter-based first fit followed by the likelihood fit. Default: True.
+        bounds : np.ndarray, optional
+            Parameter bounds. If None, default bounds are used.
+        likelihood_scan : bool, optional
+            If True, perform and plot non-profiled 1D parameter scans and a 2D zenith/azimuth scan
+            around the fit result. Default: False.
+
+        Returns
+        -------
+        minus_two_llh_initial : float
+            Minus two delta log-likelihood of the initial signal parameters.
+        minus_two_llh_fit : float
+            Minus two delta log-likelihood of the fitted signal parameters.
+        parameters_fit : np.ndarray
+            Best-fit signal parameters followed by the detector nuisance parameters.
+        uncertainties_fit : np.ndarray
+            Estimated 1st-order uncertainties from the Fisher information matrix.
         """
 
         normalization = np.array([units.PeV, units.deg, units.deg, units.m, units.deg, units.deg, units.ns] \

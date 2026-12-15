@@ -39,7 +39,8 @@ class ShowerSimulator:
     detectorfile: string
         path to the json file containing the detector description
     det: detector object
-        Pass a detector class object
+        Pass a detector class object. If it provides an ice model for the station, that ice model
+        is used; otherwise the ice model from ``config_file`` is used.
     use_channels: list(int)
         Channels in the station to run the simulation for. If None, all 
         channels in the station will be used.
@@ -56,6 +57,9 @@ class ShowerSimulator:
 
     Methods
     -------
+    set_detector(det)
+        Set the detector description and update the ice model/propagator if the detector provides one.
+
     simulate_showers(showers, trace_start_times=None)
         Simulate the traces for a list of shower objects.
 
@@ -136,6 +140,18 @@ class ShowerSimulator:
             self.channels_are_similar = False
 
     def set_detector(self, det):
+        """
+        Set the detector description used by the simulator.
+
+        If the detector provides an ice model for the station (via ``get_ice_model``), that model
+        is used and the propagator's medium is updated accordingly. Otherwise the existing ice
+        model is kept.
+
+        Parameters
+        ----------
+        det: detector object
+            The detector description to use.
+        """
         self.det = det
         try:
             # Update ice model if it comes with the detector

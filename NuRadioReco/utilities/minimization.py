@@ -52,6 +52,9 @@ class Minimizer:
         save_history : bool (optional)
             Whether to save the history of the parameters in the minimization process. This should only be used for debugging as it can create very large arrays
             and make the minimization slow.
+        aux_objective_function : function or bool (optional)
+            Additional objective function which is evaluated with the physical parameter values and added
+            to the main objective value. If False (default), no auxiliary term is added.
         debug : bool (optional)
             Whether to print debug information during the minimization process.
     """

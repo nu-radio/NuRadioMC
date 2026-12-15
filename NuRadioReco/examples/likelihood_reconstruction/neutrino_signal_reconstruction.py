@@ -9,6 +9,9 @@ guess of the vertex zenith, vertex azimuth, and (maybe) vertex r can be found us
 The amplitude (energy) and times are profiled over internally in the reconstruction algorithm.
 The rest of the parameters (nu_zenith, nu_azimuth, and maybe r vertex) can then be scanned over
 to find the global minimum.
+
+Optional 1D and 2D non-profiled likelihood scans around the fit result can be enabled with the
+command line options --llh_scan_1D and --llh_scan_2D.
 """
 import os
 os.environ["OPENBLAS_NUM_THREADS"] = "1"

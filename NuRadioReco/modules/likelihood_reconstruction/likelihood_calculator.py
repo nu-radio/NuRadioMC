@@ -69,6 +69,10 @@ class LikelihoodCalculator:
         Calculates the Fisher information matrix for a parametrized signal model and a given set of parameter values
         using the intialized probalistic noise model.
 
+    calculate_goodness_of_fit(minus_two_delta_llh_fit, n_fitted_parameters)
+        Calculates the goodness-of-fit p-value from the minus two delta log-likelihood and the number
+        of fitted parameters.
+
     """
     def __init__(
             self,
@@ -174,6 +178,10 @@ class LikelihoodCalculator:
             spectra : numpy.ndarray
                 Array containing spectra with dimensions [n_antennas,n_frequencies] or [n_frequencies]. For the latter case, all antennas
                 are assumed to have the same spectrum.
+            cov_inv : numpy.ndarray, optional
+                Precomputed inverse (or pseudo-inverse) covariance matrices with dimensions
+                [n_antennas,n_samples,n_samples]. If None, the inverse is calculated using
+                ``matrix_inversion_method``.
         """
 
         self.cov = cov
