@@ -53,7 +53,7 @@ class dataProviderRNOG:
         self.channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
         self.channelCableDelayAdder = NuRadioReco.modules.channelAddCableDelay.channelAddCableDelay()
 
-    def begin(self, files, det, reader_kwargs={}, det_no_update = False):
+    def begin(self, files, det, reader_kwargs={}, det_no_update=False):
         """ Call the begin method of the modules.
 
         Parameters
@@ -110,7 +110,7 @@ class dataProviderRNOG:
             # channelCableDelayAdder needs the detector object to retrieve the cable delays. 
             # If the detector object is not set, we skip this step and do not add/subtract cable delays.
             if self.detector is not None:
-                if self.det_no_update:
+                if self.detector_no_update:
                     logger.warning(
                             "You have the automatic update of the detector time disabled. "
                             "Be aware that this may lead to unexpected or incorrect results.")
