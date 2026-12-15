@@ -261,7 +261,7 @@ if args.llh_scan_2D:
             debug = False
         )
         parameters_fit, uncertainties_fit, signal_fit, minus_two_llh_initial, minus_two_llh_fit, p_value_fit = reco.run(
-            evt, station, det_unc if reconstruct_with_uncertainties else det_nominal, signal_parameters_initial, use_channels=use_channels, reference_channel=ref_ch, full_output=True, with_det_uncertainty = reconstruct_with_uncertainties)
+            evt, station, det_unc if reconstruct_with_uncertainties else det_nominal, signal_parameters_initial, use_channels=use_channels, reference_channel=ref_ch, full_output=True, use_n_leading_detector_nps = args.n_nuis)
         return parameters_fit, minus_two_llh_fit
 
     N_cores = args.n_cores
