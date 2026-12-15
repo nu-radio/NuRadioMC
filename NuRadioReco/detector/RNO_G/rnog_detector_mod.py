@@ -337,38 +337,10 @@ class ModDetector(Detector):
         # Add the new component back in
         self.add_component(station_id, channel_id, component)
 
-
-    def add_manual_time_delay(self, station_id, channel_id, time_delay, weight=1, name="MOD_manual_time_delay"):
-        """ Add an additional time delay to the signal chain and total response
-
-        Parameters
-        ----------
-        station_id: int
-            The station id
-
-        channel_id: int
-            The channel id
-
-        time_delay: float
-            The (signed) time delay to be added, in ns.
-
-        weight: float (default: 1)
-            The weight of the time delay in the total response (either 1 or -1)
-
-        name: str (default: "MOD_manual_time_delay")
-            The name of the component to be added
-        """
-
-        component = build_time_delay_component(time_delay, weight, name)
-
-        # add the component to the response chain
-        self.add_component(station_id, channel_id, component)
-
     def set_manual_time_delay(self, station_id, channel_id, time_delay, weight=1, name="MOD_manual_time_delay"):
         """ Set an additional time delay in the signal chain and total response
 
-        Unlike `add_manual_time_delay`, an already existing component with the same name is
-        replaced instead of being added a second time.
+        If a component with the same name already exists, it is replaced instead of being added a second time.
 
         Parameters
         ----------
@@ -463,6 +435,6 @@ if __name__ == "__main__":
     det.update(datetime.datetime(2023, 1, 1, 0, 0, 0))
     resp = det.get_signal_chain_response(11, 0)
     print(resp.get_time_delay(), resp.calculate_time_delay())
-    det.add_manual_time_delay(11, 0, 250)
+    det.set_manual_time_delay(11, 0, 250)
     resp = det.get_signal_chain_response(11, 0)
     print(resp.get_time_delay(), resp.calculate_time_delay())
