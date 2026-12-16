@@ -35,7 +35,7 @@ from NuRadioReco.framework.event import Event
 import NuRadioReco.modules.channelBandPassFilter
 
 channelGenericNoiseAdder = channelGenericNoiseAdder()
-channelGenericNoiseAdder.begin()
+channelGenericNoiseAdder.begin(seed=2)
 channelBandPassFilter = NuRadioReco.modules.channelBandPassFilter.channelBandPassFilter()
 
 det_nominal_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/calib_nuradio_nom.json.xz"
