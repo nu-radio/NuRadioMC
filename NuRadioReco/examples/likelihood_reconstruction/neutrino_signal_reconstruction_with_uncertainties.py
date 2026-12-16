@@ -59,7 +59,7 @@ det_nominal.update(detector_time)
 # Load uncertainty-aware detector
 import NuRadioReco.detector.RNO_G.rnog_detector_unc as rnog_detector_unc
 det_unc = rnog_detector_unc.UncertaintyAwareDetector(detector_folder = det_unc_path)
-det_unc.update(detector_time)
+det_unc.setup(detector_time)
 
 reconstruct_with_uncertainties = True
 
@@ -243,7 +243,7 @@ if args.llh_scan_2D:
             # of the last successful fit as initial guess:
             if reconstruct_with_uncertainties:
                 det_unc = rnog_detector_unc.UncertaintyAwareDetector(detector_folder = det_unc_path)
-                det_unc.update(detector_time)
+                det_unc.setup(detector_time)
             else:
                 det_nominal = NuRadioReco.detector.RNO_G.rnog_detector.Detector(detector_file = det_nominal_path)
                 det_nominal.update(detector_time)
