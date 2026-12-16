@@ -53,7 +53,7 @@ class dataProviderRNOG:
         self.channelBlockOffsetFitter = NuRadioReco.modules.RNO_G.channelBlockOffsetFitter.channelBlockOffsets()
         self.channelCableDelayAdder = NuRadioReco.modules.channelAddCableDelay.channelAddCableDelay()
 
-    def begin(self, files, det, reader_kwargs={}):
+    def begin(self, files, det, reader_kwargs={}, det_no_update=False):
         """ Call the begin method of the modules.
 
         Parameters
@@ -66,9 +66,12 @@ class dataProviderRNOG:
             channelGlitchDetector and channelBlockOffsetFitter do not use the detector object, so they will run regardless of whether the detector object is set or not.
         reader_kwargs: dict (default: {})
             Keyword arguments passed to the reader module `NuRadioReco.modules.io.RNO_G.readRNOGDataMattak`.
+        det_no_update: bool
+            Flag to disable the automatic update of the detector time to the time of each event.
         """
         self.files = files
         self.detector = det
+        self.detector_no_update = det_no_update
         
         if det is None:
             logger.warning("The detector object is not set. Cable delays will not be added.")
@@ -107,7 +110,12 @@ class dataProviderRNOG:
             # channelCableDelayAdder needs the detector object to retrieve the cable delays. 
             # If the detector object is not set, we skip this step and do not add/subtract cable delays.
             if self.detector is not None:
-                self.detector.update(station.get_station_time())
+                if self.detector_no_update:
+                    logger.warning(
+                            "You have the automatic update of the detector time disabled. "
+                            "Be aware that this may lead to unexpected or incorrect results.")
+                else:
+                    self.detector.update(station.get_station_time())
                 self.channelCableDelayAdder.run(event, station, self.detector, mode='subtract')
 
             yield event
