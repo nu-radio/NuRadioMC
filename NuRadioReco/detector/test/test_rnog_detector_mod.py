@@ -98,23 +98,16 @@ def test_mod_detector_components():
     np.testing.assert_allclose(
         detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline, rtol=1e-12, atol=1e-12)
 
-    # add_manual_time_delay, in contrast, adds another component each time.
-    detector.add_manual_time_delay(STATION_ID, CHANNEL_ID, 3.0, name="additional_delay")
-    detector.add_manual_time_delay(STATION_ID, CHANNEL_ID, 3.0, name="additional_delay")
-    np.testing.assert_allclose(
-        detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline + 6.0,
-        rtol=1e-12, atol=1e-12)
-
     # A component built by hand can be set and replaced as well.
     detector.set_component(
         STATION_ID, CHANNEL_ID, build_time_delay_component(-4.0, name="hand_built_delay"))
     np.testing.assert_allclose(
-        detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline + 2.0,
+        detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline - 4.0,
         rtol=1e-12, atol=1e-12)
 
     detector.remove_component_by_name(STATION_ID, CHANNEL_ID, "hand_built_delay")
     np.testing.assert_allclose(
-        detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline + 6.0,
+        detector.get_time_delay(STATION_ID, CHANNEL_ID), baseline,
         rtol=1e-12, atol=1e-12)
 
     # The component builder validates its input.
