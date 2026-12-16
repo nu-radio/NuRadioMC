@@ -142,7 +142,7 @@ def _write_synthetic_detector_folder(folder, prefix):
     """ Write a nominal detector and two eigenvariations into ``folder``. """
     nominal = _make_detector_dict(
         _make_station_data(NOMINAL_POSITIONS, NOMINAL_DELAYS, NOMINAL_ICE_MODEL))
-    _write_detector(os.path.join(folder, f"{prefix}_nom.json.xz"), nominal)
+    _write_detector(os.path.join(folder, f"{prefix}.json.xz"), nominal)
 
     for variation_id in sorted(VARIATIONS):
         for sign, suffix in ((1, "up"), (-1, "dn")):
@@ -338,7 +338,7 @@ def test_detector_from_dict():
         nominal = _write_synthetic_detector_folder(folder, prefix)
 
         detector_from_file = _load_detector(
-            os.path.join(folder, f"{prefix}_nom.json.xz"))
+            os.path.join(folder, f"{prefix}.json.xz"))
 
         detector_from_dict = rnog_detector.Detector.from_dict(copy.deepcopy(nominal))
         detector_from_dict.update(DETECTOR_TIME)
@@ -357,7 +357,7 @@ def test_detector_from_dict():
                 err_msg=f"time delay without stored response differs for channel {channel_id}")
 
         # Also load the dict as it would be read back from JSON (string keys).
-        with lzma.open(os.path.join(folder, f"{prefix}_nom.json.xz"), "rt") as detector_file:
+        with lzma.open(os.path.join(folder, f"{prefix}.json.xz"), "rt") as detector_file:
             nominal_from_json = json.load(detector_file)
         detector_from_json = rnog_detector.Detector.from_dict(nominal_from_json)
         detector_from_json.update(DETECTOR_TIME)
@@ -381,13 +381,13 @@ def test_uncertainty_aware_detector():
         _write_synthetic_detector_folder(folder, prefix)
 
         detector = UncertaintyAwareDetector(folder, prefix=prefix)
-        detector.update(DETECTOR_TIME)
+        detector.setup(DETECTOR_TIME)
 
         assert detector.get_num_nuisances() == 2
         assert detector.get_nuisance_names() == ["var_0", "var_1"]
         assert isinstance(detector.as_detector(), rnog_detector.Detector)
 
-        nominal = _load_detector(os.path.join(folder, f"{prefix}_nom.json.xz"))
+        nominal = _load_detector(os.path.join(folder, f"{prefix}.json.xz"))
         var0_up = _load_detector(os.path.join(folder, f"{prefix}_var_0__1_up.json.xz"))
         var0_dn = _load_detector(os.path.join(folder, f"{prefix}_var_0__1_dn.json.xz"))
         var1_up = _load_detector(os.path.join(folder, f"{prefix}_var_1__1_up.json.xz"))

@@ -201,23 +201,28 @@ class UncertaintyAwareDetector():
 
         prefix: str
             Common file name prefix of the detector descriptions. The files are expected to be
-            named ``<prefix>_nom.json.xz`` and ``<prefix>_var_<i>__<sigma>_<up|dn>.json.xz``.
+            named ``<prefix>.json.xz`` and ``<prefix>_var_<i>__<sigma>_<up|dn>.json.xz``.
             (Default: "calib_nuradio")
 
         Notes
         -----
-        Typical use is to create the UncertaintyAwareDetector once, update it to the detector time of
-        interest, and then set the nuisance parameters before using it:
-
-            detector = UncertaintyAwareDetector(detector_folder)
-            detector.update(detector_time)
-            detector.set_nuisance_values(nuisance_parameters)
-            det = detector.as_detector()
-
-        The method ``as_detector`` returns the resulting `NuRadioReco.detector.RNO_G.rnog_detector.Detector`,
-        which can be passed to any (existing) code that expects a regular RNO-G detector object.
+        The method ``as_detector`` returns the resulting
+        :class:`NuRadioReco.detector.RNO_G.rnog_detector.Detector`, which can be passed to any
+        (existing) code that expects a regular RNO-G detector object.
         The interpolated detector is replaced on every call to ``set_nuisance_values``, so request
         ``as_detector`` again after changing the nuisance parameters.
+
+        Examples
+        --------
+        Typical use is to create the UncertaintyAwareDetector once, set it up for the detector time
+        of interest, and then set the nuisance parameters before using it:
+
+        .. code-block:: python
+
+            detector = UncertaintyAwareDetector(detector_folder)
+            detector.setup(detector_time)
+            detector.set_nuisance_values(nuisance_parameters)
+            det = detector.as_detector()
         """
         self.detector_folder = detector_folder
         self.prefix = prefix
@@ -226,7 +231,7 @@ class UncertaintyAwareDetector():
         self.interpolator = None
         self.interpolated_detector = None
 
-    def update(self, detector_time):
+    def setup(self, detector_time):
         """
         Load all detector descriptions and set up the interpolation.
 
@@ -268,7 +273,7 @@ class UncertaintyAwareDetector():
                 raise ValueError(f"Could not parse variation description from {path}")
             return int(match.group(1)), match.group(2)
 
-        nom_path = os.path.join(self.detector_folder, self.prefix + "_nom.json.xz")
+        nom_path = os.path.join(self.detector_folder, self.prefix + ".json.xz")
         nom_obj = _get_interpolation_obj(nom_path)
 
         var_objs = {}
