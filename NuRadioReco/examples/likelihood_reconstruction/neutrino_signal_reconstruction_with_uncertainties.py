@@ -377,11 +377,20 @@ if args.llh_scan_2D:
             if not queue and not futures and n_completed < n_scan_points:
                 raise RuntimeError("Scan stalled: no available points")
 
+    minus_two_delta_LLH_scan = minus_two_LLH_scan-minus_two_llh_fit
+
+    # store results for offline plotting
+    np.savez("profile_likelihood_data.npz",
+             theta_azimuth = theta_azimuth_grid, theta_zenith = theta_zenith_grid,
+             minus_two_delta_LLH = minus_two_delta_LLH_scan)
+
     # plot result:
     plt.figure(figsize=[4.2,3])
-    plt.pcolormesh(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_LLH_scan-minus_two_llh_fit, cmap="Blues_r", vmax=60)
+    plt.pcolormesh(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_delta_LLH_scan, 
+                   cmap="Blues_r", vmax=60)
     plt.colorbar(label=r"$-2\Delta LLH$")
-    CS = plt.contour(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_LLH_scan-minus_two_llh_fit, levels=[1.15*2, 3.09*2], colors = ["y","r"]) #levels=[1.15*2,3.09*2,5.91*2]
+    CS = plt.contour(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_delta_LLH_scan, 
+                     levels=[1.15*2, 3.09*2], colors = ["y","r"]) #levels=[1.15*2,3.09*2,5.91*2]
     plt.plot(azimuth/np.pi*180, zenith/np.pi*180, "r*",label="True")
     plt.plot(parameters_fit[2]/np.pi*180, parameters_fit[1]/np.pi*180, "y.", label="Fit")
     plt.legend()
