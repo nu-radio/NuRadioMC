@@ -1,4 +1,5 @@
 noise: False 
+seed: 1234
 sampling_rate: 5.  # sampling rate in GHz used internally in the simulation. At the end the waveforms will be downsampled to the sampling rate specified in the detector description
 
 speedup:
