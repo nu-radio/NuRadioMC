@@ -23,6 +23,15 @@ Aggregates produced per enabled antenna group:
   group's available channels plus ``coherent_{feature}_{group}``
   columns (SNR, impulsivity, kurtosis, entropy, spectral features,
   impulse-template correlations).
+- When a ``vertex_sums`` block is given: coherent sums aligned on each
+  event's reconstructed vertex, ``csw_{feature}_{group}`` with the same
+  features, plus ``csw_resid_max_ns_{group}``,
+  ``csw_resid_mean_ns_{group}`` and ``csw_n_channels_{group}``. The
+  vertices come from a merged reconstruction table and the travel times
+  from that reconstruction's tables, so the ``preprocessor`` must remove
+  the cable delays as the reconstruction's does. With
+  ``channel_features: false`` only these columns are written, one row
+  per event that has a vertex.
 
 Results for every processed event are flattened into a single row and
 written as a pandas DataFrame to HDF5 with the original config saved as
@@ -40,6 +49,7 @@ Usage
 """
 
 import argparse
+import datetime
 import json
 import logging
 import os
@@ -96,6 +106,10 @@ HV_PAIRS = {
     "b": {"hpol": 11, "vpol": (9, 10)},
     "c": {"hpol": 21, "vpol": (22, 23)},
 }
+
+# Half-width of the window in which the vertex-aligned sums measure each
+# channel's remaining lag against the group's first channel.
+VERTEX_RESID_HALF_NS = 40.0
 
 
 def init_detector(config):
@@ -247,6 +261,117 @@ def _coherent_sum_features(trace, sampling_rate, n_entropy_bins,
     for name, val in corrs.items():
         row[f"coherent_impulse_corr_{name}"] = float(val)
     return row
+
+
+def _xcorr_lag(t_ref, v_ref, t_ch, v_ch, t0, half=VERTEX_RESID_HALF_NS):
+    """Lag (ns) of one channel against a reference channel in a window around ``t0``.
+
+    The cross-correlation peak is refined to a fraction of a sample by a
+    parabola through the peak and its two neighbours. A positive lag means
+    the channel's pulse comes later than the reference's.
+
+    Returns:
+        The lag, or NaN when the window holds fewer than 16 samples or
+        either trace is constant in it.
+    """
+    m = (t_ref >= t0 - half) & (t_ref <= t0 + half)
+    if m.sum() < 16:
+        return np.nan
+    tr = t_ref[m]
+    a = v_ref[m] - v_ref[m].mean()
+    b = np.interp(tr, t_ch, v_ch, left=0.0, right=0.0)
+    b = b - b.mean()
+    if not (np.any(a) and np.any(b)):
+        return np.nan
+    cc = np.correlate(b, a, mode="full")
+    k = int(np.argmax(cc))
+    dt = tr[1] - tr[0]
+    if 0 < k < len(cc) - 1:
+        y0, y1, y2 = cc[k - 1], cc[k], cc[k + 1]
+        denom = y0 - 2 * y1 + y2
+        if denom != 0:
+            k = k + 0.5 * (y0 - y2) / denom
+    return (k - (len(a) - 1)) * dt
+
+
+def vertex_sum_features(station, travel_times, groups, config):
+    """Coherent sum of each antenna group aligned on a reconstructed vertex (``csw_*`` columns).
+
+    Every channel of a group is shifted by its travel-time difference to the
+    group's first channel and added to it, so a pulse from the vertex adds in
+    phase. The sum gets the features of the plain coherent sums, named
+    ``csw_`` instead of ``coherent_``. The residuals are the absolute
+    cross-correlation lags left after the shift, measured within
+    ``VERTEX_RESID_HALF_NS`` of the first channel's largest sample. The
+    shifts are geometric only, so the traces must have their cable delays
+    removed.
+
+    Args:
+        station: Station holding the preprocessed channels.
+        travel_times: Travel time (ns) from the vertex to each channel ID.
+        groups: Names of the antenna groups to sum (keys of ``ANTENNA_GROUPS``).
+        config: Script config; its ``features`` block sets the sum features.
+
+    Returns:
+        Column name to value, for every group with at least two channels
+        that have a trace and a finite travel time.
+    """
+    cfg = config.get("features", {})
+    traces = {}
+    for ch in sorted({c for g in groups for c in ANTENNA_GROUPS[g]}):
+        if station.has_channel(ch) and np.isfinite(travel_times.get(ch, np.nan)):
+            c = station.get_channel(ch)
+            traces[ch] = (np.asarray(c.get_times(), float),
+                          np.asarray(c.get_trace(), float),
+                          float(c.get_sampling_rate()))
+    row = {}
+    for name in groups:
+        avail = [c for c in ANTENNA_GROUPS[name] if c in traces]
+        if len(avail) < 2:
+            continue
+        ref = avail[0]
+        t_ref, v_ref, fs = traces[ref]
+        total = v_ref.copy()
+        t_peak = t_ref[np.argmax(np.abs(v_ref))]
+        lags = []
+        for ch in avail[1:]:
+            t, v, _ = traces[ch]
+            shift = travel_times[ch] - travel_times[ref]
+            total += np.interp(t_ref, t - shift, v, left=0.0, right=0.0)
+            lag = _xcorr_lag(t_ref, v_ref, t - shift, v, t_peak)
+            if np.isfinite(lag):
+                lags.append(abs(lag))
+        feats = _coherent_sum_features(
+            total, fs, cfg.get("n_entropy_bins", 50), cfg.get("spectral_fmin", 0.08),
+            cfg.get("spectral_fmax", 0.6), cfg.get("spectral_low_band_boundary", 0.1),
+            snr_window_size=trace_utils.get_snr_window_size(cfg.get("snr_window_ns"), fs))
+        for k, v in feats.items():
+            row[k.replace("coherent_", "csw_", 1) + f"_{name}"] = v
+        row[f"csw_resid_max_ns_{name}"] = float(np.max(lags)) if lags else float("nan")
+        row[f"csw_resid_mean_ns_{name}"] = float(np.mean(lags)) if lags else float("nan")
+        row[f"csw_n_channels_{name}"] = len(avail)
+    return row
+
+
+def load_vertices(path):
+    """Reconstructed vertex of each event in a merged reconstruction table.
+
+    Simulated events are keyed by (NUR file basename, run, event), since run
+    numbers repeat across simulation files; data events by (run, event),
+    since a run can be read from its folder or from its combined.root.
+
+    Returns:
+        Dict from the event key to (rho, phi_deg, z), for every event whose
+        rho is a finite number.
+    """
+    rec = pd.read_hdf(path)
+    rec = rec[np.isfinite(pd.to_numeric(rec.rho, errors="coerce"))]
+    vertices = {}
+    for r in rec.itertuples():
+        src = os.path.basename(str(r.source_file))
+        key = (int(r.run_number), int(r.event_number))
+        vertices[(src, *key) if src.endswith(".nur") else key] = (float(r.rho), float(r.phi), float(r.z))
+    return vertices
 
 
 def _add_polarization_features(row, per_ch, traces):
@@ -433,6 +558,33 @@ def main(config, input_files, run_chunk, event_filter=None):
     extractor = channelFeatureExtractor()
     extractor.begin(config=config.get("features", {}))
 
+    channel_features = config.get("channel_features", True)
+    vs_cfg = config.get("vertex_sums")
+    if vs_cfg:
+        with open(vs_cfg["reco_config"]) as f:
+            reco_cfg = yaml.safe_load(f)
+        if vs_cfg.get("time_delay_tables"):
+            reco_cfg["time_delay_tables"] = vs_cfg["time_delay_tables"]
+        # imported here because it takes seconds and only vertex sums need it
+        from NuRadioReco.modules.interferometricDirectionReconstruction3D import InterferometricReco3D
+        # antenna positions as of the date the reconstruction used
+        det.update(datetime.datetime.fromisoformat(reco_cfg.get("detector_date", "2022-10-01")))
+        reco = InterferometricReco3D()
+        reco.begin(config["station_id"], reco_cfg, det)
+        vertices = load_vertices(vs_cfg["vertex_table"])
+        if not channel_features and event_filter is None:
+            # skip events without a vertex in the reader, before the preprocessor runs
+            by_file, by_run = {}, {}
+            for key in vertices:
+                if len(key) == 3:
+                    by_file.setdefault(key[0], set()).add(key[1:])
+                else:
+                    by_run.setdefault(key[0], set()).add(key[1])
+            event_filter = {"by_file": by_file} if by_file else {"by_run": by_run}
+        vs_groups = _resolve_antenna_groups(config)
+        vs_chs = [c for c in sorted({c for g in vs_groups for c in ANTENNA_GROUPS[g]})
+                  if c in reco_cfg["channels"]]
+
     hf_cfg = config.get("hit_filter", {})
     hit_filter = None
     if hf_cfg.get("enabled", False):
@@ -484,21 +636,33 @@ def main(config, input_files, run_chunk, event_filter=None):
                     if evt_num not in event_filter['by_event']:
                         continue
 
+            vertex = None
+            if vs_cfg:
+                key = (run_num, evt_num)
+                vertex = vertices.get((src_basename, *key) if is_nur else key)
+                if vertex is None and not channel_features:
+                    continue
+
             hf_features = {}
             if hit_filter is not None:
                 hf_features = compute_hit_filter_features(event, station, det, hit_filter)
                 if hf_cfg.get("require_pass", False) and not hf_features["passed_hit_filter"]:
                     continue
 
-            per_ch = extractor.run(event, station, det, channel_ids=channels)
+            row = {}
+            if channel_features:
+                per_ch = extractor.run(event, station, det, channel_ids=channels)
 
-            sampling_rate = None
-            for ch in station.iter_channels():
-                sampling_rate = ch.get_sampling_rate()
-                break
+                sampling_rate = None
+                for ch in station.iter_channels():
+                    sampling_rate = ch.get_sampling_rate()
+                    break
 
-            traces = extract_station_traces(station, channels)
-            row = build_feature_row(per_ch, traces, sampling_rate, config)
+                traces = extract_station_traces(station, channels)
+                row = build_feature_row(per_ch, traces, sampling_rate, config)
+            if vertex is not None:
+                row.update(vertex_sum_features(
+                    station, reco.get_travel_times(*vertex, vs_chs), vs_groups, config))
 
             if hit_filter is not None and hf_cfg.get("add_features", True):
                 row.update(hf_features)
