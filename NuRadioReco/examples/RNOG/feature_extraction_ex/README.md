@@ -39,6 +39,10 @@ conventions:
   only 4 channels and the `deep` group mixes polarizations, so their
   coherent alignment is less physically interpretable than `pa`/`vpol`
   but still useful as classifier features.
+- `csw_{feature}_{group}`, `csw_resid_max_ns_{group}`,
+  `csw_resid_mean_ns_{group}`, `csw_n_channels_{group}`: coherent sums
+  aligned on the reconstructed vertex, only present when `vertex_sums`
+  is set in the config (see below).
 - `passed_hit_filter`, `n_coincident_pairs_{pa,deep}`,
   `n_high_hits_{pa,deep}` — only present when `hit_filter.enabled` is
   set in the config (see below).
@@ -58,6 +62,33 @@ hit_filter:
   complete_hit_check: true
   log_summary: true      # log pass/fail summary at end of chunk
 ```
+
+## Optional: coherent sums aligned on the reconstructed vertex
+
+Given the merged table of the 3D interferometric reconstruction, the
+driver shifts every channel of a group by its travel time from the
+event's reconstructed vertex (rho, phi, z) and sums the group. The
+travel times come from the same tables the reconstruction used, through
+`InterferometricReco3D.get_travel_times`. The shifts are geometric, so
+the preprocessing must remove the cable delays, as the reconstruction's
+does:
+
+```yaml
+vertex_sums:
+  vertex_table: /path/to/merged_3d_reco.h5  # rho, phi, z, source_file, run_number, event_number
+  reco_config: /path/to/reco_config.yaml    # channels, time_delay_tables, detector_date
+  time_delay_tables: /path/to/tables        # optional: overrides the reco config's
+channel_features: false  # write only the csw columns (default: true)
+preprocessor:            # the reconstruction's preprocessing, without upsampling
+  apply_cable_delay: true
+  apply_hw_phase_removal: true
+  apply_bandpass: true
+  bandpass_band: [0.1, 0.7]
+  apply_cw_removal: true
+```
+
+With `channel_features: false` the output holds one row per event that
+has a vertex.
 
 ## Relation to the generic module
 

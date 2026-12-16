@@ -2370,6 +2370,35 @@ class InterferometricReco3D:
 
         return peaks
 
+    def get_travel_times(self, rho, phi_deg, z, channels):
+        """Travel time from a source position to each channel, from the tables loaded in ``begin``.
+
+        Lets code outside the reconstruction align waveforms on a
+        reconstructed vertex, for example the vertex-aligned coherent sums
+        of the RNO-G feature extraction example. Uses the tables' SciPy
+        interpolators, so the result does not depend on whether Numba is
+        installed.
+
+        Args:
+            rho: Horizontal distance from the PA center (meters).
+            phi_deg: Azimuth in degrees.
+            z: Depth (meters, negative below the surface).
+            channels: Channel IDs, each one of the config's ``channels``.
+
+        Returns:
+            Dict mapping channel ID to travel time (ns), -inf outside the table.
+        """
+        phi = np.radians(phi_deg)
+        x = rho * np.cos(phi) + self._pa_center[0]
+        y = rho * np.sin(phi) + self._pa_center[1]
+        travel_times = {}
+        for ch in channels:
+            dx = x - self.ant_locs[ch][0]
+            dy = y - self.ant_locs[ch][1]
+            r = max(np.sqrt(dx * dx + dy * dy), 1.0)
+            travel_times[ch] = float(self._interpolators[ch].interp(np.array([[r, z]]))[0])
+        return travel_times
+
     def _compute_travel_times_single_point(self, rho, phi_deg, z, channels):
         """Compute per-channel travel times for a single source position.
 
