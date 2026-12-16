@@ -1,0 +1,7 @@
+NuRadioReco.detector.RNO\_G.rnog\_detector\_unc module
+======================================================
+
+.. automodule:: NuRadioReco.detector.RNO_G.rnog_detector_unc
+   :members:
+   :undoc-members:
+   :show-inheritance:

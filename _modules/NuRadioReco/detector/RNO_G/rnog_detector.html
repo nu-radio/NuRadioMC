@@ -715,6 +715,109 @@
     <span class="k">return</span> <span class="n">t</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_component_entry_to_response</span><span class="p">(</span><span class="n">component_entry</span><span class="p">,</span> <span class="n">station_id</span><span class="p">,</span> <span class="n">channel_id</span><span class="p">,</span> <span class="n">logger</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">log_level</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">NOTSET</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Convert a single entry of a channel's signal chain into a `Response` object.</span>
+
+<span class="sd">    The entry is interpreted according to its ``collection``:</span>
+
+<span class="sd">    - ``gain_calibration``: a constant gain from ``gain_factor`` and ``gain_factor_unit``,</span>
+<span class="sd">      with zero time delay.</span>
+<span class="sd">    - ``time_delays``: a pure time delay from ``time_delay`` and ``time_delay_unit``,</span>
+<span class="sd">      represented by a constant gain of one.</span>
+<span class="sd">    - anything else (treated as a measured S21): amplitude and phase from ``mag``,</span>
+<span class="sd">      ``phase`` and ``y-axis_units``, tabulated at ``frequencies``. An optional</span>
+<span class="sd">      ``attenuator`` (in dB) is applied to the amplitude, and an optional ``time_delay``</span>
+<span class="sd">      (in ns) is stored with the response. If no time delay is present, a warning is</span>
+<span class="sd">      logged and a delay of zero is assumed.</span>
+
+<span class="sd">    A missing ``collection`` is added to the entry in place and treated as ``"default"``.</span>
+<span class="sd">    A missing ``weight`` defaults to 1.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    component_entry: dict</span>
+<span class="sd">        Signal-chain component entry as stored in the ``response_chain`` of a channel.</span>
+
+<span class="sd">    station_id: int</span>
+<span class="sd">        Station id the component belongs to, used for warning messages and the</span>
+<span class="sd">        `Response` bookkeeping.</span>
+
+<span class="sd">    channel_id: int</span>
+<span class="sd">        Channel id the component belongs to, used for warning messages and the</span>
+<span class="sd">        `Response` bookkeeping.</span>
+
+<span class="sd">    logger: `logging.Logger` or None</span>
+<span class="sd">        Logger used for warnings. If None, the ``NuRadioReco.RNOGDetector`` logger</span>
+<span class="sd">        is used. (Default: None)</span>
+
+<span class="sd">    log_level: int</span>
+<span class="sd">        Log level forwarded to the `Response` object. (Default: ``logging.NOTSET``)</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    response: `Response`</span>
+<span class="sd">        Response object describing the component.</span>
+<span class="sd">    """</span>
+
+    <span class="k">if</span> <span class="n">logger</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"NuRadioReco.RNOGDetector"</span><span class="p">)</span>
+
+    <span class="c1"># Skip drab_board if its equal with iglu (see warning above)</span>
+    <span class="c1"># if is_equal and component_entry["collection"] == "drab_board":</span>
+    <span class="c1">#     continue</span>
+
+    <span class="k">if</span> <span class="s2">"collection"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">component_entry</span><span class="p">:</span>
+        <span class="n">component_entry</span><span class="p">[</span><span class="s2">"collection"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"default"</span>
+
+    <span class="k">if</span> <span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"gain_calibration"</span><span class="p">:</span>
+        <span class="n">ydata</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"gain_factor"</span><span class="p">]</span>
+        <span class="n">y_units</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"gain_factor_unit"</span><span class="p">]</span>
+        <span class="n">frequencies</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">time_delay</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># returns 1 as the default if weight is not included</span>
+
+    <span class="k">elif</span> <span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"time_delays"</span><span class="p">:</span>
+        <span class="n">ydata</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># Fake gain factor of 1 in magitude (does nothing)</span>
+        <span class="n">y_units</span> <span class="o">=</span> <span class="s2">"mag"</span>
+        <span class="n">frequencies</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">time_delay</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay"</span><span class="p">]</span> <span class="o">*</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">units</span><span class="p">,</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay_unit"</span><span class="p">])</span>
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># returns 1 as the default if weight is not included</span>
+
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># Get the response data</span>
+        <span class="n">ydata</span> <span class="o">=</span> <span class="p">[</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"mag"</span><span class="p">],</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"phase"</span><span class="p">]]</span>
+        <span class="n">y_units</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"y-axis_units"</span><span class="p">]</span>
+        <span class="n">frequencies</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"frequencies"</span><span class="p">]</span>
+
+        <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="c1"># returns 1 as the default if weight is not included</span>
+        <span class="n">attenuator</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attenuator"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="c1"># returns 0 as the default if attenuator is not included</span>
+
+        <span class="k">if</span> <span class="s2">"time_delay"</span> <span class="ow">in</span> <span class="n">component_entry</span><span class="p">:</span>
+            <span class="n">time_delay</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay"</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The signal chain component </span><span class="se">\"</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with the name </span><span class="se">\"</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="se">\"</span><span class="s2"> of station.channel "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">station_id</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">channel_id</span><span class="si">}</span><span class="s2"> has no time delay stored... "</span>
+                <span class="s2">"Set component time delay to 0"</span><span class="p">)</span>
+            <span class="n">time_delay</span> <span class="o">=</span> <span class="mi">0</span>
+
+        <span class="c1"># Apply the addtional attenuator (stored in dB) to the response if present in measurement</span>
+        <span class="k">if</span> <span class="n">attenuator</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">y_units</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"dB"</span><span class="p">:</span>
+                <span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="n">attenuator</span>
+            <span class="k">elif</span> <span class="n">y_units</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"mag"</span><span class="p">:</span>
+                <span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">**</span> <span class="p">(</span><span class="n">attenuator</span> <span class="o">/</span> <span class="mi">20</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">KeyError</span>
+
+    <span class="k">return</span> <span class="n">Response</span><span class="p">(</span>
+            <span class="n">frequencies</span><span class="p">,</span> <span class="n">ydata</span><span class="p">,</span> <span class="n">y_units</span><span class="p">,</span>
+            <span class="n">time_delay</span><span class="o">=</span><span class="n">time_delay</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"collection"</span><span class="p">]</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span>
+            <span class="n">station_id</span><span class="o">=</span><span class="n">station_id</span><span class="p">,</span> <span class="n">channel_id</span><span class="o">=</span><span class="n">channel_id</span><span class="p">,</span>
+            <span class="n">log_level</span><span class="o">=</span><span class="n">log_level</span><span class="p">)</span>
+
 <div class="viewcode-block" id="Detector">
 <a class="viewcode-back" href="../../../../NuRadioReco/apidoc/NuRadioReco.detector.RNO_G.rnog_detector.html#NuRadioReco.detector.RNO_G.rnog_detector.Detector">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Detector</span><span class="p">():</span>
@@ -747,8 +850,10 @@
 <span class="sd">            If True, query the entire detector describtion all at once when calling Detector.update(...) (if necessary).</span>
 <span class="sd">            This value is currently set to ``False`` by default to avoid errors due to missing information in the database.</span>
 
-<span class="sd">        detector_file : str</span>
-<span class="sd">            File to import detector description instead of querying from DB. (Default: None -&gt; query from DB)</span>
+<span class="sd">        detector_file : str or dict</span>
+<span class="sd">            File to import detector description instead of querying from DB, or an in-memory</span>
+<span class="sd">            detector description (as written by ``Detector.export`` / ``Detector.export_as_string``).</span>
+<span class="sd">            (Default: None -&gt; query from DB)</span>
 
 <span class="sd">        select_stations : int or list(int) (Default: None)</span>
 <span class="sd">            Select a station or list of stations using their station ids for which the describtion is provided.</span>
@@ -837,7 +942,10 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_query_all</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># specific case for file imported detector descriptions</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_det_imported_from_file</span> <span class="o">=</span> <span class="kc">True</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_import_from_file</span><span class="p">(</span><span class="n">detector_file</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">detector_file</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_import_from_dict</span><span class="p">(</span><span class="n">detector_file</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_import_from_file</span><span class="p">(</span><span class="n">detector_file</span><span class="p">)</span>
 
         <span class="c1"># This should be set with Detector.update(..) and corresponds to the time of a measurement.</span>
         <span class="c1"># It will be use to decide which components are commissioned at the time of the measurement</span>
@@ -861,6 +969,30 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">assume_inf</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Compatibility with other detectors classes</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">antenna_by_depth</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># Compatibility with other detectors classes</span>
+
+<div class="viewcode-block" id="Detector.from_dict">
+<a class="viewcode-back" href="../../../../NuRadioReco/apidoc/NuRadioReco.detector.RNO_G.rnog_detector.html#NuRadioReco.detector.RNO_G.rnog_detector.Detector.from_dict">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">detector_dict</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Construct a detector description from an in-memory dictionary rather than from the DB or a file.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        detector_dict: dict</span>
+<span class="sd">            Detector description as exported by ``Detector.export``</span>
+
+<span class="sd">        **kwargs:</span>
+<span class="sd">            Further arguments passed on to the ``Detector`` constructor (e.g. ``log_level`` or</span>
+<span class="sd">            ``select_stations``).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        detector: ``Detector``</span>
+<span class="sd">            Detector description described by ``detector_dict``</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">detector_file</span> <span class="o">=</span> <span class="n">detector_dict</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">signal_chain_measurement_name</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
@@ -1006,18 +1138,20 @@
         <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">export_dir</span><span class="p">,</span> <span class="o">**</span><span class="n">dumps_kwargs</span><span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_import_from_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">detector_file</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_import_from_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">import_dict</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="s2">"in-memory dict"</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Populate the internal buffers of the detector from an in-memory detector description.</span>
 
-        <span class="k">if</span> <span class="n">detector_file</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".json.xz"</span><span class="p">):</span>
-            <span class="k">with</span> <span class="n">lzma</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">detector_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="n">import_dict</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="n">detector_file</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".json"</span><span class="p">):</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">detector_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="n">import_dict</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown filetype (extension), can not import detector from </span><span class="si">{</span><span class="n">detector_file</span><span class="si">}</span><span class="s2">. "</span>
-                                <span class="s2">"Allowed are only: </span><span class="se">\"</span><span class="s2">.json</span><span class="se">\"</span><span class="s2"> and </span><span class="se">\"</span><span class="s2">.json.xz</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        import_dict: dict</span>
+<span class="sd">            Detector description with entries ``version``, ``stations``, ``default_values``,</span>
+<span class="sd">            ``periods``, ...</span>
 
+<span class="sd">        source: str</span>
+<span class="sd">            Description of where ``import_dict`` was imported from, used for logging only.</span>
+<span class="sd">            (Default: "in-memory dict")</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="s2">"version"</span> <span class="ow">in</span> <span class="n">import_dict</span> <span class="ow">and</span> <span class="n">import_dict</span><span class="p">[</span><span class="s2">"version"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__buffered_stations</span> <span class="o">=</span> <span class="p">{}</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">additional_data</span> <span class="o">=</span> <span class="n">import_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"additional_data"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
@@ -1065,12 +1199,34 @@
                 <span class="n">st_id</span><span class="p">:</span> <span class="mi">1</span> <span class="k">for</span> <span class="n">st_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">__buffered_stations</span><span class="p">}</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">__default_values</span> <span class="o">=</span> <span class="n">import_dict</span><span class="p">[</span><span class="s2">"default_values"</span><span class="p">]</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">detector_file</span><span class="si">}</span><span class="s2"> with unknown version."</span><span class="p">)</span>
-            <span class="k">raise</span> <span class="ne">ReferenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">detector_file</span><span class="si">}</span><span class="s2"> with unknown version."</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> with unknown version."</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ReferenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2"> with unknown version."</span><span class="p">)</span>
 
         <span class="c1"># print any potential comment present in this detector description</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">comment</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">comment</span> <span class="o">!=</span> <span class="s2">""</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"Loaded detector description with comment:"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">comment</span><span class="p">]))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_import_from_file</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">detector_file</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Read a detector description from a file and populate the internal buffers with it.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        detector_file: str</span>
+<span class="sd">            Filename of the detector description. Allowed extensions are ".json" and ".json.xz".</span>
+<span class="sd">        """</span>
+
+        <span class="k">if</span> <span class="n">detector_file</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".json.xz"</span><span class="p">):</span>
+            <span class="k">with</span> <span class="n">lzma</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">detector_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">import_dict</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">detector_file</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">".json"</span><span class="p">):</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">detector_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">import_dict</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown filetype (extension), can not import detector from </span><span class="si">{</span><span class="n">detector_file</span><span class="si">}</span><span class="s2">. "</span>
+                                <span class="s2">"Allowed are only: </span><span class="se">\"</span><span class="s2">.json</span><span class="se">\"</span><span class="s2"> and </span><span class="se">\"</span><span class="s2">.json.xz</span><span class="se">\"</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_import_from_dict</span><span class="p">(</span><span class="n">import_dict</span><span class="p">,</span> <span class="n">source</span> <span class="o">=</span> <span class="n">detector_file</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_update_buffer</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1766,64 +1922,8 @@
             <span class="c1">#             "responses are the same (because we measure them together in the lab). "</span>
             <span class="c1">#             "Skip the drab board response.")</span>
 
-            <span class="n">responses</span> <span class="o">=</span> <span class="p">[]</span>
-            <span class="k">for</span> <span class="n">component_entry</span> <span class="ow">in</span> <span class="n">measurement_components_list</span><span class="p">:</span>
-                <span class="c1"># Skip drab_board if its equal with iglu (see warning above)</span>
-                <span class="c1"># if is_equal and component_entry["collection"] == "drab_board":</span>
-                <span class="c1">#     continue</span>
-
-                <span class="k">if</span> <span class="s2">"collection"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">component_entry</span><span class="p">:</span>
-                    <span class="n">component_entry</span><span class="p">[</span><span class="s2">"collection"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"default"</span>
-
-                <span class="k">if</span> <span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"gain_calibration"</span><span class="p">:</span>
-                    <span class="n">ydata</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"gain_factor"</span><span class="p">]</span>
-                    <span class="n">y_units</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"gain_factor_unit"</span><span class="p">]</span>
-                    <span class="n">frequencies</span> <span class="o">=</span> <span class="kc">None</span>
-                    <span class="n">time_delay</span> <span class="o">=</span> <span class="mi">0</span>
-                    <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># returns 1 as the default if weight is not included</span>
-
-                <span class="k">elif</span> <span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"time_delays"</span><span class="p">:</span>
-                    <span class="n">ydata</span> <span class="o">=</span> <span class="mi">1</span>  <span class="c1"># Fake gain factor of 1 in magitude (does nothing)</span>
-                    <span class="n">y_units</span> <span class="o">=</span> <span class="s2">"mag"</span>
-                    <span class="n">frequencies</span> <span class="o">=</span> <span class="kc">None</span>
-                    <span class="n">time_delay</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay"</span><span class="p">]</span> <span class="o">*</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">units</span><span class="p">,</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay_unit"</span><span class="p">])</span>
-                    <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># returns 1 as the default if weight is not included</span>
-
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="c1"># Get the response data</span>
-                    <span class="n">ydata</span> <span class="o">=</span> <span class="p">[</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"mag"</span><span class="p">],</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"phase"</span><span class="p">]]</span>
-                    <span class="n">y_units</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"y-axis_units"</span><span class="p">]</span>
-                    <span class="n">frequencies</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"frequencies"</span><span class="p">]</span>
-
-                    <span class="n">weight</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="c1"># returns 1 as the default if weight is not included</span>
-                    <span class="n">attenuator</span> <span class="o">=</span> <span class="n">component_entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attenuator"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="c1"># returns 0 as the default if attenuator is not included</span>
-
-                    <span class="k">if</span> <span class="s2">"time_delay"</span> <span class="ow">in</span> <span class="n">component_entry</span><span class="p">:</span>
-                        <span class="n">time_delay</span> <span class="o">=</span> <span class="n">component_entry</span><span class="p">[</span><span class="s2">"time_delay"</span><span class="p">]</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
-                            <span class="sa">f</span><span class="s2">"The signal chain component </span><span class="se">\"</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s1">'collection'</span><span class="p">]</span><span class="si">}</span><span class="se">\"</span><span class="s2"> with the name </span><span class="se">\"</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s1">'name'</span><span class="p">]</span><span class="si">}</span><span class="se">\"</span><span class="s2"> of station.channel "</span>
-                            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">station_id</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">channel_id</span><span class="si">}</span><span class="s2"> has no time delay stored... "</span>
-                            <span class="s2">"Set component time delay to 0"</span><span class="p">)</span>
-                        <span class="n">time_delay</span> <span class="o">=</span> <span class="mi">0</span>
-
-                    <span class="c1"># Apply the addtional attenuator (stored in dB) to the response if present in measurement</span>
-                    <span class="k">if</span> <span class="n">attenuator</span><span class="p">:</span>
-                        <span class="k">if</span> <span class="n">y_units</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"dB"</span><span class="p">:</span>
-                            <span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="n">attenuator</span>
-                        <span class="k">elif</span> <span class="n">y_units</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"mag"</span><span class="p">:</span>
-                            <span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ydata</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="mi">10</span> <span class="o">**</span> <span class="p">(</span><span class="n">attenuator</span> <span class="o">/</span> <span class="mi">20</span><span class="p">)</span>
-                        <span class="k">else</span><span class="p">:</span>
-                            <span class="k">raise</span> <span class="ne">KeyError</span>
-
-                <span class="n">response</span> <span class="o">=</span> <span class="n">Response</span><span class="p">(</span>
-                    <span class="n">frequencies</span><span class="p">,</span> <span class="n">ydata</span><span class="p">,</span> <span class="n">y_units</span><span class="p">,</span>
-                    <span class="n">time_delay</span><span class="o">=</span><span class="n">time_delay</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
-                    <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"collection"</span><span class="p">]</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">component_entry</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span>
-                    <span class="n">station_id</span><span class="o">=</span><span class="n">station_id</span><span class="p">,</span> <span class="n">channel_id</span><span class="o">=</span><span class="n">channel_id</span><span class="p">,</span>
-                    <span class="n">log_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">__log_level</span><span class="p">)</span>
-
-                <span class="n">responses</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">response</span><span class="p">)</span>
+            <span class="n">responses</span> <span class="o">=</span> <span class="p">[</span><span class="n">_component_entry_to_response</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">station_id</span><span class="p">,</span> <span class="n">channel_id</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">logger</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">__log_level</span><span class="p">)</span> 
+                         <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">measurement_components_list</span><span class="p">]</span>
 
             <span class="c1"># Buffer object</span>
             <span class="n">signal_chain_dict</span><span class="p">[</span><span class="n">response_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">responses</span><span class="p">)</span>
@@ -2277,6 +2377,11 @@
                 <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"gain_calibration"</span><span class="p">:</span>
                     <span class="k">continue</span>  <span class="c1"># skip gain calibration, it has no time delay</span>
 
+                <span class="n">weight</span> <span class="o">=</span> <span class="n">component_dic</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"time_delays"</span><span class="p">:</span>
+                    <span class="n">time_delay</span> <span class="o">+=</span> <span class="n">weight</span> <span class="o">*</span> <span class="n">component_dic</span><span class="p">[</span><span class="s2">"time_delay"</span><span class="p">]</span> <span class="o">*</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">units</span><span class="p">,</span> <span class="n">component_dic</span><span class="p">[</span><span class="s2">"time_delay_unit"</span><span class="p">])</span>
+                    <span class="k">continue</span>
+
                 <span class="n">ydata</span> <span class="o">=</span> <span class="p">[</span><span class="n">component_dic</span><span class="p">[</span><span class="s2">"mag"</span><span class="p">],</span> <span class="n">component_dic</span><span class="p">[</span><span class="s2">"phase"</span><span class="p">]]</span>
                 <span class="c1"># This is different from within `get_signal_chain_response` because we do set the time delay here</span>
                 <span class="c1"># and thus we do not remove it from the response.</span>
@@ -2284,7 +2389,6 @@
                                     <span class="n">name</span><span class="o">=</span><span class="n">key</span><span class="p">,</span> <span class="n">station_id</span><span class="o">=</span><span class="n">station_id</span><span class="p">,</span> <span class="n">channel_id</span><span class="o">=</span><span class="n">channel_id</span><span class="p">,</span>
                                     <span class="n">log_level</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">__log_level</span><span class="p">)</span>
 
-                <span class="n">weight</span> <span class="o">=</span> <span class="n">component_dic</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"weight"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
                 <span class="n">time_delay</span> <span class="o">+=</span> <span class="n">weight</span> <span class="o">*</span> <span class="n">response</span><span class="o">.</span><span class="n">calculate_time_delay</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="n">time_delay</span></div>
