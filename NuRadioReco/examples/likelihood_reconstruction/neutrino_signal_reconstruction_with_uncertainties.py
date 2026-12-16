@@ -394,7 +394,9 @@ if args.llh_scan_2D:
     # store results for offline plotting
     np.savez("profile_likelihood_data.npz",
              theta_azimuth = theta_azimuth_grid, theta_zenith = theta_zenith_grid,
-             minus_two_delta_LLH = minus_two_delta_LLH_scan)
+             minus_two_delta_LLH = minus_two_delta_LLH_scan,
+             best_fit_azimuth_zenith = np.rad2deg((parameters_fit[2], parameters_fit[1])),
+             truth_azimuth_zenith = np.rad2deg((azimuth, zenith)))
 
     # plot result:
     plt.figure(figsize=[4.2,3])
