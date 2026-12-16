@@ -63,6 +63,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   nuisance parameters. RNO-G detector descriptions can now also be imported from an in-memory dictionary
   (`Detector.from_dict`), and `ModDetector` has methods to add, replace and remove individual signal-chain components.
   Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
+- Added `NuRadioReco.modules.plane_wave_reconstruction`, a plane-wave direction reconstruction for RNO-G. It provides
+  utilities to build travel-time maps using the multilayer analytic ray tracer (stored as compressed HDF5 with lazy
+  spline interpolation) and reconstructs zenith and azimuth by cross-correlating the channel traces.
 
 bugfixes:
 - Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
