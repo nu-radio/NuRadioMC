@@ -60,8 +60,19 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   point rounding (~1e-12); the python implementation (used without numba) is unchanged.
 - ARZ2019/ARZ2020: the numba implementation of the vector potential can distribute the observer times over threads
   (`ARZ.set_n_threads` at runtime, or `NURADIOMC_ARZ_THREADS`; default 1; same results for any number of threads).
+- Added `NuRadioReco.detector.RNO_G.rnog_detector_unc.UncertaintyAwareDetector`, which loads a nominal RNO-G detector
+  description together with a set of calibration eigenvariations and interpolates the detector continuously along
+  nuisance parameters. RNO-G detector descriptions can now also be imported from an in-memory dictionary
+  (`Detector.from_dict`), and `ModDetector` has methods to add, replace and remove individual signal-chain components.
+  Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
+- Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
+  `powerIntegration` stored its channels, coincidence window and number of coincidences in the wrong trigger attributes;
+  `digitalBeamformedEnvelopeTrigger` failed with a TypeError when creating its trigger object and, for triggered events,
+  when calculating the trigger times;
+  `Trigger.get_trigger_times` failed when no trigger time was set (now returns None);
+  `SimplePhasedTrigger` stored the step size as `_step_side` (now `_step_size`, also when reading old files).
 - The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards
   (`reflection_case == 2`, e.g. Moore's Bay with `n_reflections > 0`): the objective function shifted the start point
   in place, so the root finder saw a moving start point. Now it finds the same solutions as the C++ backend (#986).
