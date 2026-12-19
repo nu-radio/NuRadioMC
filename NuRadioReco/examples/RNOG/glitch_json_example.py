@@ -13,7 +13,7 @@ import json
 import numpy as np
 from NuRadioReco.utilities.framework_utilities import iso_to_unix
 
-def get_all_classfications(file, station_id):
+def get_all_classifications(file, station_id):
     """
     Get glitch classifications for a single run
 
@@ -126,7 +126,7 @@ def main():
 
     logging.basicConfig(level=logging.INFO)
 
-    all_classifications = get_all_classfications(
+    all_classifications = get_all_classifications(
         file=args.file,
         station_id=args.station,
     )

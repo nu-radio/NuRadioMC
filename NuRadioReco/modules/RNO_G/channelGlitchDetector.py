@@ -133,7 +133,7 @@ class channelGlitchDetector:
                     ch.set_trace(trace_us, ch.get_sampling_rate())
                     ch.set_parameter(chp.glitch, True)
                 elif classification == "transition":
-                    ch.set_parameter(chp.transition, True)
+                    ch.set_parameter(chp.glitch_transition, True)
         elif (mode == "calculate_ts"):
             # update event counter
             self.events_checked += 1
@@ -263,7 +263,7 @@ def has_transition(event_or_station):
         station = event_or_station
 
     for channel in station.iter_channels():
-        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+        if channel.has_parameter(chp.glitch_transition) and channel.get_parameter(chp.glitch_transition):
             return True
 
     return False
@@ -288,6 +288,6 @@ def glitch_filter(event_or_station):
         station = event_or_station
 
     for channel in station.iter_channels():
-        if channel.has_parameter(chp.transition) and channel.get_parameter(chp.transition):
+        if channel.has_parameter(chp.glitch_transition) and channel.get_parameter(chp.glitch_transition):
             station.remove_channel(channel.get_id())
 

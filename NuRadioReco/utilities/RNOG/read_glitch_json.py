@@ -218,7 +218,7 @@ class GlitchInfo:
         Return all channels with a classification at the event timestamp.
         """
         run_number = event.get_run_number()
-        problem_run = self._check_run_status()
+        problem_run = self._check_run_status(run_number)
         
         if (problem_run):
             return {}
