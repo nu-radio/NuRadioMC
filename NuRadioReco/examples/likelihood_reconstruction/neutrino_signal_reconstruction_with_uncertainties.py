@@ -40,7 +40,7 @@ channelGenericNoiseAdder = channelGenericNoiseAdder()
 channelGenericNoiseAdder.begin(seed=2)
 channelBandPassFilter = NuRadioReco.modules.channelBandPassFilter.channelBandPassFilter()
 
-det_nominal_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/calib_nuradio_nom.json.xz"
+det_nominal_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/calib_nuradio.json.xz"
 det_unc_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/"
 
 parser = argparse.ArgumentParser(description="Process and plot RNO-G calibration data")
