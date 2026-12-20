@@ -198,6 +198,33 @@ Pass `--validation` to the driver to record per-channel SNR and quality metrics:
 
 Set `save_coherent_waveforms: true` and `n_coherent_waveforms: 3` to save the beam-formed waveform at each peak's reconstructed position. Only available in singleray mode (`multi_ray_types: false`). Stored in a separate `coherent_waveforms` HDF5 group. Useful for CNN-based peak selection or signal quality assessment.
 
+### Reconstruction-conditioned coherent-sum features
+
+The advanced driver can calculate scalar features from antenna-group
+waveforms aligned with the final reconstructed vertex. The alignment reuses
+the reconstruction's preprocessed station and loaded travel-time tables, and
+the scalar calculations reuse `channelFeatureExtractor`. For example:
+
+```yaml
+reconstruction_conditioned_features:
+  enabled: true
+  groups:
+    pa: [0, 1, 2, 3]
+    hpol: [4, 8, 11, 21]
+  residual_half_window_ns: 40.0
+  features:
+    feature_groups: [snr, impulsivity, kurtosis_entropy, spectral,
+                     impulse_correlations]
+```
+
+The scalar outputs are named `csw_<feature>_<group>`. Each group also gets
+`csw_resid_max_ns_<group>`, `csw_resid_mean_ns_<group>`, and
+`csw_n_channels_<group>`. Channels that appear only in these groups have
+their travel-time tables loaded but do not participate in reconstruction.
+All configured columns are still written as NaN when the final vertex or a
+group waveform is unavailable. This feature currently requires
+`multi_ray_types: false`.
+
 ## Real data (ROOT files)
 
 The driver auto-detects ROOT vs NUR input. For ROOT files, it uses `readRNOGData` with `read_daq_status=False` to avoid requiring the `combined` tree (not present in all data versions). No other changes needed.
@@ -269,6 +296,7 @@ All optional features are off by default. Enable via config YAML or CLI flags.
 | Multi-peak retention | `n_peaks_save: 3` | -- | 1 (single peak) |
 | Per-polarization | `polarization_groups: {vpol: [...], hpol: [...]}` | -- | None (all channels together) |
 | Coherent waveforms | `save_coherent_waveforms: true`, `n_coherent_waveforms: 3` | -- | false |
+| Reconstruction-conditioned sums | `reconstruction_conditioned_features: {enabled: true, groups: {...}}` | -- | false |
 | Validation metrics | `validation: true` | `--validation` | false |
 | Plane wave fallback | `plane_wave_fallback: true`, `plane_wave_snr_threshold: 5.0` | -- | false |
 | SNR window as a duration | `snr_window_ns: 20.0` | -- | unset (3 samples) |
