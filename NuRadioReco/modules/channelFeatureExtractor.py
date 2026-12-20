@@ -77,6 +77,32 @@ class channelFeatureExtractor:
         "impulse_correlations",
     )
 
+    FEATURE_NAMES_BY_GROUP = {
+        "snr": ("noise_rms", "snr"),
+        "rpr": ("noise_rms", "root_power_ratio"),
+        "max_amplitude": ("max_amplitude_norm", "max_amplitude_envelope"),
+        "impulsivity": (
+            "impulsivity", "impulsivity_r_squared", "impulsivity_slope",
+            "impulsivity_intercept", "impulsivity_ks_statistic",
+        ),
+        "kurtosis_entropy": ("kurtosis", "entropy"),
+        "spectral": (
+            "spectral_centroid", "spectral_bandwidth", "spectral_skewness",
+            "spectral_kurtosis", "spectral_entropy", "spectral_slope",
+            "spectral_rolloff_90", "spectral_flatness",
+            "low_band_fraction",
+        ),
+        "band": (
+            "band_power", "band_snr", "band_power_ratio", "band_slope",
+            "peak_frequency",
+        ),
+        "impulse_correlations": (
+            "impulse_corr_delta", "impulse_corr_bipolar",
+            "impulse_corr_gaussian", "impulse_corr_bipolar_wide",
+            "impulse_corr_sinc",
+        ),
+    }
+
     def __init__(self):
         self._config = dict(self._DEFAULT_CONFIG)
         self.results = {}
@@ -113,10 +139,6 @@ class channelFeatureExtractor:
         dict
             ``{channel_id: {feature_name: value}}``.
         """
-        cfg = self._config
-        groups = cfg.get("feature_groups")
-        compute_all = groups is None
-        groups = set(groups) if groups is not None else set()
         selected = None if channel_ids is None else set(channel_ids)
 
         self.results = {}
@@ -128,11 +150,10 @@ class channelFeatureExtractor:
             trace = channel.get_trace()
             sampling_rate = channel.get_sampling_rate()
 
-            features = self._compute_channel_features(
-                trace, sampling_rate, cfg, compute_all, groups)
+            features = self.compute_trace_features(trace, sampling_rate)
             self.results[ch_id] = features
 
-            if cfg["set_channel_parameters"]:
+            if self._config["set_channel_parameters"]:
                 self._set_channel_parameters(channel, features)
 
         return self.results
@@ -144,6 +165,60 @@ class channelFeatureExtractor:
     def get_results(self):
         """Return the per-channel feature dict from the most recent run."""
         return self.results
+
+    def compute_trace_features(self, trace, sampling_rate, config=None):
+        """Compute the configured scalar features for one waveform.
+
+        This is the trace-level counterpart of :meth:`run`.  It allows
+        callers that construct derived waveforms, such as a
+        vertex-aligned coherent sum, to use exactly the same feature
+        definitions as ordinary channel feature extraction.
+
+        Parameters
+        ----------
+        trace : array-like
+            Voltage trace.
+        sampling_rate : float
+            Sampling rate in NuRadioReco internal units.
+        config : dict, optional
+            Per-call overrides of the configuration passed to
+            :meth:`begin`. The extractor's stored configuration is not
+            modified.
+
+        Returns
+        -------
+        dict
+            Feature name to scalar value.
+        """
+        cfg = dict(self._config)
+        if config:
+            cfg.update(config)
+        groups = cfg.get("feature_groups")
+        compute_all = groups is None
+        groups = set(groups) if groups is not None else set()
+        return self._compute_channel_features(
+            np.asarray(trace), sampling_rate, cfg, compute_all, groups)
+
+    def get_feature_names(self, config=None):
+        """Return the ordered scalar names produced by a configuration."""
+        cfg = dict(self._config)
+        if config:
+            cfg.update(config)
+        requested = cfg.get("feature_groups")
+        groups = self.AVAILABLE_GROUPS if requested is None else requested
+        unknown = set(groups) - set(self.AVAILABLE_GROUPS)
+        if unknown:
+            raise ValueError(
+                f"Unknown feature group(s): {sorted(unknown)}; "
+                f"valid groups are {list(self.AVAILABLE_GROUPS)}")
+        names = []
+        for group in self.AVAILABLE_GROUPS:
+            if group not in groups:
+                continue
+            for name in self.FEATURE_NAMES_BY_GROUP[group]:
+                if name not in names:
+                    names.append(name)
+        return names
 
     def _compute_channel_features(self, trace, sampling_rate, cfg,
                                   compute_all, groups):

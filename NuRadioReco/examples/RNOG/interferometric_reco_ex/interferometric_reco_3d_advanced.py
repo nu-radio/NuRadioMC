@@ -469,6 +469,9 @@ def main():
             config_p2_template['table_name_pattern'] = config['table_name_pattern']
         if 'multiray_table_name_pattern' in config:
             config_p2_template['multiray_table_name_pattern'] = config['multiray_table_name_pattern']
+        if 'reconstruction_conditioned_features' in config:
+            config_p2_template['reconstruction_conditioned_features'] = \
+                config['reconstruction_conditioned_features']
         reco2 = InterferometricReco3D()
         reco2.begin(station_id, config_p2_template, det)
 
@@ -592,6 +595,8 @@ def main():
             logger.info("  pass1%s: %.2fs (preproc: %.2fs)",
                         tag, t_p1, t_preproc)
             r1['preproc_time'] = t_preproc
+            final_reco = reco1
+            final_station = stn1
 
             if use_fallback:
                 r1['phi'] = np.nan
@@ -658,6 +663,8 @@ def main():
                 logger.info("  pass2: dedisp=%.2fs, reco=%.2fs",
                             t_p2_dedisp, t_p2_reco)
                 result = r2
+                final_reco = reco2
+                final_station = stn2
                 result['pass1_rho'] = r1['rho']
                 result['pass1_phi'] = r1['phi']
                 result['pass1_z'] = r1['z']
@@ -673,6 +680,10 @@ def main():
                            'grid_time']:
                     if k in r2:
                         result['p2_' + k] = r2[k]
+
+            result.update(final_reco.compute_reconstruction_conditioned_features(
+                final_station, result.get('rho', np.nan),
+                result.get('phi', np.nan), result.get('z', np.nan), config))
 
             dt_evt = time.time() - t0
             t_total += dt_evt
@@ -756,21 +767,26 @@ def main():
                          'p2_grid_time',
                          'plane_wave_fallback', 'n_saved_peaks']
 
-        # Discover multi-peak and per-polarization keys from first result
+        # Discover scalar result keys across the full chunk. Most fields use
+        # a stable schema, but the union prevents a first-event fallback or
+        # optional diagnostic from hiding columns produced by later events.
         if results:
             existing = set(numeric_keys) | set(optional_keys)
             skip = {'run_number', 'event_number', 'source_file',
                     'coarse_peaks', 'coherent_times'}
-            for k in sorted(results[0]):
+            all_result_keys = set().union(*(result.keys() for result in results))
+            for k in sorted(all_result_keys):
                 if k in existing or k in skip:
                     continue
                 if k.startswith('peak_') or k.endswith(('_vpol', '_hpol')):
                     optional_keys.append(k)
-                elif isinstance(results[0][k], (int, float, np.floating)):
+                elif any(isinstance(result.get(k),
+                                    (int, float, np.integer, np.floating))
+                         for result in results):
                     optional_keys.append(k)
 
         for k in optional_keys:
-            if k in results[0] and k not in numeric_keys:
+            if any(k in result for result in results) and k not in numeric_keys:
                 numeric_keys.append(k)
 
         with h5py.File(args.outputfile, 'w') as f:

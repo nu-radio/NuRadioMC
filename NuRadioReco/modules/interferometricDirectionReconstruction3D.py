@@ -25,6 +25,7 @@ TableData = namedtuple('TableData', [
 ])
 
 from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.modules.channelFeatureExtractor import channelFeatureExtractor
 from NuRadioReco.utilities import units
 from NuRadioReco.framework.parameters import stationParameters as stnp
 
@@ -79,6 +80,11 @@ class InterferometricReco3D:
         'helper_c': [22, 23],      # ~96-97m on string C
         'helper_c_hpol': [21],    # ~95m HPOL on string C
     }
+
+    DEFAULT_RCSW_FEATURE_GROUPS = (
+        'snr', 'impulsivity', 'kurtosis_entropy', 'spectral',
+        'impulse_correlations',
+    )
 
     def __init__(self):
         """Initialize with empty caches and default settings."""
@@ -156,6 +162,7 @@ class InterferometricReco3D:
         'bh_window', 'bh_niter', 'bh_stepsize',
         'plane_wave_fallback', 'plane_wave_snr_threshold',
         'return_diagnostics',
+        'reconstruction_conditioned_features',
     }
 
     def begin(self, station_id, config, det):
@@ -421,12 +428,35 @@ class InterferometricReco3D:
         self._interpolators = {}
         self._multiray_interpolators = {}
 
+        table_channels = list(config['channels'])
+        feature_config = config.get(
+            'reconstruction_conditioned_features', {}) or {}
+        if feature_config.get('enabled', False):
+            if self._multi_ray_types:
+                raise ValueError(
+                    "reconstruction-conditioned coherent sums require "
+                    "multi_ray_types=false")
+            feature_groups = feature_config.get('groups', {}) or {}
+            if not isinstance(feature_groups, dict) or not feature_groups:
+                raise ValueError(
+                    "enabled reconstruction_conditioned_features requires "
+                    "a non-empty groups mapping")
+            for group_name, group_channels in feature_groups.items():
+                if (not isinstance(group_channels, (list, tuple))
+                        or not group_channels):
+                    raise ValueError(
+                        "reconstruction_conditioned_features group "
+                        f"'{group_name}' must contain channel IDs")
+                for channel_id in group_channels:
+                    if channel_id not in table_channels:
+                        table_channels.append(channel_id)
+
         if self._multi_ray_types:
             pattern = config.get(
                 'multiray_table_name_pattern',
                 'st{station_id}_ch{ch}_rz_table_{ray_type}.npz'
             )
-            for ch in config['channels']:
+            for ch in table_channels:
                 self._multiray_interpolators[ch] = {}
                 for rt in self._active_ray_types:
                     fname = pattern.format(
@@ -439,11 +469,11 @@ class InterferometricReco3D:
                         self._load_rz_interpolator(table_file, interp_method)
             logger.info("Loaded %s tables (%d types) for %d channels",
                         table_scheme, self._n_ray_slots,
-                        len(config['channels']))
+                        len(table_channels))
         else:
             pattern = config.get('table_name_pattern',
                                  'st{station_id}_ch{ch}_rz_table.npz')
-            for ch in config['channels']:
+            for ch in table_channels:
                 fname = pattern.format(station_id=station_id, ch=ch)
                 table_file = os.path.join(
                     table_base, f"station{station_id}", fname
@@ -2401,6 +2431,169 @@ class InterferometricReco3D:
                 tt = td.interp(np.array([[r, z]]))[0]
             travel_times[ch] = tt
         return travel_times
+
+    def get_travel_times(self, rho, phi_deg, z, channels):
+        """Return single-ray travel times for one reconstructed vertex.
+
+        Travel times use the interpolators already loaded by :meth:`begin`.
+        Requested channels must therefore be reconstruction channels or
+        members of a configured reconstruction-conditioned feature group.
+        """
+        if self._multi_ray_types:
+            raise NotImplementedError(
+                "vertex-aligned coherent sums currently require "
+                "multi_ray_types=false")
+        missing = [channel_id for channel_id in channels
+                   if channel_id not in self._interpolators]
+        if missing:
+            raise ValueError(
+                f"No travel-time table loaded for channel(s) {missing}")
+        return self._compute_travel_times_single_point(
+            rho, phi_deg, z, list(channels))
+
+    @staticmethod
+    def _vertex_residual_lag_ns(reference_times, reference_trace,
+                                channel_times, channel_trace, peak_time,
+                                half_window_ns):
+        """Return the sub-sample channel lag after vertex alignment."""
+        half_window = half_window_ns * units.ns
+        mask = ((reference_times >= peak_time - half_window)
+                & (reference_times <= peak_time + half_window))
+        if np.count_nonzero(mask) < 16:
+            return float('nan')
+
+        times = reference_times[mask]
+        reference = reference_trace[mask] - np.mean(reference_trace[mask])
+        channel = np.interp(
+            times, channel_times, channel_trace, left=0.0, right=0.0)
+        channel = channel - np.mean(channel)
+        if not (np.any(reference) and np.any(channel)):
+            return float('nan')
+
+        correlation = np.correlate(channel, reference, mode='full')
+        peak_index = int(np.argmax(correlation))
+        sample_offset = float(peak_index)
+        if 0 < peak_index < len(correlation) - 1:
+            y0, y1, y2 = correlation[
+                peak_index - 1:peak_index + 2]
+            denominator = y0 - 2 * y1 + y2
+            if denominator != 0:
+                sample_offset += 0.5 * (y0 - y2) / denominator
+        dt = times[1] - times[0]
+        lag = (sample_offset - (len(reference) - 1)) * dt
+        return float(lag / units.ns)
+
+    def compute_reconstruction_conditioned_features(
+            self, station, rho, phi_deg, z, config):
+        """Calculate vertex-aligned coherent-sum features for one event.
+
+        The returned schema is stable: every configured group always gets
+        every requested ``csw_*`` feature, two residual-lag summaries, and
+        a contributing-channel count. Invalid vertices and unavailable
+        waveforms therefore produce NaNs instead of missing HDF5 columns.
+        """
+        feature_config = config.get(
+            'reconstruction_conditioned_features', {}) or {}
+        if not feature_config.get('enabled', False):
+            return {}
+
+        groups = feature_config.get('groups', {}) or {}
+        if not isinstance(groups, dict) or not groups:
+            raise ValueError(
+                "enabled reconstruction_conditioned_features requires a "
+                "non-empty groups mapping")
+
+        trace_config = dict(feature_config.get('features', {}) or {})
+        trace_config.setdefault(
+            'feature_groups', list(self.DEFAULT_RCSW_FEATURE_GROUPS))
+        trace_config.setdefault(
+            'snr_window_ns', config.get('snr_window_ns'))
+        trace_config['set_channel_parameters'] = False
+        extractor = channelFeatureExtractor()
+        extractor.begin(trace_config)
+        feature_names = [
+            name for name in extractor.get_feature_names()
+            if name != 'noise_rms'
+        ]
+
+        output = {}
+        for group_name in groups:
+            for feature_name in feature_names:
+                output[f'csw_{feature_name}_{group_name}'] = float('nan')
+            output[f'csw_resid_max_ns_{group_name}'] = float('nan')
+            output[f'csw_resid_mean_ns_{group_name}'] = float('nan')
+            output[f'csw_n_channels_{group_name}'] = 0
+
+        vertex = np.asarray([rho, phi_deg, z], dtype=float)
+        if self._multi_ray_types or not np.all(np.isfinite(vertex)):
+            return output
+
+        all_channels = []
+        for group_channels in groups.values():
+            for channel_id in group_channels:
+                if channel_id not in all_channels:
+                    all_channels.append(channel_id)
+        travel_times = self.get_travel_times(
+            rho, phi_deg, z, all_channels)
+        residual_half_window_ns = float(
+            feature_config.get('residual_half_window_ns', 40.0))
+        if (not np.isfinite(residual_half_window_ns)
+                or residual_half_window_ns <= 0):
+            raise ValueError(
+                "residual_half_window_ns must be positive and finite")
+
+        for group_name, group_channels in groups.items():
+            available = [
+                channel_id for channel_id in group_channels
+                if station.has_channel(channel_id)
+                and np.isfinite(travel_times.get(channel_id, np.nan))
+                and travel_times[channel_id] > 0
+            ]
+            output[f'csw_n_channels_{group_name}'] = len(available)
+            if len(available) < 2:
+                continue
+
+            reference_id = available[0]
+            reference_channel = station.get_channel(reference_id)
+            reference_times = np.asarray(
+                reference_channel.get_times(), dtype=float)
+            reference_trace = np.asarray(
+                reference_channel.get_trace(), dtype=float)
+            sampling_rate = float(reference_channel.get_sampling_rate())
+            coherent_sum = reference_trace.copy()
+            peak_time = reference_times[np.argmax(np.abs(reference_trace))]
+            residual_lags = []
+
+            for channel_id in available[1:]:
+                channel = station.get_channel(channel_id)
+                channel_times = np.asarray(channel.get_times(), dtype=float)
+                channel_trace = np.asarray(channel.get_trace(), dtype=float)
+                delay = (travel_times[channel_id]
+                         - travel_times[reference_id])
+                aligned_times = channel_times - delay
+                coherent_sum += np.interp(
+                    reference_times, aligned_times, channel_trace,
+                    left=0.0, right=0.0)
+                lag = self._vertex_residual_lag_ns(
+                    reference_times, reference_trace,
+                    aligned_times, channel_trace, peak_time,
+                    residual_half_window_ns)
+                if np.isfinite(lag):
+                    residual_lags.append(abs(lag))
+
+            values = extractor.compute_trace_features(
+                coherent_sum, sampling_rate)
+            for feature_name in feature_names:
+                if feature_name in values:
+                    output[f'csw_{feature_name}_{group_name}'] = float(
+                        values[feature_name])
+            if residual_lags:
+                output[f'csw_resid_max_ns_{group_name}'] = float(
+                    np.max(residual_lags))
+                output[f'csw_resid_mean_ns_{group_name}'] = float(
+                    np.mean(residual_lags))
+
+        return output
 
     def _compute_coherent_waveform(self, rho, phi_deg, z,
                                    volt_arrays, time_arrays, channels):
