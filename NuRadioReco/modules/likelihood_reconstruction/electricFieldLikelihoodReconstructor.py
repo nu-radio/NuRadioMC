@@ -203,8 +203,10 @@ class electricFieldLikelihoodReconstructor:
             the number of degrees of freedom.
 
         """
-
-        if use_channels is None:
+        if use_channels is not None:
+            if not all([channel_id in station.get_channel_ids() for channel_id in use_channels]):
+                raise ValueError(f"Some channel ids in `use_channels` ({use_channels}) are not present in the station ({station.get_channel_ids()}).")
+        else:
             use_channels = station.get_channel_ids()
 
         if use_MC_direction and (station.get_sim_station() is not None):

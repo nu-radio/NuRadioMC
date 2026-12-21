@@ -252,8 +252,10 @@ class neutrinoLikelihoodReconstructor:
             and the degrees of freedom in the likelihood_calculator.
             Only returned if `full_output` enabled
         """
-
-        if use_channels is None:
+        if use_channels is not None:
+            if not all([channel_id in station.get_channel_ids() for channel_id in use_channels]):
+                raise ValueError(f"Some channel ids in `use_channels` ({use_channels}) are not present in the station ({station.get_channel_ids()}).")
+        else:
             use_channels = station.get_channel_ids()
 
         reference_index = np.argmax(use_channels == reference_channel)

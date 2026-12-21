@@ -508,8 +508,10 @@ class LikelihoodCalculator:
             numpy.ndarray, optional
                 Array containing the signal traces for the best time offset. Only returned if return_traces is True.
         """
-
-        if use_channels is None:
+        if use_channels is not None:
+            if not all([channel_id in station.get_channel_ids() for channel_id in use_channels]):
+                raise ValueError(f"Some channel ids in `use_channels` ({use_channels}) are not present in the station ({station.get_channel_ids()}).")
+        else:
             use_channels = station.get_channel_ids()
         assert len(use_channels) == self.n_channels, f"Number of channels to use ({len(use_channels)}) does not match the number of channels ({self.n_channels}) in the likelihood calculator"
 
