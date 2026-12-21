@@ -24,7 +24,7 @@ We work with continous integration, so you will immediately see, whether your co
 
 The core team of developers will review your pull request as soon as possible and provide feedback. 
 Once approved, you can merge your code into the develop branch and delete the branch. Allow for at least 24h review time between the last change (commit) and the merge even if the pull request was approved quickly to allow for additional comments or concerns.
-Before merging the pull request, document the relevant changes in "changelog.txt". We use this information for our releases. 
+Before merging the pull request, document the relevant changes in "changelog.txt" where the pull request template asks for it. We use this information for our releases. 
 
 In general we try to follow 'industry' coding workflow conventions. So, if something is not explicitly mentioned here, please resort to 'best practices'.
 

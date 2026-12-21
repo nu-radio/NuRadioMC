@@ -3,7 +3,6 @@ import h5py
 from scipy import interpolate
 from scipy.interpolate import interp1d
 import glob
-from six import iteritems
 import json
 import os
 import copy
@@ -225,10 +224,34 @@ def get_Veff_Aeff_single(
     
     Returns
     -------
-    
-    list of dictionaries
-        Each file is one entry. The dictionary keys store all relevant properties
-    
+    out : dict
+        The properties of the file (in the zenith range restricted by ``bounds_theta``). The keys include:
+
+        * ``veff`` or ``aeff_surface_muons`` (the value of ``veff_aeff``) : dict
+            per trigger name and trigger combination, the list [effective volume or area, its uncertainty,
+            weighted number of triggered events, lower and upper limit of the 68% Feldman-Cousins interval]
+        * ``energy`` : float
+            mean energy, calculated in the logarithm of ``energy_min`` and ``energy_max``
+        * ``energy_min``, ``energy_max`` : float
+            the energy range of the file
+        * ``thetamin``, ``thetamax`` : float
+            the zenith range
+        * ``domega`` : float
+            the solid angle of the zenith and azimuth range
+        * ``filename`` : str
+            the file name, as passed
+        * ``n_events`` : float
+            the number of simulated events; if ``bounds_theta`` restricts the zenith range of the file (e.g. with
+            ``oversampling_theta`` in `get_Veff_Aeff`), scaled by the fraction of the cos(theta) range of the file
+            within it
+        * ``volume_proj_area`` : float
+            the simulation volume (``veff``) or the projected area (``aeff_surface_muons``) the effective volume or
+            area is calculated with: ``veff = volume_proj_area * weighted triggered events / n_events``
+        * ``SNRs`` : dict
+            per trigger combination with ``min_sigma``, the amplitudes (in units of Vrms) of the events that pass the
+            amplitude cut (with a list ``min_sigma``, a dict per cut index)
+
+        `get_Veff_Aeff_array` uses ``n_events`` and ``volume_proj_area`` to combine files of the same bin.
     """
     if(veff_aeff not in ["veff", "aeff_surface_muons"]):
         raise AttributeError(f"the paramter `veff_aeff` needs to be one of either `veff` or `aeff_surface_muons`")
@@ -283,6 +306,10 @@ def get_Veff_Aeff_single(
     out['thetamin'] = thetamin
     out['thetamax'] = thetamax
     out['deposited'] = deposited
+    out['filename'] = filename
+    # needed to combine files of the same energy and zenith bin in `get_Veff_Aeff_array`
+    out['n_events'] = n_events
+    out['volume_proj_area'] = volume_proj_area
     out[veff_aeff] = {}
     out['n_triggered_weighted'] = {}
     out['SNRs'] = {}
@@ -295,9 +322,10 @@ def get_Veff_Aeff_single(
         logger.warning(f"file {filename} is empty")
         for iT, trigger_name in enumerate(trigger_names):
             out[veff_aeff][trigger_name] = [0, 0, 0, v_eff_low_0, v_eff_high_0]
-        for trigger_name, values in iteritems(trigger_combinations):
+        for trigger_name, values in trigger_combinations.items():
             out[veff_aeff][trigger_name] = [0, 0, 0, v_eff_low_0, v_eff_high_0]
         
+        fin.close()
         return out
 
     triggered = np.array(fin['triggered'])
@@ -327,9 +355,10 @@ def get_Veff_Aeff_single(
     if triggered.size == 0:
         for iT, trigger_name in enumerate(trigger_names):
             out[veff_aeff][trigger_name] = [0, 0, 0, v_eff_low_0, v_eff_high_0]
-        for trigger_name, values in iteritems(trigger_combinations):
+        for trigger_name, values in trigger_combinations.items():
             out[veff_aeff][trigger_name] = [0, 0, 0, v_eff_low_0, v_eff_high_0]
         
+        fin.close()
         return out
         
     for iT, trigger_name in enumerate(trigger_names):
@@ -337,7 +366,7 @@ def get_Veff_Aeff_single(
         triggered = remove_duplicate_triggers(triggered, fin['event_group_ids'])
         out[veff_aeff][trigger_name] = get_veff_output(volume_proj_area, np.sum(weights[triggered]), n_events)
 
-    for trigger_name, values in iteritems(trigger_combinations):
+    for trigger_name, values in trigger_combinations.items():
         indiv_triggers = values['triggers']
         triggered = np.zeros_like(fin['multiple_triggers'][:, 0], dtype=bool)
         
@@ -365,8 +394,8 @@ def get_Veff_Aeff_single(
         
         if 'min_sigma' in values.keys():
             if isinstance(values['min_sigma'], list):
-                if trigger_name not in out['SNR']:
-                    out['SNR'][trigger_name] = {}
+                if trigger_name not in out['SNRs']:
+                    out['SNRs'][trigger_name] = {}
                 
                 masks = np.zeros_like(triggered)
                 for iS in range(len(values['min_sigma'])):
@@ -377,7 +406,7 @@ def get_Veff_Aeff_single(
                     mask = np.sum(
                         As[:, values['channels'][iS]] >= (values['min_sigma'][iS] * Vrms), axis=1) >= values['n_channels'][iS]
                     masks = masks | mask
-                    out['SNR'][trigger_name][iS] = max_amplitude[mask] / Vrms
+                    out['SNRs'][trigger_name][iS] = max_amplitude[mask] / Vrms
                 
                 triggered = triggered & masks
             else:
@@ -387,7 +416,7 @@ def get_Veff_Aeff_single(
                 max_amplitude = As_sorted[:, -values['n_channels']]  # the smallest of the three largest amplitudes
 
                 mask = np.sum(As[:, values['channels']] >= (values['min_sigma'] * Vrms), axis=1) >= values['n_channels']
-                out['SNR'][trigger_name] = As_sorted[mask] / Vrms
+                out['SNRs'][trigger_name] = As_sorted[mask] / Vrms
                 triggered = triggered & mask
         
         if 'ray_solution' in values.keys():
@@ -474,6 +503,7 @@ def get_Veff_Aeff_single(
 
         out[veff_aeff][trigger_name] = [v_eff, v_eff_err, count, v_eff_low, v_eff_high]
 
+    fin.close()
     return out
 
 
@@ -538,8 +568,9 @@ def get_Veff_Aeff(folder,
     
     Returns
     -------
-    list of dictionaries.
-        Each file is one entry. The dictionary keys store all relevant properties
+    data : list of dict
+        One entry per file (per file and zenith sub-range with ``oversampling_theta`` > 1); see
+        `get_Veff_Aeff_single` for the keys. `get_Veff_Aeff_array` combines entries of the same energy and zenith bin.
     """
     trigger_combinations = copy.copy(trigger_combinations)
     trigger_names = None
@@ -564,6 +595,7 @@ def get_Veff_Aeff(folder,
                 prev_deposited = deposited
             elif prev_deposited != deposited:
                 raise AttributeError("The deposited parameter is not consistent among the input files!")
+        fin.close()
 
     for iF, filename in enumerate(filenames):
         fin = h5py.File(filename, 'r')
@@ -574,7 +606,9 @@ def get_Veff_Aeff(folder,
                     trigger_names_dict[trigger_name] = iT
                 
                 logger.info(f"first file with triggernames {filename}: {trigger_names}")
+                fin.close()
                 break
+        fin.close()
 
     trigger_combinations['all_triggers'] = {'triggers': trigger_names}
     logger.info(f"Trigger names:  {trigger_names}")
@@ -600,6 +634,7 @@ def get_Veff_Aeff(folder,
             fin = h5py.File(f, 'r')
             costhetamin = np.cos(fin.attrs['thetamin'])
             costhetamax = np.cos(fin.attrs['thetamax'])
+            fin.close()
             thetas = np.arccos(np.linspace(costhetamin, costhetamax, oversampling_theta + 1))
             thetas_min = thetas[:-1]
             thetas_max = thetas[1:]
@@ -626,18 +661,27 @@ def get_Veff_Aeff_array(data):
     the array dimensions are (energy, zenith bin, triggername, 5) where the
     last tuple is the effective volume, its uncertainty, the weighted sum of triggered events, lower 68% uncertainty, upper 68% uncertainty
 
+    An energy bin is a unique (mean energy, ``energy_min``, ``energy_max``), a zenith bin a unique
+    (``thetamin``, ``thetamax``). Several entries (files) with the same energy and zenith bin are combined as if all
+    their events had been simulated in one file: per trigger, the weighted numbers of triggered events (counts) of the
+    entries that contain the trigger are summed, and the effective volume (area) is
+    ``sum(counts) / sum(n_events / volume_proj_area)`` over these entries (for equal volumes,
+    ``volume * sum(counts) / sum(n_events)``); the uncertainties are calculated from the summed counts. Combining
+    needs the keys ``n_events`` and ``volume_proj_area`` (see `get_Veff_Aeff_single`); the same file must not
+    appear twice in one bin (ValueError).
+
     Parameters
     ----------
-    data: dict
-        the result of the `get_Veff` function
+    data : list of dict
+        the result of the `get_Veff_Aeff` function
 
     Returns
     -------
     
     * (n_energy, n_zenith_bins, n_triggernames, 5) dimensional array of floats
-    * array of unique mean energies (the mean is calculated in the logarithm of the energy)
-    * array of unique lower bin edges of energies
-    * array of unique upper bin edges of energies
+    * array of the mean energies of the energy bins (the mean is calculated in the logarithm of the energy)
+    * array of the lower edges of the energy bins
+    * array of the upper edges of the energy bins
     * array of unique zenith bins
     * array of unique trigger names
 
@@ -726,9 +770,10 @@ def get_Veff_Aeff_array(data):
     energies_max = np.array(energies_max)
     zenith_bins = np.array(zenith_bins)
     trigger_names = np.array(trigger_names)
-    uenergies = np.unique(energies)
-    uenergies_min = np.unique(energies_min)
-    uenergies_max = np.unique(energies_max)
+    # an energy bin is a unique (mean energy, Emin, Emax), sorted by mean energy: a file with an energy range and a
+    # mono-energetic file at its mean energy are different bins
+    uenergy_bins = np.unique(np.array([energies, energies_min, energies_max]).T, axis=0)
+    uenergies, uenergies_min, uenergies_max = uenergy_bins.T
     uzenith_bins = np.unique(zenith_bins, axis=0)
     utrigger_names = np.unique(trigger_names)
     output = np.zeros((len(uenergies), len(uzenith_bins), len(utrigger_names), 5))
@@ -736,16 +781,46 @@ def get_Veff_Aeff_array(data):
     logger.debug(f"unique zenith angle bins {uzenith_bins/units.deg}")
     logger.debug(f"unique energies {utrigger_names}")
 
+    # entries (files) per energy and zenith bin
+    bins = {}
     for d in data:
-        iE = np.squeeze(np.argwhere(d['energy'] == uenergies))
-        iT = np.squeeze(np.argwhere([d['thetamin'], d['thetamax']] == uzenith_bins))[0][0]
-        for triggername, Veff in d[veff_aeff].items():
-            iTrig = np.squeeze(np.argwhere(triggername == utrigger_names))
-            output[iE, iT, iTrig] = Veff
+        iE = np.flatnonzero(np.all(uenergy_bins == [d['energy'], d['energy_min'], d['energy_max']], axis=1))[0]
+        iT = np.flatnonzero(np.all(uzenith_bins == [d['thetamin'], d['thetamax']], axis=1))[0]
+        bins.setdefault((iE, iT), []).append(d)
 
-    for d in data:
-        iE = np.squeeze(np.argwhere(d['energy'] == uenergies))
-        iT = np.squeeze(np.argwhere([d['thetamin'], d['thetamax']] == uzenith_bins))[0][0]
+    for (iE, iT), entries in bins.items():
+        if len(entries) == 1:
+            for triggername, Veff in entries[0][veff_aeff].items():
+                output[iE, iT, get_index(triggername, utrigger_names)] = Veff
+            continue
+
+        if not all('n_events' in d and 'volume_proj_area' in d for d in entries):
+            raise KeyError(
+                f"{len(entries)} entries have the same energy and zenith bin, but at least one lacks the keys "
+                "`n_events` and `volume_proj_area` needed to combine them. Recalculate `data` with `get_Veff_Aeff`.")
+
+        logger.info(
+            f"Combining {len(entries)} files with the same bin (energy {uenergies[iE] / units.eV:.3g} eV, "
+            f"zenith {uzenith_bins[iT][0] / units.deg:.1f} - {uzenith_bins[iT][1] / units.deg:.1f} deg) "
+            "into one effective volume / area.")
+
+        filenames = [os.path.realpath(d['filename']) for d in entries if 'filename' in d]
+        duplicates = sorted({f for f in filenames if filenames.count(f) > 1})
+        if duplicates:
+            raise ValueError(
+                f"The files {duplicates} appear more than once in the same energy and zenith bin (e.g. `data` "
+                "concatenated from several `get_Veff_Aeff` calls on the same files); each file can enter only once.")
+
+        for triggername in utrigger_names:
+            # only the files that contain this trigger contribute to its counts and exposure (files can have
+            # different triggers when `data` joins the results of several `get_Veff_Aeff` calls)
+            with_trigger = [d for d in entries if triggername in d[veff_aeff]]
+            if not with_trigger:
+                continue
+
+            counts = sum(d[veff_aeff][triggername][2] for d in with_trigger)
+            exposure = sum(d['n_events'] / d['volume_proj_area'] for d in with_trigger)
+            output[iE, iT, get_index(triggername, utrigger_names)] = get_veff_output(1, counts, exposure)
 
     return output, uenergies, uenergies_min, uenergies_max, uzenith_bins, utrigger_names
 

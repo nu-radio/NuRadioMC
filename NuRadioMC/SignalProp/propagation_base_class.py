@@ -10,6 +10,9 @@ class ray_tracing_base:
     """
     Case class of ray tracer. All ray tracing modules need to prodide the following functions
     """
+    #: Whether the ray tracer can calculate reflections off a reflective bottom layer (``n_reflections > 0``)
+    supports_bottom_reflections = True
+
     def __init__(self, medium, attenuation_model=None, log_level=logging.NOTSET,
                  n_frequencies_integration=None, n_reflections=None, config=None,
                  detector=None, ray_tracing_2D_kwards={}, use_cpp=None):
@@ -128,64 +131,45 @@ class ray_tracing_base:
             self._attenuation_model = attenuation_model or 'SP1'
 
         if self._n_reflections:
+            if not self.supports_bottom_reflections:
+                msg = (f"{type(self).__name__} does not support reflections off a reflective bottom layer, "
+                       f"but n_reflections = {self._n_reflections} was requested.")
+                self.__logger.error(msg)
+                raise NotImplementedError(msg)
+
             if not hasattr(self._medium, "reflection") or self._medium.reflection is None:
+                msg = (f"n_reflections = {self._n_reflections} was requested, but the ice model "
+                       f"({type(self._medium).__name__}) has no reflective bottom layer. Set n_reflections to 0 "
+                       "(IceModelExpLayers does not support reflective bottom layers).")
+                self.__logger.error(msg)
+                raise ValueError(msg)
+        
+        # remember the requested number of reflections before any medium-dependent adjustments are
+        # made. The effective number of reflections is re-evaluated whenever the medium is updated
+        # (see `set_medium`), which requires access to the originally requested value.
+        self._n_reflections_requested = self._n_reflections
+        self._update_n_reflections()
+
+    def _update_n_reflections(self):
+        """ Helper function to keep the effective number of bottom reflections consistent
+        with the current medium.
+
+        Rays can only reflect off the bottom if the medium has a reflective layer. If the
+        current medium does not have one, the effective number of reflections
+        (``self._n_reflections``) is set to zero; otherwise, the requested number of
+        reflections (``self._n_reflections_requested``) is used.
+        """
+        if self._n_reflections_requested and (
+                not hasattr(self._medium, "reflection") or self._medium.reflection is None):
+            # warn only if the effective value actually changes to avoid repeated
+            # warnings when updating media without a reflective layer
+            if self._n_reflections:
                 self.__logger.warning(
                     "Ray paths with bottom reflections requested but medium does "
                     "not have any reflective layer, setting number of reflections to zero.")
-                self._n_reflections = 0
-
-    @staticmethod
-    def _resolve_use_cpp_and_numba(use_cpp, compile_numba, cpp_available, numba_available, logger):
-        """
-        Decides whether the CPP or the numba-accelerated python backend should be used, given what
-        the caller requested and what is actually available, and logs the resolved choice.
-
-        This is shared so that ray tracers offering a CPP/numba backend (e.g. the analytic ray
-        tracer's `ray_tracing` and `ray_tracing_2D`) don't each have to duplicate this decision.
-
-        Parameters
-        ----------
-        use_cpp: bool or None
-            backend explicitly requested by the caller. If None, CPP is used whenever available.
-        compile_numba: bool or None
-            whether to numba-compile the python fallback backend. Only relevant if `use_cpp`
-            (after resolution) is False. If None, numba is used whenever available.
-        cpp_available: bool
-            whether the CPP extension could be imported (or compiled on the fly)
-        numba_available: bool
-            whether the numba package is available
-        logger: logging.Logger
-            logger used to announce the resolved backend / raise warnings
-
-        Returns
-        -------
-        use_cpp: bool
-        compile_numba: bool
-        """
-        if use_cpp is None:
-            use_cpp = cpp_available
-
-        if use_cpp and not cpp_available:
-            msg = ('C++ raytracer was explicitly requested, but is not available (i.e. on-the-fly compilation failed). '
-                   'Abort.... ! Either fix the compilation or set use_cpp to False. '
-                   'For compilation see NuRadioMC/SignalProp/AnalyticRayTracingImpl/install.sh resp. NuRadioMC/SignalProp/AnalyticRayTracingImpl/CPPAnalyticRayTracing.')
-            logger.error(msg)
-            raise RuntimeError(msg)
-
-        if use_cpp:
-            logger.status("Using CPP version of ray tracer")
-            return True, False  # compile_numba is irrelevant when using the CPP backend
-
-        if cpp_available:
-            logger.info('C++ raytracer is available, but Python raytracer was requested. Using Python raytracer')
-
-        compile_numba = numba_available if compile_numba is None else (compile_numba and numba_available)
-        if compile_numba:
-            logger.status("Using python with numba version of ray tracer")
+            self._n_reflections = 0
         else:
-            logger.status("Using python without numba version of ray tracer")
-
-        return False, compile_numba
+            self._n_reflections = self._n_reflections_requested
 
     def reset_solutions(self):
         self._X1 = None
@@ -238,6 +222,33 @@ class ray_tracing_base:
                     self._medium.reflection / units.m))
 
         return True
+
+    def set_medium(self, medium):
+        """
+        Update the medium in which rays are propagated.
+
+        Existing ray tracing solutions are invalidated (they are only valid for
+        the medium they were calculated in); call `set_start_and_end_point` and
+        `find_solutions` again afterwards. Passing the same medium object as the
+        current one is a no-op and keeps existing solutions.
+
+        The base class implementation only replaces the medium reference (and
+        adjusts the number of bottom reflections); subclasses that cache
+        medium-derived quantities have to extend this function accordingly.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile
+        """
+        if medium is self._medium:
+            self.__logger.debug("medium is unchanged, keeping existing ray tracing solutions")
+            return
+
+        self.__logger.debug("updating medium, resetting ray tracing solutions")
+        self._medium = medium
+        self._update_n_reflections()
+        self.reset_solutions()
 
     def use_optional_function(self, function_name, *args, **kwargs):
         """
