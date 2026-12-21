@@ -46,6 +46,9 @@ def parse_args():
                         help="Override the nominal detector file stored in the event file.")
     parser.add_argument("--detector-folder", default=None,
                         help="Override the uncertainty-aware detector folder stored in the event file.")
+    parser.add_argument("--detector-prefix", "--detector_prefix", dest="detector_prefix",
+                        default="station_11_20230101",
+                        help="Filename prefix of the uncertainty-aware detector files.")
     parser.add_argument("--config", default=None,
                         help="Override the simulation/reconstruction config stored in the event file.")
     parser.add_argument("--no-debug", action="store_false", dest="debug", default=True,
@@ -99,7 +102,7 @@ def reconstruct(args):
 
     if args.reconstruct_with_uncertainties:
         det_unc = rnog_detector_unc.UncertaintyAwareDetector(detector_folder = detector_folder,
-                                                             prefix = "station_11_20230101")
+                                                             prefix = args.detector_prefix)
         det_unc.setup(detector_time)
         det = det_unc
         num_nuisance_parameters = det_unc.get_num_nuisances()
@@ -208,6 +211,7 @@ def reconstruct(args):
         "event_file": str(args.event),
         "detector_file": detector_file,
         "detector_folder": detector_folder,
+        "detector_prefix": args.detector_prefix,
         "detector_time": detector_time.isoformat(),
         "config_file": config_file,
         "reconstruct_with_uncertainties": args.reconstruct_with_uncertainties,
@@ -240,6 +244,7 @@ def reconstruct(args):
             event_file=str(args.event),
             detector_file=detector_file,
             detector_folder=detector_folder,
+            detector_prefix=args.detector_prefix,
             detector_time=detector_time.isoformat(),
             config_file=config_file,
             metadata=np.array(json.dumps(metadata))
