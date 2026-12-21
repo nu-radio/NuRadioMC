@@ -328,19 +328,19 @@ def get_classifications(timestamps, ts):
     """
     
     bin_size = 20
-    
+
     if (len(timestamps) != len(ts)):
         raise ValueError(
             f"timestamps and ts must have the same length, "
             f"got {len(timestamps)} and {len(ts)}"
         )
 
-    if (len(timestamps) < bin_size or len(ts) < bin_size):
+    if (len(timestamps) < bin_size or len(ts) < bin_size):    
         raise ValueError(
             f"timestamps and ts must each contain at least {bin_size} "
             f"elements, got {len(timestamps)} and {len(ts)}"
         )
-
+    
     zero_crossings, rolling_timestamps, rolling_avg = get_rolling_zero_crossings(timestamps,ts,bin_size)
 
     results, derivative, threshold = find_transition_widths(

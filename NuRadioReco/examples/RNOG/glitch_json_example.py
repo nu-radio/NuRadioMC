@@ -46,6 +46,7 @@ def get_all_classifications(file, station_id):
     channelBlockOffsetFitter.begin()
     channelGlitchDetector.begin()
     for event in reader.run():
+        run_number = event.get_run_number()
         station = event.get_station(station_id)
         channelBlockOffsetFitter.run(event, station, det=None)
         channelGlitchDetector.run(event, station, mode = "calculate_ts")
@@ -74,10 +75,14 @@ def get_all_classifications(file, station_id):
 
             timestamps.append(timestamp)
             ts.append(value)
+        
+        bin_size = 20
+        if (len(timestamps) < bin_size * 2 or len(ts) < bin_size * 2):
+            all_classifications[channel_id] = ["short_run"]
+        else:
+            all_classifications[channel_id] = get_classifications(timestamps, ts)
 
-        all_classifications[channel_id] = get_classifications(timestamps, ts)
-
-    return all_classifications
+    return all_classifications, run_number
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -126,16 +131,17 @@ def main():
 
     logging.basicConfig(level=logging.INFO)
 
-    all_classifications = get_all_classifications(
+    all_classifications, run_number = get_all_classifications(
         file=args.file,
         station_id=args.station,
     )
 
-    if args.output:
-        with open(args.output, "w") as f:
-            json.dump(convert_to_json_serializable(all_classifications), f, indent=4)
+    output = f"st{args.station}_run{run_number}_glitch_classifications.json"
+    with open(output, "w") as f:
+        
+        json.dump(convert_to_json_serializable(all_classifications), f, indent=4)
 
-        logging.info("Saved classifications to %s", args.output)
+        logging.info("Saved classifications to %s", output)
 
 
 if __name__ == "__main__":
