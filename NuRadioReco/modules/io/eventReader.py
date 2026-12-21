@@ -80,11 +80,53 @@ def _time(row, name):
     return astropy.time.Time(jd1, row[f"{name}_jd2"], format="jd", scale=row[f"{name}_scale"])
 
 
-@functools.lru_cache(maxsize=None)
-def _member(name):
-    """The parameter enum member of a name ``<enum class>.<member>``, e.g. ``stationParameters.zenith``."""
-    enum_name, _, member = name.partition(".")
-    return getattr(parameters, enum_name)[member]
+class _Enums:
+    """
+    The parameter enums a reader knows by name: those of `NuRadioReco.framework.parameters` and the ``enums``
+    passed to `eventReader.begin`. The files identify enums by their class name only (metadata ``parameter_enums``,
+    columns, ``parameter_types``, ``none_parameters``, ``covariances``); the parameters of an unknown enum are
+    skipped with a warning (once per enum).
+    """
+
+    def __init__(self, enums=()):
+        self.classes = {
+            name: obj
+            for name, obj in vars(parameters).items()
+            if isinstance(obj, type) and issubclass(obj, parameters.TypedEnum) and obj is not parameters.TypedEnum
+        }
+
+        for enum in enums:
+            if not (isinstance(enum, type) and issubclass(enum, parameters.TypedEnum)):
+                raise TypeError(f"eventReader: enums must be TypedEnum classes, got {enum!r}")
+
+            known = self.classes.get(enum.__name__)
+            if known is not None and known is not enum:
+                raise ValueError(
+                    f"eventReader: the parameter enum {enum.__module__}.{enum.__qualname__} has the name of "
+                    f"{known.__module__}.{known.__qualname__}; the files identify enums by their class name only."
+                )
+            self.classes[enum.__name__] = enum
+
+        self.__warned = set()
+
+    def get(self, name, path=None):
+        """The enum class `name`; None (with a warning, once per name) if it is unknown."""
+        enum = self.classes.get(name)
+        if enum is None and name not in self.__warned:
+            self.__warned.add(name)
+            logger.warning(
+                f"Unknown parameter enum {name}{f' in {path}' if path else ''}: its parameters are not read. "
+                "Pass its class to eventReader.begin(enums=...)."
+            )
+
+        return enum
+
+    def member(self, name):
+        """The member of a name ``<enum class>.<member>``, e.g. ``stationParameters.zenith`` (None if unknown)."""
+        enum_name, _, member = name.partition(".")
+        enum = self.get(enum_name)
+
+        return None if enum is None else enum[member]
 
 
 @functools.lru_cache(maxsize=None)
@@ -102,10 +144,14 @@ class _Objects:
     the parameters and traces of object `i` (``restore``).
     """
 
-    def __init__(self, group, row, prefix=""):
-        """`row`: dict column -> value of one file row; `prefix`: prefix of the columns (``event.`` or "")."""
+    def __init__(self, group, row, enums, prefix=""):
+        """
+        `row`: dict column -> value of one file row; `enums`: `_Enums` of the reader; `prefix`: prefix of the
+        columns (``event.`` or "").
+        """
         self.group = group
         self.row = row
+        self.enums = enums
         self.prefix = prefix
         types = self.get(group.column("parameter_types"))
         self.n = 0 if types is None else len(types) if group.aligned else 1
@@ -132,8 +178,8 @@ class _Objects:
         present = obj.get_parameter_types()
 
         for type_name in self.get(column("parameter_types"), i) or []:
-            parameter_type = getattr(parameters, type_name)
-            if parameter_type not in present:
+            parameter_type = self.enums.get(type_name)
+            if parameter_type is not None and parameter_type not in present:
                 obj.add_parameter_type(parameter_type)
 
         aligned = self.group.aligned
@@ -145,13 +191,19 @@ class _Objects:
                 obj.set_parameter(member, value if dtype is None else pu.from_arrow_value(value, dtype))
 
         for member_name in self.get(column("none_parameters"), i) or []:
-            obj.set_parameter(_member(member_name), None)
+            member = self.enums.member(member_name)
+            if member is not None:
+                obj.set_parameter(member, None)
 
         for covariance in self.get(column("covariances"), i) or []:
+            a, b = self.enums.member(covariance["a"]), self.enums.member(covariance["b"])
+            if a is None or b is None:
+                continue
+
             value = covariance["value"]
             if value is None and covariance.get("values") is not None:  # array valued parameter
                 value = np.array(covariance["values"])
-            obj.set_parameter_covariance(_member(covariance["a"]), _member(covariance["b"]), value)
+            obj.set_parameter_covariance(a, b, value)
 
         trace = self.get(column("trace"), i) if self.group.trace_dims else None
         if trace is not None:
@@ -230,11 +282,11 @@ def _restore_base_station(station, objects, time, efields, triggers=None):
         station.add_electric_field(efield)
 
 
-def _station(row, groups):
-    """The `Station` of a station row (`groups`: the groups of its file)."""
+def _station(row, file):
+    """The `Station` of a station row of `file` (`_File`)."""
 
     def objects(name):
-        return _Objects(groups[name], row)
+        return _Objects(file.station_groups[name], row, file.enums)
 
     station = Station(row["station_id"])
     _restore_base_station(station, objects("station"), _time(row, "station_time"), objects("efield"), objects("trigger"))
@@ -269,19 +321,19 @@ def _station(row, groups):
     return station
 
 
-def _event(row, prefix, groups, station_rows, sim_config):
+def _event(row, prefix, file, station_rows):
     """
-    The `Event` from the event level columns of `row` (columns with `prefix`) and the station rows
-    (list of (row, groups of its file)).
+    The `Event` from the event level columns of `row` (columns with `prefix`) of `file` (`_File`) and the station
+    rows (list of (row, its `_File`)).
     """
 
     def objects(name):
-        return _Objects(groups[name], row, prefix)
+        return _Objects(file.event_groups[name], row, file.enums, prefix)
 
     evt = Event(row["run"], row["event_id"])
     objects("event").restore(evt)
-    if sim_config is not None:
-        evt.set_parameter(parameters.eventParameters.sim_config, io_utilities._from_json(sim_config))
+    if file.sim_config is not None:
+        evt.set_parameter(parameters.eventParameters.sim_config, io_utilities._from_json(file.sim_config))
     event_time = _time(row, prefix + "event_time")
     if event_time is not None:
         evt.set_event_time(event_time)
@@ -290,8 +342,8 @@ def _event(row, prefix, groups, station_rows, sim_config):
     if modules is not None:
         evt._set_module_registry(io_utilities._from_json(modules))
 
-    for station_row, file_groups in station_rows:
-        station = _station(station_row, file_groups)
+    for station_row, station_file in station_rows:
+        station = _station(station_row, station_file)
         evt.set_station(station)
         modules = io_utilities._from_json(station_row["station.modules"])
         if modules:
@@ -333,9 +385,11 @@ def _event(row, prefix, groups, station_rows, sim_config):
 class _File:
     """One parquet file: its groups (from the metadata), row groups and decoded row groups."""
 
-    def __init__(self, path, kind, read_traces):
+    def __init__(self, path, kind, read_traces, enums=None):
+        """`enums`: `_Enums` of the reader (default: only the enums of `NuRadioReco.framework.parameters`)."""
         self.path = path
         self.kind = kind
+        self.enums = _Enums() if enums is None else enums
         self.file = pq.ParquetFile(path)
         metadata = {key.decode(): value.decode() for key, value in (self.file.schema_arrow.metadata or {}).items()}
         self.layout = metadata.get("layout", "dual")
@@ -363,10 +417,8 @@ class _File:
         enums = []
 
         for name in names:
-            enum = getattr(parameters, name, None)
-            if enum is None:
-                logger.warning(f"{self.path}: unknown parameter enum {name}, its columns are not read.")
-            else:
+            enum = self.enums.get(name, self.path)
+            if enum is not None:
                 enums.append(enum)
 
         return enums
@@ -431,6 +483,7 @@ class eventReader:
         runs=None,
         read_traces=True,
         batch_size=100,
+        enums=None,
     ):
         """
         Parameters
@@ -458,14 +511,21 @@ class eventReader:
             Read the traces (channels, sim channels, electric fields). Without them, reading is much faster.
         batch_size : int, default=100
             Number of events read at once (the row groups holding them are decoded together).
+        enums : list of TypedEnum, optional
+            Parameter enums defined outside `NuRadioReco.framework.parameters` (e.g. those passed to
+            `eventWriter.begin` as ``channel_enums``). The files store only the class names: the parameters of an
+            enum that is neither in `NuRadioReco.framework.parameters` nor passed here are skipped with a warning.
 
         Raises
         ------
         FileNotFoundError
             If no file matches.
         ValueError
-            If an event (station) occurs more than once in the selected files, or ``.nur`` and parquet files
-            are mixed.
+            If an event (station) occurs more than once in the selected files, ``.nur`` and parquet files
+            are mixed, or one of `enums` has the name of a different enum of `NuRadioReco.framework.parameters`
+            or of `enums`.
+        TypeError
+            If one of `enums` is not a `~NuRadioReco.framework.parameters.TypedEnum` class.
         """
         logger.setLevel(log_level)
         self.close()
@@ -498,6 +558,7 @@ class eventReader:
                 stacklevel=2,
             )
 
+        known_enums = _Enums(enums or ())  # raises for invalid enums before any file is opened
         found = pu.find_files(filename, stations, runs)
         if not found["station"] and not found["event"]:
             raise FileNotFoundError(f"No matching parquet files found for {filename}")
@@ -505,7 +566,9 @@ class eventReader:
         self.__selection = {"path": filename, "stations": stations, "runs": runs}
         self.__batch_size = batch_size
         self.__read_time = 0.0
-        self.__files = [_File(path, kind, read_traces) for kind in ["event", "station"] for path in found[kind]]
+        self.__files = [
+            _File(path, kind, read_traces, known_enums) for kind in ["event", "station"] for path in found[kind]
+        ]
         self.__tables.clear()
         if stations is not None and not found["station"]:
             logger.warning("No station file of the selected stations found.")
@@ -680,13 +743,7 @@ class eventReader:
                     "in the event files: only its stations are restored."
                 )
 
-        return _event(
-            event_row,
-            prefix,
-            event_file.event_groups,
-            [(row, file.station_groups) for row, file in station_rows],
-            event_file.sim_config,
-        )
+        return _event(event_row, prefix, event_file, station_rows)
 
     def get_header(self):
         """

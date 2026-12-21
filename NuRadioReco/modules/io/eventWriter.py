@@ -847,10 +847,13 @@ class eventWriter:
             Parquet compression codec, e.g. "zstd" for smaller (and slower to write) files.
         station_enums : list of TypedEnum, optional
             Parameter enums stored as station (and sim station) columns. Default: ``stationParameters``,
-            ``stationParametersRNOG``.
+            ``stationParametersRNOG`` (``DEFAULT_STATION_ENUMS``; a passed list replaces it, e.g. pass
+            ``DEFAULT_STATION_ENUMS + [myStationParameters]`` to add an enum).
+            The files store only the class names: `eventReader.begin` needs enums defined outside
+            `NuRadioReco.framework.parameters` as ``enums`` to restore their parameters.
         channel_enums : list of TypedEnum, optional
             Parameter enums stored as channel (and sim / trigger channel) columns. Default: ``channelParameters``,
-            ``channelParametersRNOG``.
+            ``channelParametersRNOG`` (``DEFAULT_CHANNEL_ENUMS``; replaced and read back as `station_enums`).
         overwrite : bool, default=False
             If False, a `FileExistsError` is raised when a file to be written already exists.
         comment : str, default=""
