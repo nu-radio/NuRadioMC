@@ -38,7 +38,7 @@ class Minimizer:
         signal_function : function (optional)
             Function which takes a numpy array with parameter values as input (i.e., signal_function(parameters)) and
             returns a signal. The type and shape of the output depends on what happens in the user-defined objective_function,
-            but it could be a numpy array with shape [n_antennas, n_samples] containing a radio signal in a number channels,
+            but it could be a numpy array with shape [n_channels, n_samples] containing a radio signal in a number channels,
             or a list of channels.
         normalization : numpy.ndarray (optional)
             Set normalization factors for the parameters before fitting. Each parameter is divided by this value internally,
@@ -130,7 +130,7 @@ class Minimizer:
                 Name of the method used to run the minimization
             data : numpy.ndarray, any (optional)
                 Should only be provided if a signal_function is set. The type and shape depends on the objective_function,
-                but it could be a numpy array with shape [n_antennas, n_samples] containing data traces to fit the signal to,
+                but it could be a numpy array with shape [n_channels, n_samples] containing data traces to fit the signal to,
                 or a list of channels.
         """
         if self.signal_function is not None:

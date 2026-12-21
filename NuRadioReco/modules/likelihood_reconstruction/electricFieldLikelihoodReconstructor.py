@@ -98,7 +98,7 @@ class electricFieldLikelihoodReconstructor:
                 the MC values in the sim_station object (e.g., station.get_sim_station()[stnp.zenith]).
 
             travel_time_shifts: np.ndarray
-                Travel times for the electric field to reach each antenna. If no travel time shifts are provided, they are calculated
+                Travel times for the electric field to reach each antenna/channel. If no travel time shifts are provided, they are calculated
                 in efieldToVoltageConverter, which assumes the electric field is a plane wave. It is useful to provide ray-traced travel time
                 shifts e.g. for deep in-ice antennas, where the plane wave approximation doesn't hold.
 
@@ -131,7 +131,7 @@ class electricFieldLikelihoodReconstructor:
 
         # initialize likelihood calculator:
         self.likelihood_calculator = likelihood_calculator.LikelihoodCalculator(
-            n_antennas = self.n_channels,
+            n_channels = self.n_channels,
             n_samples = self.n_samples,
             sampling_rate = self.sampling_rate,
             matrix_inversion_method = "pseudo_inv",
@@ -144,7 +144,7 @@ class electricFieldLikelihoodReconstructor:
         self.matched_filter = matched_filter.MatchedFilter(
             n_samples = self.n_samples,
             sampling_rate = self.sampling_rate,
-            n_antennas = self.n_channels,
+            n_channels = self.n_channels,
             noise_power_spectral_density = self.noise_psd,
             spectra_threshold_fraction = 0.1
         )
@@ -339,10 +339,10 @@ class electricFieldLikelihoodReconstructor:
         Parameters
         ----------
         data: np.ndarray
-            Data from the two antennas
+            Array containing the data traces with shape [n_channels, n_samples]
 
         signal: np.ndarray
-            Signal from the two antennas
+            Simulated signal traces with shape [n_channels, n_samples]
 
         shift_array: np.ndarray
             Array of shift indicies to calculate the cross-correlation for
@@ -390,7 +390,7 @@ class electricFieldLikelihoodReconstructor:
             Phase of the electric field in the frequency domain
 
         pulse_time: float
-            Time of the electric field pulse (maximum of absolute hilbert envelope) at the 0th antenna
+            Time of the electric field pulse (maximum of absolute hilbert envelope) at the 0th antenna/channel
 
         slope: float
             Slope of the electric field in the frequency domain

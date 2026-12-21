@@ -133,15 +133,15 @@ print(f"Reconstruction p-value: {p_value_fit:.3f}")
 
 # Plot data traces and reconstructed signal:
 fig, ax = plt.subplots(n_channels, 1, figsize=[8,5])
-for i_antenna, channel_id in enumerate(channel_ids):
+for i_ch, channel_id in enumerate(channel_ids):
     channel = station.get_channel(channel_id)
     data_trace = channel.get_trace()
-    ax[i_antenna].plot(t_array, data_trace, label="Data (Signal + Noise)", color="b")
-    ax[i_antenna].plot(t_array, signal_fit[i_antenna], label="Reconstructed Signal", color='y')
-    ax[i_antenna].set_xlim(0, max(t_array))
-    ax[i_antenna].set_title(f"Channel {channel_id}")
-    if i_antenna == 0: ax[i_antenna].legend()
-    if i_antenna == n_channels - 1: ax[i_antenna].set_xlabel("Time [ns]")
-    ax[i_antenna].set_ylabel("Voltage [V]")
+    ax[i_ch].plot(t_array, data_trace, label="Data (Signal + Noise)", color="b")
+    ax[i_ch].plot(t_array, signal_fit[i_ch], label="Reconstructed Signal", color='y')
+    ax[i_ch].set_xlim(0, max(t_array))
+    ax[i_ch].set_title(f"Channel {channel_id}")
+    if i_ch == 0: ax[i_ch].legend()
+    if i_ch == n_channels - 1: ax[i_ch].set_xlabel("Time [ns]")
+    ax[i_ch].set_ylabel("Voltage [V]")
 plt.tight_layout()
 plt.show()

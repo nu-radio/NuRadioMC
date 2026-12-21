@@ -38,7 +38,7 @@ class neutrinoLikelihoodReconstructor:
 
     In the current implementation of this class, the initial guess of the signal parameters needs to be very close
     to the true parameter values. A good guess for the vertex position can be found with interferometric vertex
-    reconstruction modules. The time can be estimated from the peak of the trace of the reference antenna, and it is
+    reconstruction modules. The time can be estimated from the peak of the trace of the reference channel, and it is
     anyway profiled over in the first fitting stage. The energy probably doesn't need a good guess, since it is also
     profiled over analytically in the first fitting stage. Finally, educated guesses of the neutrino arrival direction
     can be obtained by assuming that we observe the signal close to the Cherenkov cone (i.e., signal launch angle + ~56 deg)
@@ -142,7 +142,7 @@ class neutrinoLikelihoodReconstructor:
 
         # Initialize likelihood calculator:
         self.likelihood_calculator = likelihood_calculator.LikelihoodCalculator(
-            n_antennas = self.n_channels,
+            n_channels = self.n_channels,
             n_samples = self.n_samples,
             sampling_rate = self.sampling_rate,
             matrix_inversion_method = "pseudo_inv",
@@ -155,7 +155,7 @@ class neutrinoLikelihoodReconstructor:
         self.matched_filter = matched_filter.MatchedFilter(
             n_samples = self.n_samples,
             sampling_rate = self.sampling_rate,
-            n_antennas = self.n_channels,
+            n_channels = self.n_channels,
             noise_power_spectral_density = self.noise_psd,
             spectra_threshold_fraction = 0.1
         )
@@ -441,8 +441,8 @@ class neutrinoLikelihoodReconstructor:
         """
 
         cross_correlation_array = np.zeros(len(shift_array))
-        for i, shift in enumerate(shift_array):
-            cross_correlation_array[i] = np.sum(data[0,:] * np.roll(signal[0,:], shift)) + np.sum(data[1,:] * np.roll(signal[1,:], shift)) / np.sqrt(np.sum(data[0,:]**2) * np.sum(signal[0,:]**2) + np.sum(data[1,:]**2) * np.sum(signal[1,:]**2))
+        for i_shift, shift in enumerate(shift_array):
+            cross_correlation_array[i_shift] = np.sum(data[0,:] * np.roll(signal[0,:], shift)) + np.sum(data[1,:] * np.roll(signal[1,:], shift)) / np.sqrt(np.sum(data[0,:]**2) * np.sum(signal[0,:]**2) + np.sum(data[1,:]**2) * np.sum(signal[1,:]**2))
 
         cross = np.max(cross_correlation_array)
         i_max = shift_array[np.argmax(cross_correlation_array)]
