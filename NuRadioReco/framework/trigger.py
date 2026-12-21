@@ -3,11 +3,10 @@ Trigger classes: the result and configuration of a trigger, stored in a `Station
 
 All values of a trigger except its name and type are stored as `triggerParameters`
 (``trigger[triggerParameters.threshold]``); the getters / setters of the classes are wrappers around them.
-`deserialize` creates the class registered for the trigger type string.
+`create_trigger` creates the class registered for the trigger type string.
 """
 
 import logging
-import pickle
 import typing
 import warnings
 
@@ -16,43 +15,11 @@ import numpy as np
 from NuRadioReco.framework.parameter_storage import ParameterStorage
 from NuRadioReco.framework.parameters import OneOf
 from NuRadioReco.framework.parameters import triggerParameters as trp
-from NuRadioReco.utilities.io_utilities import _dumps
 from NuRadioReco.utilities import units
 
 logger = logging.getLogger('NuRadioReco.framework.trigger')
 
 _TRIGGER_CLASSES = {}  # trigger type string -> class, filled by `Trigger.__init_subclass__`
-
-
-def deserialize(triggers_pkl):
-    """
-    Create the triggers from their serialized (pickled) form, see `Trigger.serialize`.
-
-    Parameters
-    ----------
-    triggers_pkl : list of bytes
-        The serialized triggers.
-
-    Returns
-    -------
-    triggers : dict
-        Trigger name -> trigger object (of the class registered for its type; unknown types
-        are read as `Trigger`).
-    """
-    triggers = {}
-    for data_pkl in triggers_pkl:
-        data = pickle.loads(data_pkl)
-        trigger_type = data['_trigger_type']
-        cls = _TRIGGER_CLASSES.get(trigger_type)
-        if cls is None:
-            logger.warning(f"Unknown trigger type '{trigger_type}': read as base class `Trigger`.")
-            cls = Trigger
-        trigger = cls.__new__(cls)
-        Trigger.__init__(trigger, None, trigger_type=trigger_type)  # defaults for values missing in legacy files
-        trigger._set_state(data)
-        triggers[trigger.get_name()] = trigger
-
-    return triggers
 
 
 def create_trigger(name, trigger_type):
@@ -180,8 +147,8 @@ class Trigger(ParameterStorage):
 
     Subclasses register their trigger type string with ``class MyTrigger(Trigger, trigger_type='my_type')``.
     They keep all their state except name and type in `triggerParameters` (add a member there for a new value):
-    `serialize` stores only the parameters, and `deserialize` creates the object without calling the
-    subclass ``__init__``.
+    the files store only the parameters, and the readers create the object without calling the subclass
+    ``__init__`` (`create_trigger`, `~NuRadioReco.modules.io.nur_legacy.deserialize_triggers`).
     """
 
     _TRIGGER_TYPE = 'default'
@@ -421,23 +388,19 @@ class Trigger(ParameterStorage):
         """Return the Gaussian jitter spread for readout-window jitter."""
         return self[trp.gaussian_jitter]
 
-    def serialize(self):
-        data = ParameterStorage.serialize(self)
-        data['_name'] = self._name
-        data['_trigger_type'] = self._trigger_type
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        self._set_state(pickle.loads(data_pkl))
-
     def _set_state(self, data):
-        """ Set name, type and parameters from the unpickled output of `serialize` (or a legacy ``__dict__``). """
+        """
+        Set name, type and parameters from a trigger of a ``.nur`` file: the unpickled output of
+        `~NuRadioReco.modules.io.nur_legacy.serialize_trigger` (or a legacy ``__dict__``).
+        """
+        from NuRadioReco.modules.io import nur_legacy
+
         self._name = data['_name']
         self._trigger_type = data['_trigger_type']
         if '_parameters' in data:
             self._parameters = {}
             self._parameter_covariances = {}
-            ParameterStorage.deserialize(self, data)
+            nur_legacy.deserialize_parameters(self, data)
         else:
             self._set_legacy_state(data)
 

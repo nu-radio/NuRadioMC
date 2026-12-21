@@ -2,8 +2,6 @@ from __future__ import absolute_import, division, print_function
 import NuRadioReco.framework.base_trace
 import NuRadioReco.framework.channel
 
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 logger = logging.getLogger('NuRadioReco.SimChannel')
 
@@ -47,20 +45,3 @@ class SimChannel(NuRadioReco.framework.channel.Channel):
         returns a unique identifier consisting of the tuple channel_id, shower_id and ray_tracing_id
         """
         return (self._id, self._shower_id, self._ray_tracing_id)
-
-    def serialize(self, save_trace):
-        channel_pkl = NuRadioReco.framework.channel.Channel.serialize(self, save_trace)
-        data = {
-            'shower_id': self.get_shower_id(),
-            'ray_tracing_id': self.get_ray_tracing_solution_id(),
-            'channel': channel_pkl
-        }
-
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        NuRadioReco.framework.channel.Channel.deserialize(self, data['channel'])
-
-        self._shower_id = data['shower_id']
-        self._ray_tracing_id = data['ray_tracing_id']

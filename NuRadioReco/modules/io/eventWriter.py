@@ -639,7 +639,9 @@ def _event_groups(event_enums=None):
 class _BatchedWriter:
     """Buffers rows (dicts: column name -> value) and writes them as row groups."""
 
-    def __init__(self, path, schema, trace_columns, row_group_size, max_row_group_bytes, compression, warned):
+    def __init__(
+        self, path, schema, trace_columns, aligned_columns, row_group_size, max_row_group_bytes, compression, warned
+    ):
         """
         Parameters
         ----------
@@ -650,6 +652,9 @@ class _BatchedWriter:
         trace_columns : set of str
             Columns holding (nested lists of) numpy arrays: converted without python lists, not dictionary
             encoded and without statistics.
+        aligned_columns : set of str
+            Columns of aligned groups (a list with one entry per object): a value that does not match the type
+            is written as null on its own, not the whole list of the row.
         row_group_size : int
             Maximum number of rows per row group.
         max_row_group_bytes : int
@@ -662,6 +667,7 @@ class _BatchedWriter:
         # Settings
         self.__schema = schema
         self.__trace_columns = trace_columns
+        self.__aligned_columns = aligned_columns
         self.__row_group_size = row_group_size
         self.__max_row_group_bytes = max_row_group_bytes
         self.__warned = warned
@@ -731,7 +737,16 @@ class _BatchedWriter:
             return pa.array(values, type=field.type)
         except (pa.ArrowException, TypeError, ValueError, OverflowError) as e:
             _warn_once(self.__warned, field.name, f"value does not match the type {field.type}, writing null: {e}")
-            return pa.array([self.__checked(value, field.type) for value in values], type=field.type)
+            if field.name in self.__aligned_columns:
+                element_type = field.type.value_type
+                values = [
+                    None if value is None else [self.__checked(element, element_type) for element in value]
+                    for value in values
+                ]
+            else:
+                values = [self.__checked(value, field.type) for value in values]
+
+            return pa.array(values, type=field.type)
 
     @staticmethod
     def __checked(value, dtype):
@@ -793,6 +808,7 @@ class eventWriter:
         self.__station_schema = None
         self.__event_schema = None
         self.__trace_columns = set()
+        self.__aligned_columns = set()  # columns of aligned groups, see `_BatchedWriter`
 
     def begin(
         self,
@@ -1148,7 +1164,7 @@ class eventWriter:
         if "sim_station" in self.__station_groups:
             station_fields += _time_fields("sim_station.station_time")
         station_fields += [
-            pa.field("trigger", pa.string()),  # name of the first (earliest) trigger, null if none fired
+            pa.field("trigger", pa.string()),  # earliest fired trigger with a finite time, else null
             pa.field("station.modules", pa.string()),
         ]
         if "channel" in self.__station_groups:
@@ -1164,6 +1180,13 @@ class eventWriter:
 
         self.__trace_columns = {group.trace_column for group in groups if group.trace_dims}
         self.__trace_columns |= {EVENT_PREFIX + column for column in self.__trace_columns} if not self.__event_file else set()
+        aligned = {
+            kind: {field.name for group in kind_groups.values() if group.aligned for field in group.fields()}
+            for kind, kind_groups in (("station", self.__station_groups), ("event", self.__event_groups))
+        }
+        self.__aligned_columns = aligned["station"] | aligned["event"]
+        if not self.__event_file:
+            self.__aligned_columns |= {EVENT_PREFIX + column for column in aligned["event"]}
 
         metadata = {
             "nuradio_version": str(NuRadioReco.__version__),
@@ -1226,7 +1249,9 @@ class eventWriter:
         fired = [
             trigger
             for trigger in station.get_triggers().values()
-            if trigger.has_triggered() and trigger.get_trigger_time() is not None
+            if trigger.has_triggered()
+            and trigger.get_trigger_time() is not None
+            and np.isfinite(trigger.get_trigger_time())  # min() is order dependent with NaN
         ]
         row["trigger"] = min(fired, key=lambda trigger: trigger.get_trigger_time()).get_name() if fired else None
         row["station.modules"] = io_utilities._to_json(
@@ -1330,6 +1355,7 @@ class eventWriter:
             temporary,
             schema.with_metadata(metadata),
             self.__trace_columns,
+            self.__aligned_columns,
             self.__row_group_size,
             self.__max_row_group_bytes,
             self.__compression,

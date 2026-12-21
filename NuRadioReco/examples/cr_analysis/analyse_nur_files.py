@@ -86,9 +86,9 @@ for evt in evtReader.run():  # loop over all events, one event is one station
     num += 1
     event_id = evt.get_id()
     events.append(evt)
-    det.update(evt.get_station().get_station_time())
-    det_position = det.get_absolute_position(station_id=default_station)
     sta = evt.get_station(station_id=default_station)
+    det.update(sta.get_station_time())
+    det_position = det.get_absolute_position(station_id=default_station)
     sim_station = sta.get_sim_station()
     energy.append(sim_station.get_parameter(stnp.cr_energy))
     zenith.append(sim_station.get_parameter(stnp.zenith))  # get zenith for each station

@@ -96,7 +96,9 @@ Older versions of NuRadioReco wrote *.nur* files, in which every object of the e
 :class:`NuRadioRecoio <NuRadioReco.modules.io.NuRadioRecoio>`, which also provides access to single events by
 ID or event number and to a detector description stored in the file
 (see :ref:`Reading the detector <NuRadioReco/pages/detector/detector:Reading the detector>`).
-Convert them with ``nuradio-analyse convert <files>``.
+Convert them with ``nuradio-analyse convert <files>``. The pickle encoding of the framework objects is in
+:mod:`nur_legacy <NuRadioReco.modules.io.nur_legacy>` (it replaces the ``serialize`` / ``deserialize`` methods
+the framework classes had up to NuRadioReco 3.1).
 
 .. _label_parameter_storage:
 
@@ -286,8 +288,8 @@ impractical to provide this functionality inside NuRadioReco itself, but a custo
 can be slotted into the data structure via the ``set_hybrid_detector`` method of the ``HybridShower``
 class and accessed via its ``get_hybrid_detector`` method.
 
-A ``HybridDetector`` class is required to have a constructor that does not accept any parameters as
-well as a ``serialize`` and a ``deserialize`` function equivalent to the other framework elements.
+The hybrid detector object is not stored in parquet event files. To read it from ``.nur`` files (deprecated),
+its class needs a constructor that does not accept any parameters and a ``deserialize`` method.
 
 An example for the implementation of a custom ``HybridDetector`` can be found in the
 NuRadioReco/example folder.

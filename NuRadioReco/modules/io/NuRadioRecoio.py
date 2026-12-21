@@ -1,5 +1,6 @@
 from __future__ import absolute_import, division, print_function, unicode_literals
 import NuRadioReco.framework.event
+from NuRadioReco.modules.io import nur_legacy
 import NuRadioReco.detector.detector
 import NuRadioReco.modules.io.event_parser_factory
 from NuRadioReco.utilities import io_utilities
@@ -288,7 +289,7 @@ class NuRadioRecoio(object):
         self._get_file(file_id).seek(self._bytes_start[file_id][event_id])
         evtstr = self._get_file(file_id).read(self._bytes_length[file_id][event_id])
         event = NuRadioReco.framework.event.Event(0, 0)
-        event.deserialize(evtstr)
+        nur_legacy.deserialize_event(event, evtstr)
         self.__read_lock = False
         self._current_file_id = file_id
         self._current_event_id = event.get_id()

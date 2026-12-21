@@ -3,8 +3,6 @@ import NuRadioReco.framework.base_trace
 import NuRadioReco.framework.parameters as parameters
 import NuRadioReco.framework.parameter_storage
 
-import pickle
-from NuRadioReco.utilities.io_utilities import _dumps
 import logging
 logger = logging.getLogger('NuRadioReco.Channel')
 
@@ -72,41 +70,3 @@ class Channel(NuRadioReco.framework.base_trace.BaseTrace,
             return self._id
         else:
             return self._group_id
-
-    def serialize(self, save_trace):
-        base_trace_pkl = None
-        if save_trace:
-            base_trace_pkl = NuRadioReco.framework.base_trace.BaseTrace.serialize(self)
-
-        data = NuRadioReco.framework.parameter_storage.ParameterStorage.serialize(self)
-
-        if self._trigger_channel is not None:
-            trigger_channel_pkl = self._trigger_channel.serialize(save_trace)
-        else:
-            trigger_channel_pkl = None
-
-        data.update({
-            'id': self.get_id(),
-            'group_id': self._group_id,
-            'base_trace': base_trace_pkl,
-            'trigger_channel_pkl': trigger_channel_pkl,
-        })
-
-        return _dumps(data, protocol=4)
-
-    def deserialize(self, data_pkl):
-        data = pickle.loads(data_pkl)
-        if data['base_trace'] is not None:
-            NuRadioReco.framework.base_trace.BaseTrace.deserialize(self, data['base_trace'])
-
-        NuRadioReco.framework.parameter_storage.ParameterStorage.deserialize(self, data)
-        self._id = data['id']
-        self._group_id = data.get('group_id')  # Attempts to load group_id, returns None if not found
-
-        trigger_channel_pkl = data.get("trigger_channel_pkl", None)
-        if trigger_channel_pkl is not None:
-            trigger_channel = Channel(None)
-            trigger_channel.deserialize(trigger_channel_pkl)
-            self._trigger_channel = trigger_channel
-        else:
-            self._trigger_channel = None

@@ -30,7 +30,6 @@ import astropy.time
 import numpy as np
 
 from NuRadioReco.framework import parameters
-from NuRadioReco.framework.base_trace import BaseTrace
 from NuRadioReco.framework.channel import Channel
 from NuRadioReco.framework.electric_field import ElectricField
 from NuRadioReco.framework.event import Event
@@ -51,6 +50,7 @@ from NuRadioReco.framework.sim_station import SimStation
 from NuRadioReco.framework.station import Station
 from NuRadioReco.framework.trigger import HighLowTrigger, SimplePhasedTrigger
 from NuRadioReco.modules.base.module import register_run
+from NuRadioReco.modules.io import nur_legacy
 from NuRadioReco.modules.io.eventReaderNur import eventReaderNur
 from NuRadioReco.modules.io.eventReader import eventReader
 from NuRadioReco.modules.io.eventWriter import eventWriter
@@ -172,8 +172,8 @@ class _Comparison:
         )
 
     def trace(self, path, a, b):
-        """Sampling rate, start time and samples, bit-identical (as `BaseTrace.serialize` stores them)."""
-        a, b = BaseTrace.serialize(a), BaseTrace.serialize(b)
+        """Sampling rate, start time and samples, bit-identical (as `nur_legacy.serialize_trace` stores them)."""
+        a, b = nur_legacy.serialize_trace(a), nur_legacy.serialize_trace(b)
         if a is None or b is None:
             self.check(f"{path}/trace", a, b)
             return
@@ -292,7 +292,8 @@ class _Comparison:
             lambda path, x, y: self.check(f"{path}/name", x.get_name(), y.get_name()),
         )
 
-        # Module registry as `Event.serialize` stores it (without the module instances), after the JSON round trip
+        # Module registry as `nur_legacy.serialize_event` stores it (without the module instances),
+        # after the JSON round trip
         # (values JSON can not express are stored as their repr, e.g. the TypeError `register_run` stores for
         # arguments it can not pickle)
         modules_event = [[m[0], None, m[2]] for m in a._Event__modules_event]
@@ -437,7 +438,7 @@ def _synthetic_events():
     """
     Events with the objects the input files do not have: trigger channels, station electric fields, covariances,
     showers, particles, emitters, hybrid showers, event time, several stations, an event without stations.
-    Returned as read from a .nur file (`Event.serialize` / `deserialize`).
+    Returned as read from a .nur file (`nur_legacy.serialize_event` / `deserialize_event`).
     """
     rng = np.random.default_rng(3)
     evt = Event(3, 42)
@@ -551,9 +552,8 @@ def _synthetic_events():
 
     for evt in events:
         restored.append(Event(0, 0))
-        restored[-1].deserialize(
-            evt.serialize({"Channels": True, "ElectricFields": True, "SimChannels": True, "SimElectricFields": True})
-        )
+        mode = {"Channels": True, "ElectricFields": True, "SimChannels": True, "SimElectricFields": True}
+        nur_legacy.deserialize_event(restored[-1], nur_legacy.serialize_event(evt, mode))
 
     return restored
 
@@ -572,7 +572,7 @@ def test_roundtrip_synthetic(tmp_path):
 def _without_sim_and_traces(evt):
     """`evt` as written with ``skip_groups="sim", traces=False``: a copy without traces and simulated quantities."""
     stripped = Event(0, 0)
-    stripped.deserialize(evt.serialize({}))  # {}: no traces
+    nur_legacy.deserialize_event(stripped, nur_legacy.serialize_event(evt, {}))  # {}: no traces
 
     for station in stripped.get_stations():
         station.set_sim_station(None)
