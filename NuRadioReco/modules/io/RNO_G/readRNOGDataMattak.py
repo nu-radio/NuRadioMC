@@ -843,6 +843,8 @@ class readRNOGData:
         evt = NuRadioReco.framework.event.Event(event_info.run, event_info.eventNumber)
         station = NuRadioReco.framework.station.Station(event_info.station)
         station.set_station_time(astropy.time.Time(trigger_time, format='unix'))
+        # TODO: do we want to store a string? This enum lives in mattak ...
+        station.set_parameter(stpRNOG.digitizer, digitizer)
 
         trigger = NuRadioReco.framework.trigger.Trigger(event_info.triggerType)
         trigger.set_triggered()
@@ -920,10 +922,6 @@ class readRNOGData:
                     max_entries_in_mem=self._max_in_mem):
 
                 evt = self._get_event(evtinfo, wf, dataset.digitizer)
-
-                # TODO: find a better way to do this. Also do we want to store a string, this enum lives in mattak ...
-                evt.get_station().set_parameter(stpRNOG.digitizer, dataset.digitizer)
-
                 yield evt
 
 
