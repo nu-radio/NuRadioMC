@@ -25,7 +25,7 @@ import NuRadioReco.modules.channelBandPassFilter
 import NuRadioReco.detector.RNO_G.rnog_detector
 
 DEFAULT_DETECTOR_FILE = "/cvmfs/rnog.opensciencegrid.org/support_files/calibration/v0.0/station_11/2023-01-01/station_11_20230101_calibrated.json.xz"
-DEFAULT_DETECTOR_FOLDER = "/cvmfs/rnog.opensciencegrid.org/support_files/calibration/v0.0/station_11/2023-01-01/station_11_20230101_uncertainties"
+DEFAULT_DETECTOR_FOLDER = "/cvmfs/rnog.opensciencegrid.org/support_files/calibration/v0.0/station_11/2023-01-01/station_11_20230101_uncertainties/"
 DEFAULT_CONFIG_FILE = Path(__file__).resolve().parent / "neutrino_reco_sim_config_with_uncertainties.yaml"
 
 
