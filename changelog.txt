@@ -47,6 +47,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   exception leaves them untouched. The RNO-G station / channel parameters are stored by default.
   `eventReader` reads `.nur` files with a FutureWarning via `eventReaderNur` (the previous `eventReader`).
   NuRadioMC writes its event output (`outputfilenameNuRadioReco`) as parquet; `write_detector` is deprecated and ignored.
+  Parameter enums defined outside `framework.parameters` are written via `station_enums` / `channel_enums` and read
+  back with `eventReader.begin(..., enums=[...])` (without them, their parameters are skipped with a warning).
 - `utilities.analysis_reader.AnalysisReader` reads the parquet event files with polars for analyses (stations and runs
   selected by filters on the columns, tables of station rows joined with the event rows; `eventReader.get_header`
   returns them). Needs polars >= 2.0 (`pip install -e .[analysis]`). Command line tool `nuradio-analyse`: `columns`,
