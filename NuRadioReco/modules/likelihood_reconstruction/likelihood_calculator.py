@@ -21,12 +21,12 @@ class LikelihoodCalculator:
 
     Parameters
     ----------
-        n_antennas : int
-            Number of antennas
+        n_channels : int
+            Number of channels
         n_samples : int
             Number of samples in each trace
         sampling_rate : float
-            The sampling rate of the antennas
+            The sampling rate of the channels
         matrix_inversion_method : str, optional
             If the covariance matrix is not full rank, the inverse, which is used to calculate the multivariate normal,
             does not exist. This is the case if any frequency amplitudes in the spectra are zero, which corresponds to
@@ -72,7 +72,7 @@ class LikelihoodCalculator:
     """
     def __init__(
             self,
-            n_antennas,
+            n_channels,
             n_samples,
             sampling_rate,
             matrix_inversion_method = "pseudo_inv",
@@ -80,7 +80,7 @@ class LikelihoodCalculator:
             increase_cov_diagonal = 0,
             ignore_llh_normalization = True
             ):
-        self.n_antennas = n_antennas
+        self.n_channels = n_channels
         self.n_samples = n_samples
         self.sampling_rate = sampling_rate
         self.matrix_inversion_method = matrix_inversion_method
@@ -97,7 +97,7 @@ class LikelihoodCalculator:
         self.t_array = np.arange(n_samples) * 1.0 / sampling_rate
         self.data_saved = None
 
-        logger.info("LikelihoodCalculator initialized with {} antennas, {} samples, and {} Hz sampling rate".format(n_antennas, n_samples, sampling_rate))
+        logger.info("LikelihoodCalculator initialized with {} channels, {} samples, and {} Hz sampling rate".format(n_channels, n_samples, sampling_rate))
         logger.info("To set the covariance matrices/spectra for the likelihood calculation run either initialize_with_spectra() or initialize_with_data()")
 
     def initialize_with_spectra(self, spectra, Vrms=None):
@@ -107,33 +107,34 @@ class LikelihoodCalculator:
         Parameters
         ----------
             spectra : numpy.ndarray
-                Array containing spectra with dimensions [n_antennas,n_frequencies] or [n_frequencies]. For the latter case, all antennas
+                Array containing spectra with dimensions [n_channels,n_frequencies] or [n_frequencies]. For the latter case, all channels
                 are assumed to have the same spectrum. The spectra are defined as the square root of the mean of the Fourier transforms of
                 the noise traces absolute squared, np.sqrt(np.mean(abs(fft(traces))**2)), using the NuRadioReco fft module. Ignoring the
                 normalization, this is equavalent to the filter that a trace with white noise has been filtered with, i.e, this method
                 can be called with spectra=noise_filter and Vrms=noise_amplitude.
             Vrms : numpy.ndarray, optional
-                List of Vrms values for each antenna. If provided, the spectra will be normalized to these values. Otherwise
-                the normalization of the spectra is used. Default value is None. If only one value is given, all antennas
+                List of Vrms values for each channel. If provided, the spectra will be normalized to these values. Otherwise
+                the normalization of the spectra is used. Default value is None. If only one value is given, all channels
                 are assumed to have the same Vrms.
         """
         assert spectra.dtype != complex, "Provided spectra are complex. Please provide the magnitude of the spectra/filter(s) instead."
         assert np.atleast_2d(spectra).shape[1] == self.n_frequencies, "The shape of the provided spectra does not match the number of samples per trace"
         if len(spectra.shape) == 1:
-            spectra = np.tile(spectra,[self.n_antennas, 1])
+            spectra = np.tile(spectra,[self.n_channels, 1])
         if Vrms is not None and len(np.atleast_1d(Vrms)) == 1:
-            Vrms = np.tile(Vrms, self.n_antennas)
+            Vrms = np.tile(Vrms, self.n_channels)
         self.Vrms = Vrms
 
         # Scale spectra to Vrms if provided:
+        spectra_normalized = spectra.copy()
         if Vrms is not None:
-            for i_ant in range(self.n_antennas):
-                spectrum_power = np.sum(spectra[i_ant]**2) * (self.frequencies[1] - self.frequencies[0])
-                time_domain_power = Vrms[i_ant]**2 * self.n_samples * 1/self.sampling_rate
-                spectra[i_ant, :] = spectra[i_ant, :] / np.sqrt(spectrum_power) * np.sqrt(time_domain_power)
+            for i_ch in range(self.n_channels):
+                spectrum_power = np.sum(spectra[i_ch]**2) * (self.frequencies[1] - self.frequencies[0])
+                time_domain_power = Vrms[i_ch]**2 * self.n_samples * 1/self.sampling_rate
+                spectra_normalized[i_ch, :] = spectra[i_ch, :] / np.sqrt(spectrum_power) * np.sqrt(time_domain_power)
 
-        covariance_matrices, covariance_matrices_inverse = self._calculate_covariance_matrices_from_spectra(abs(spectra))
-        self._set_covariance_matrices(covariance_matrices, spectra, cov_inv=covariance_matrices_inverse)
+        covariance_matrices, covariance_matrices_inverse = self._calculate_covariance_matrices_from_spectra(abs(spectra_normalized))
+        self._set_covariance_matrices(covariance_matrices, spectra_normalized, cov_inv=covariance_matrices_inverse)
 
     def initialize_with_data(self, data, method="using_spectra"):
         """
@@ -142,13 +143,13 @@ class LikelihoodCalculator:
         Parameters
         ----------
             data : numpy.ndarray
-                Array containing traces with noise with dimensions [n_datasets,n_antennas,n_samples] or [n_datasets,n_samples] for one antenna
+                Array containing traces with noise with dimensions [n_datasets,n_channels,n_samples] or [n_datasets,n_samples] for one channel
             method : str, optional
                 Method to calculate the covariance matrices. If set to "using_spectra", the spectra are calculated
                 from the data and the covariance matrices are calculated from the spectra. If set to "autocorrelation",
                 the covariance matrices are calculated directly from the data using numpy.cov()
         """
-        if self.n_antennas == 1 and len(data.shape) == 2:
+        if self.n_channels == 1 and len(data.shape) == 2:
             data = data[:,np.newaxis,:]
 
         if method == "using_spectra":
@@ -169,9 +170,9 @@ class LikelihoodCalculator:
         Parameters
         ----------
             cov : numpy.ndarray
-                Covariance matrices for all antennas. Has dimensions [n_antennas,n_samples,n_samples]
+                Covariance matrices for all channels. Has dimensions [n_channels,n_samples,n_samples]
             spectra : numpy.ndarray
-                Array containing spectra with dimensions [n_antennas,n_frequencies] or [n_frequencies]. For the latter case, all antennas
+                Array containing spectra with dimensions [n_channels,n_frequencies] or [n_frequencies]. For the latter case, all channels
                 are assumed to have the same spectrum.
         """
 
@@ -181,32 +182,32 @@ class LikelihoodCalculator:
         if cov_inv is not None:
             self.cov_inv = cov_inv
         elif cov_inv is None:
-            self.cov_inv = np.zeros([self.n_antennas, self.n_samples, self.n_samples])
-            for i_ant in range(self.n_antennas):
+            self.cov_inv = np.zeros([self.n_channels, self.n_samples, self.n_samples])
+            for i_ch in range(self.n_channels):
                 if self.matrix_inversion_method == "pseudo_inv":
-                    estimated_eigenvalues = spectra[i_ant, :]**2 / (2 * self.n_samples * (1/self.sampling_rate)**2)
-                    self.cov_inv[i_ant, :, :] = scp.linalg.pinvh(cov[i_ant, :, :], atol = np.max(estimated_eigenvalues) * self.threshold_amplitude**2)
+                    estimated_eigenvalues = spectra[i_ch, :]**2 / (2 * self.n_samples * (1/self.sampling_rate)**2)
+                    self.cov_inv[i_ch, :, :] = scp.linalg.pinvh(cov[i_ch, :, :], atol = np.max(estimated_eigenvalues) * self.threshold_amplitude**2)
                 elif self.matrix_inversion_method == "regular_inv":
-                    self.cov_inv[i_ant, :, :] = np.linalg.inv(cov[i_ant, :, :] + np.diag(np.ones(self.n_samples) * cov[i_ant, 0, 0] * self.increase_cov_diagonal))
+                    self.cov_inv[i_ch, :, :] = np.linalg.inv(cov[i_ch, :, :] + np.diag(np.ones(self.n_samples) * cov[i_ch, 0, 0] * self.increase_cov_diagonal))
                 else:
                     raise Exception('matrix_inversion_method not recognized. Choose "pseudo_inv" or "regular_inv"')
 
         # Calculate log-determinant of covariance matrix:
         if not self.ignore_llh_normalization:
-            self.cov_log_det = np.zeros(self.n_antennas)
-            for i_ant in range(self.n_antennas):
+            self.cov_log_det = np.zeros(self.n_channels)
+            for i_ch in range(self.n_channels):
                 if self.matrix_inversion_method == "pseudo_inv":
-                    eigen_values = np.linalg.eigvalsh(cov[i_ant, :, :])
-                    self.cov_log_det[i_ant] = np.sum(np.log(eigen_values[eigen_values > np.max(eigen_values) * self.threshold_amplitude**2]))
+                    eigen_values = np.linalg.eigvalsh(cov[i_ch, :, :])
+                    self.cov_log_det[i_ch] = np.sum(np.log(eigen_values[eigen_values > np.max(eigen_values) * self.threshold_amplitude**2]))
                 elif self.matrix_inversion_method == "regular_inv":
-                    self.cov_log_det[i_ant] = np.linalg.det(cov[i_ant, :, :])
+                    self.cov_log_det[i_ch] = np.linalg.det(cov[i_ch, :, :])
         else:
-            self.cov_log_det = np.ones(self.n_antennas)
+            self.cov_log_det = np.ones(self.n_channels)
 
         # Calculate noise power spectral density from the spectra:
-        self.noise_psd = np.zeros([self.n_antennas, self.n_frequencies])
-        for i in range(self.n_antennas):
-            self.noise_psd[i,:] = 2 * spectra[i,:]**2 * (self.frequencies[1] - self.frequencies[0])
+        self.noise_psd = np.zeros([self.n_channels, self.n_frequencies])
+        for i_ch in range(self.n_channels):
+            self.noise_psd[i_ch,:] = 2 * spectra[i_ch,:]**2 * (self.frequencies[1] - self.frequencies[0])
 
         # Save spectra:
         self.spectra = spectra
@@ -214,23 +215,23 @@ class LikelihoodCalculator:
 
     def _calculate_spectra_from_data(self, data):
         """
-        Calculates the spectra for all antennas
+        Calculates the spectra for all channels
 
         Parameters
         ----------
             data : numpy.ndarray
-                Array containing data with dimensions [n_datasets,n_antennas,n_samples]
+                Array containing data with dimensions [n_datasets,n_channels,n_samples]
 
         Returns
         -------
             numpy.ndarray
-                spectra (average of Fourier transforms of events) for each antenna with dimensions [n_antennas,n_frequencies]
+                spectra (average of Fourier transforms of events) for each channel with dimensions [n_channels,n_frequencies]
         """
-        spectra = np.zeros([self.n_antennas, self.n_frequencies])
-        for i_ant in range(self.n_antennas):
-            fourier_transforms = fft.time2freq(data[:, i_ant, :], self.sampling_rate)
+        spectra = np.zeros([self.n_channels, self.n_frequencies])
+        for i_ch in range(self.n_channels):
+            fourier_transforms = fft.time2freq(data[:, i_ch, :], self.sampling_rate)
             fourier_transforms_mean = np.sqrt(np.mean(fourier_transforms.real**2 + fourier_transforms.imag**2, axis=0))
-            spectra[i_ant, :] = fourier_transforms_mean
+            spectra[i_ch, :] = fourier_transforms_mean
 
         return spectra
 
@@ -241,25 +242,25 @@ class LikelihoodCalculator:
         Parameters
         ----------
             spectra : numpy.ndarray
-                Array containing spectra with dimensions [n_antennas,n_frequencies] or [n_frequencies]. For the latter case, all antennas
+                Array containing spectra with dimensions [n_channels,n_frequencies] or [n_frequencies]. For the latter case, all channels
                 are assumed to have the same spectrum.
 
         Returns
         -------
             covariance_matrices : numpy.ndarray
-                Covariance matrices for each antenna with dimensions [n_frequencies,n_frequencies]
+                Covariance matrices for each channel with dimensions [n_frequencies,n_frequencies]
             covariance_matrices_inverse : numpy.ndarray
-                Inverse of covariance matrices for each antenna with dimensions [n_frequencies,n_frequencies]
+                Inverse of covariance matrices for each channel with dimensions [n_frequencies,n_frequencies]
         """
         # The normalization convention of the Fourier transform in NuRadioReco has to be taken into account:
         amplitudes = spectra * self.sampling_rate / np.sqrt(2) / np.sqrt(self.n_samples)
 
-        covariance_matrices = np.zeros([self.n_antennas, self.n_samples, self.n_samples])
-        covariance_matrices_inverse = np.zeros([self.n_antennas, self.n_samples, self.n_samples])
+        covariance_matrices = np.zeros([self.n_channels, self.n_samples, self.n_samples])
+        covariance_matrices_inverse = np.zeros([self.n_channels, self.n_samples, self.n_samples])
 
-        for i_ant in range(self.n_antennas):
-            active_amplitudes = amplitudes[i_ant, amplitudes[i_ant, :] > np.max(amplitudes[i_ant, :]) * self.threshold_amplitude]
-            active_frequencies = self.frequencies[amplitudes[i_ant, :]  > np.max(amplitudes[i_ant, :] * self.threshold_amplitude)]
+        for i_ch in range(self.n_channels):
+            active_amplitudes = amplitudes[i_ch, amplitudes[i_ch, :] > np.max(amplitudes[i_ch, :]) * self.threshold_amplitude]
+            active_frequencies = self.frequencies[amplitudes[i_ch, :]  > np.max(amplitudes[i_ch, :] * self.threshold_amplitude)]
 
             # Calculate first row of covariance matrix:
             covariance_one_row = np.zeros(self.n_samples)
@@ -270,31 +271,31 @@ class LikelihoodCalculator:
 
             # Construct covariances matrix and its inverse assuming they are circulant:
             for i_bin in range(self.n_samples):
-                covariance_matrices[i_ant, :, i_bin] = np.roll(covariance_one_row, i_bin)
-                covariance_matrices_inverse[i_ant, :, i_bin] = np.roll(covariance_inverse_one_row, i_bin)
+                covariance_matrices[i_ch, :, i_bin] = np.roll(covariance_one_row, i_bin)
+                covariance_matrices_inverse[i_ch, :, i_bin] = np.roll(covariance_inverse_one_row, i_bin)
 
         return covariance_matrices, covariance_matrices_inverse
 
     def _calculate_covariance_matrices_from_data(self, data):
         """
-        Calculates the covariance matrix for each antenna using numpy.cov and averages along the diagonals
+        Calculates the covariance matrix for each channel using numpy.cov and averages along the diagonals
         assuming the covariance matrix is circulant
 
         Parameters
         ----------
             data : numpy.ndarray
-                Array containing data with dimensions [n_datasets,n_antennas,n_samples]
+                Array containing data with dimensions [n_datasets,n_channels,n_samples]
 
         Returns
         -------
             numpy.ndarray
-                Covariance matrices for each antenna with dimensions [n_frequenciess,n_frequenciess]
+                Covariance matrices for each channel with dimensions [n_frequenciess,n_frequenciess]
         """
 
-        covariance_matrices = np.zeros([self.n_antennas, self.n_samples, self.n_samples])
+        covariance_matrices = np.zeros([self.n_channels, self.n_samples, self.n_samples])
 
-        for i_ant in range(self.n_antennas):
-            covariance_matrix = np.cov(data[:, i_ant, :].T)
+        for i_ch in range(self.n_channels):
+            covariance_matrix = np.cov(data[:, i_ch, :].T)
 
             # Calculate averages along diagonals:
             shifted_cov_matrix = np.zeros([self.n_samples, self.n_samples])
@@ -313,7 +314,7 @@ class LikelihoodCalculator:
             for i_bin in range(self.n_samples):
                 averaged_covariance_matrix[:, i_bin] = np.roll(covariances_avg, i_bin)
 
-            covariance_matrices[i_ant, :, :] = averaged_covariance_matrix
+            covariance_matrices[i_ch, :, :] = averaged_covariance_matrix
 
         return covariance_matrices
 
@@ -383,10 +384,10 @@ class LikelihoodCalculator:
         Parameters
         ----------
             data : numpy.ndarray
-                Array containing data with dimensions [n_datasets,n_antennas,n_samples] or [n_antennas,n_samples]. For one antenna,
+                Array containing data with dimensions [n_datasets,n_channels,n_samples] or [n_channels,n_samples]. For one channel,
                 the shapes [n_datasets,n_samples] or [n_samples] are also allowed.
             signal : numpy.ndarray, optional
-                Array containing neutrino signal of dimensions [n_antennas,n_samples].
+                Array containing neutrino signal of dimensions [n_channels,n_samples].
                 If no signal is provided, it will be set to zeros.
             frequency_domain : bool, optional
                 If True, calculate the delta log likelihood in the frequency domain, which is faster.
@@ -397,52 +398,52 @@ class LikelihoodCalculator:
                 The delta log likelihood for the data relative to the most probable noise
         """
         # Handle different shapes of data and signal:
-        if self.n_antennas == 1 and len(data.shape) == 2:
+        if self.n_channels == 1 and len(data.shape) == 2:
             data = data[:, np.newaxis, :]
-        if self.n_antennas > 1 and len(data.shape) == 2:
+        if self.n_channels > 1 and len(data.shape) == 2:
             data = data[np.newaxis, :, :]
-        if self.n_antennas == 1 and len(data.shape) == 1:
+        if self.n_channels == 1 and len(data.shape) == 1:
             data = data[np.newaxis, np.newaxis, :]
 
         if signal is None:
-            means = np.zeros([self.n_antennas, self.n_samples])
+            means = np.zeros([self.n_channels, self.n_samples])
         elif len(signal.shape) == 2:
             means = signal
-        elif self.n_antennas == 1 and len(signal.shape) == 1:
+        elif self.n_channels == 1 and len(signal.shape) == 1:
             means = signal[np.newaxis,:]
 
         n_datasets = len(data)
 
         LLH_best = 0
-        for i_ant in range(self.n_antennas):
+        for i_ch in range(self.n_channels):
             if not frequency_domain:
-               LLH_best += self._log_multivariate_normal(x=means[i_ant, :], mu=means[i_ant, :], cov_inv=self.cov_inv[i_ant, :, :], cov_log_det=self.cov_log_det[i_ant])
+               LLH_best += self._log_multivariate_normal(x=means[i_ch, :], mu=means[i_ch, :], cov_inv=self.cov_inv[i_ch, :, :], cov_log_det=self.cov_log_det[i_ch])
             elif frequency_domain:
-                LLH_best += self._log_multivariate_normal_freq(x_minus_mu_fft=np.zeros(self.n_frequencies), noise_psd=self.noise_psd[i_ant])
+                LLH_best += self._log_multivariate_normal_freq(x_minus_mu_fft=np.zeros(self.n_frequencies), noise_psd=self.noise_psd[i_ch])
 
         LLH_array = np.zeros(n_datasets)
 
         for i_data in range(n_datasets):
-            # Sum over likelihood for all antennas:
+            # Sum over likelihood for all channels:
             LLH = 0
-            for i_antenna in range(self.n_antennas):
+            for i_channel in range(self.n_channels):
                 if not frequency_domain:
-                    LLH += self._log_multivariate_normal(x=data[i_data, i_antenna, :], mu=means[i_antenna, :], cov_inv=self.cov_inv[i_antenna, :, :], cov_log_det=self.cov_log_det[i_antenna])
+                    LLH += self._log_multivariate_normal(x=data[i_data, i_channel, :], mu=means[i_channel, :], cov_inv=self.cov_inv[i_channel, :, :], cov_log_det=self.cov_log_det[i_channel])
                 else:
-                    x_minus_mu_fft = fft.time2freq(data[i_data, i_antenna, :] - means[i_antenna, :], self.sampling_rate)
-                    LLH += self._log_multivariate_normal_freq(x_minus_mu_fft=x_minus_mu_fft, noise_psd=self.noise_psd[i_antenna])
+                    x_minus_mu_fft = fft.time2freq(data[i_data, i_channel, :] - means[i_channel, :], self.sampling_rate)
+                    LLH += self._log_multivariate_normal_freq(x_minus_mu_fft=x_minus_mu_fft, noise_psd=self.noise_psd[i_channel])
             LLH_array[i_data] = LLH
 
         # Print warning if the data contains frequencies not present in the assumed noise spectrum:
         if not (data == self.data_saved).all():
             self.data_saved = np.copy(data)
             for i_data in range(n_datasets):
-                for i_ant in range(self.n_antennas):
-                    if any(np.abs(fft.time2freq(data[i_data, i_ant, :], self.sampling_rate))[self.spectra[i_ant, :] > np.max(self.spectra[i_ant, :]) * self.threshold_amplitude] / self.spectra[i_ant, :][self.spectra[i_ant, :] > np.max(self.spectra[i_ant, :]) * self.threshold_amplitude] > 100):
+                for i_ch in range(self.n_channels):
+                    if any(np.abs(fft.time2freq(data[i_data, i_ch, :], self.sampling_rate))[self.spectra[i_ch, :] > np.max(self.spectra[i_ch, :]) * self.threshold_amplitude] / self.spectra[i_ch, :][self.spectra[i_ch, :] > np.max(self.spectra[i_ch, :]) * self.threshold_amplitude] > 100):
                         msg = (f"Warning: The ratio of the Fourier transform of the data and the"
                                f"spectra of the noise is larger than 100. This indicates that"
                                f"the likelihood calculator is initialized with a wrong spectrum. "
-                               f"Max ratio: {np.max(np.abs(fft.time2freq(data[i_data, i_ant,:], self.sampling_rate))[self.spectra[i_ant, :] > np.max(self.spectra[i_ant,:]) * self.threshold_amplitude] / self.spectra[i_ant, :][self.spectra[i_ant, :] > np.max(self.spectra[i_ant, :]) * self.threshold_amplitude])}")
+                               f"Max ratio: {np.max(np.abs(fft.time2freq(data[i_data, i_ch,:], self.sampling_rate))[self.spectra[i_ch, :] > np.max(self.spectra[i_ch,:]) * self.threshold_amplitude] / self.spectra[i_ch, :][self.spectra[i_ch, :] > np.max(self.spectra[i_ch, :]) * self.threshold_amplitude])}")
                         logger.warning(msg)
 
         return np.squeeze(LLH_array - LLH_best)
@@ -454,9 +455,9 @@ class LikelihoodCalculator:
         Parameters
         ----------
             data : numpy.ndarray
-                Array containing data with dimensions [n_datasets,n_antennas,n_samples] or [n_antennas,n_samples]
+                Array containing data with dimensions [n_datasets,n_channels,n_samples] or [n_channels,n_samples]
             signal : numpy.ndarray, optional
-                Array containing neutrino signal signal of dimensions [n_antennas,n_samples].
+                Array containing neutrino signal signal of dimensions [n_channels,n_samples].
                 If no signal is provided, it will be set to zeros.
             frequency_domain : bool, optional
                 If True, calculate the delta log likelihood in the frequency domain, which is faster.
@@ -471,7 +472,7 @@ class LikelihoodCalculator:
     def calculate_minus_two_delta_llh_station(self, station, sim_station, time_grid=None, use_channels=None, frequency_domain=False, plot=True, return_traces=False):
         """
         Calculates the minus two delta log likelihood with a NuRadioReco station containing the data channels, i.e., with noise, and a sim station that contains the noiseless traces.
-        This function should correctly loop over the antennas and add together different ray-tracing solutions in the readout window of the data with the desired time offset between the
+        This function should correctly loop over the channels and add together different ray-tracing solutions in the readout window of the data with the desired time offset between the
         sim noiseless traces and data. By providing a time_grid, the likelihood can be calculated for different time offsets between the data and the signal.
 
         Parameters
@@ -479,13 +480,13 @@ class LikelihoodCalculator:
             station : NuRadioReco.framework.base_station.Station
                 Station containing the data channels
             sim_station : NuRadioReco.framework.base_station.Station
-                sim station containing channels for the signal for all antennas and all ray-tracing solutions.
+                sim station containing channels for the signal for all channels and all ray-tracing solutions.
             use_channels : list
                 List of channel ids of station to use in the calculation
             time_grid : numpy.ndarray
                 Array (or single number) containing time offsets between the data and the signal to calculate the likelihood for. The time offset is
-                the time between the start of the data channel of the first antenna and the start of the signal/sim channel (first solution) of the
-                first antenna. If the time_grid is not provided, the function will calculate the likelihood for a coarse time grid and then refine the
+                the time between the start of the data channel of the first channel and the start of the signal/sim channel (first solution) of the
+                first channel. If the time_grid is not provided, the function will calculate the likelihood for a coarse time grid and then refine the
                 time grid around the best time offset.
             frequency_domain : bool, optional
                 If True, calculate the delta log likelihood in the frequency domain, which is faster.
@@ -507,10 +508,12 @@ class LikelihoodCalculator:
             numpy.ndarray, optional
                 Array containing the signal traces for the best time offset. Only returned if return_traces is True.
         """
-
-        if use_channels is None:
+        if use_channels is not None:
+            if not all([channel_id in station.get_channel_ids() for channel_id in use_channels]):
+                raise ValueError(f"Some channel ids in `use_channels` ({use_channels}) are not present in the station ({station.get_channel_ids()}).")
+        else:
             use_channels = station.get_channel_ids()
-        assert len(use_channels) == self.n_antennas, f"Number of channels to use ({len(use_channels)}) does not match the number of antennas ({self.n_antennas}) in the likelihood calculator"
+        assert len(use_channels) == self.n_channels, f"Number of channels to use ({len(use_channels)}) does not match the number of channels ({self.n_channels}) in the likelihood calculator"
 
         if time_grid is None:
             data_times = list(station.iter_channels())[0].get_times()
@@ -521,30 +524,26 @@ class LikelihoodCalculator:
             llh_best, t_best, LLH_array = self.calculate_minus_two_delta_llh_station(station, sim_station, time_grid=time_grid_coarse, use_channels = use_channels, frequency_domain=frequency_domain, plot=plot, return_traces=False)
             time_grid = np.linspace(t_best - 2 * 1/self.sampling_rate, t_best + 2 * 1/self.sampling_rate, 100)
 
-        data_array = np.zeros([self.n_antennas, self.n_samples])
+        data_array = np.zeros([self.n_channels, self.n_samples])
 
-        # We use the time difference between the start of the data and first solution in the first antenna as a reference
+        # We use the time difference between the start of the data and first solution in the first channel as a reference
         t_0_data = station.get_channel(use_channels[0]).get_trace_start_time()
         t_0_sim = list(sim_station.iter_channels())[0].get_trace_start_time() # There is probably a better way to do this
 
         reference_time_offset = t_0_sim - t_0_data
 
-        trace_start_times = np.zeros(self.n_antennas)
-        n_skipped = 0
-        for i_ant, channel in enumerate(station.iter_channels()):
-            if not channel.get_id() in use_channels:
-                n_skipped += 1
-                continue
-            assert channel.get_number_of_samples() == self.n_samples, f"Number of samples in data channel {i_ant} ({channel.get_number_of_samples()}) does not match the number of samples in the likelihood calculator ({self.n_samples})"
-            data_array[i_ant-n_skipped, :] = channel.get_trace()
-            trace_start_times[i_ant-n_skipped]  = channel.get_trace_start_time()
+        trace_start_times = np.zeros(self.n_channels)
+        for i_ch, channel in enumerate(station.iter_channels(use_channels)):
+            assert channel.get_number_of_samples() == self.n_samples, f"Number of samples in data channel {i_ch} ({channel.get_number_of_samples()}) does not match the number of samples in the likelihood calculator ({self.n_samples})"
+            data_array[i_ch, :] = channel.get_trace()
+            trace_start_times[i_ch]  = channel.get_trace_start_time()
 
         # Loop over the times in the time_grid:
         LLH_array = np.zeros(len(np.atleast_1d(time_grid)))
-        signal_arrays = np.zeros([len(time_grid), self.n_antennas, self.n_samples])
+        signal_arrays = np.zeros([len(time_grid), self.n_channels, self.n_samples])
         for i_time, time_offset in enumerate(np.atleast_1d(time_grid)):
 
-            for i_ant, channel_id in enumerate(use_channels):
+            for i_ch, channel_id in enumerate(use_channels):
 
                 # Make empty channel:
                 signal_readout_channel = NuRadioReco.framework.channel.Channel(1)
@@ -552,13 +551,13 @@ class LikelihoodCalculator:
 
                 # Set trace start time of the readout window so it keeps track of the relative readout times
                 # of the data windows, but moved to where the signal is located:
-                signal_readout_channel.set_trace_start_time(trace_start_times[i_ant] + reference_time_offset - time_offset) # a positive time_offset moves the signal to the right relative to the data
+                signal_readout_channel.set_trace_start_time(trace_start_times[i_ch] + reference_time_offset - time_offset) # a positive time_offset moves the signal to the right relative to the data
 
                 # Now add the simulation to the readout window:
                 for i_channel, sim_channel in enumerate(sim_station.get_channels_by_channel_id(channel_id)):
                     signal_readout_channel.add_to_trace(sim_channel)
 
-                signal_arrays[i_time, i_ant, :] = signal_readout_channel.get_trace()
+                signal_arrays[i_time, i_ch, :] = signal_readout_channel.get_trace()
 
             LLH_array[i_time] = self.calculate_minus_two_delta_llh(data_array, signal_arrays[i_time, :, :], frequency_domain=frequency_domain)
 
@@ -574,31 +573,31 @@ class LikelihoodCalculator:
             plt.show()
             plt.close()
 
-            fig, ax = plt.subplots(self.n_antennas, figsize=[10, 2*self.n_antennas])
-            for i_ant in range(self.n_antennas):
-                ax[i_ant].plot(list(station.iter_channels())[0].get_times(), data_array[i_ant,:], "k-", label="Data")
-                ax[i_ant].plot(list(station.iter_channels())[0].get_times(), signal_arrays[np.argmin(LLH_array),i_ant,:], "b--", label="Signal (best time offset)")
-                ax[i_ant].set_xlabel("Time [ns]")
-                ax[i_ant].set_ylabel("Voltage [V]")
-                ax[i_ant].legend()
-                if i_ant == 0:
-                    ax[i_ant].set_title(f"Best time offset: {time_grid[np.argmin(LLH_array)]} ns")
+            fig, ax = plt.subplots(self.n_channels, figsize=[10, 2*self.n_channels])
+            for i_ch in range(self.n_channels):
+                ax[i_ch].plot(list(station.iter_channels())[0].get_times(), data_array[i_ch,:], "k-", label="Data")
+                ax[i_ch].plot(list(station.iter_channels())[0].get_times(), signal_arrays[np.argmin(LLH_array),i_ch,:], "b--", label="Signal (best time offset)")
+                ax[i_ch].set_xlabel("Time [ns]")
+                ax[i_ch].set_ylabel("Voltage [V]")
+                ax[i_ch].legend()
+                if i_ch == 0:
+                    ax[i_ch].set_title(f"Best time offset: {time_grid[np.argmin(LLH_array)]} ns")
             fig.tight_layout()
             plt.show()
             plt.close()
 
-            fig, ax = plt.subplots(self.n_antennas, figsize=[10, 2*self.n_antennas])
-            for i_ant in range(self.n_antennas):
-                data_fft = fft.time2freq(data_array[i_ant,:], self.sampling_rate)
-                signal_fft = fft.time2freq(signal_arrays[np.argmin(LLH_array),i_ant,:], self.sampling_rate)
-                ax[i_ant].plot(self.frequencies, abs(data_fft[:]), "k-", label="Data FFT")
-                ax[i_ant].plot(self.frequencies, abs(signal_fft[:]), "b-", label="Signal FFT")
-                ax[i_ant].plot(self.frequencies, abs(self.spectra[i_ant,:]), "r-", label="Assumed noise spectrum")
-                if i_ant == self.n_antennas - 1: ax[i_ant].set_xlabel("Frequency [Hz]")
-                ax[i_ant].set_ylabel("Amplitude [V/GHz]")
-                if i_ant == 0:
-                    ax[i_ant].legend()
-                ax[i_ant].set_title(f"Antenna {i_ant}")
+            fig, ax = plt.subplots(self.n_channels, figsize=[10, 2*self.n_channels])
+            for i_ch in range(self.n_channels):
+                data_fft = fft.time2freq(data_array[i_ch,:], self.sampling_rate)
+                signal_fft = fft.time2freq(signal_arrays[np.argmin(LLH_array),i_ch,:], self.sampling_rate)
+                ax[i_ch].plot(self.frequencies, abs(data_fft[:]), "k-", label="Data FFT")
+                ax[i_ch].plot(self.frequencies, abs(signal_fft[:]), "b-", label="Signal FFT")
+                ax[i_ch].plot(self.frequencies, abs(self.spectra[i_ch,:]), "r-", label="Assumed noise spectrum")
+                if i_ch == self.n_channels - 1: ax[i_ch].set_xlabel("Frequency [Hz]")
+                ax[i_ch].set_ylabel("Amplitude [V/GHz]")
+                if i_ch == 0:
+                    ax[i_ch].legend()
+                ax[i_ch].set_title(f"Channel {i_ch}")
             fig.tight_layout()
             plt.savefig("debug_llh_spectra.png")
             plt.show()
@@ -621,9 +620,9 @@ class LikelihoodCalculator:
         Parameters
         ----------
             data_to_fit : numpy.ndarray
-                Array containing one dataset with dimensions [n_antennas,n_samples]
+                Array containing one dataset with dimensions [n_channels,n_samples]
             signal_function : function
-                Function which takes a vector containing parameters as input and returns a signal array with dimensions [n_antennas,n_samples].
+                Function which takes a vector containing parameters as input and returns a signal array with dimensions [n_channels,n_samples].
             frequency_domain : bool, optional
                 If True, calculate the delta log likelihood in the frequency domain, which is faster.
 
@@ -659,22 +658,22 @@ class LikelihoodCalculator:
         n_frequencies_new = len(self.frequencies)
         self.n_frequencies = n_frequencies_new
 
-        covariance_matrices = np.zeros([self.n_antennas, n_samples_new, n_samples_new])
-        spectra = np.zeros([self.n_antennas, n_samples_new])
+        covariance_matrices = np.zeros([self.n_channels, n_samples_new, n_samples_new])
+        spectra = np.zeros([self.n_channels, n_samples_new])
 
-        for i_ant in range(self.n_antennas):
-            cov_one_row = self.cov[i_ant, 0, :]
+        for i_ch in range(self.n_channels):
+            cov_one_row = self.cov[i_ch, 0, :]
 
             # Resample covariance matrix and spectra:
             cov_one_row, t_array = scp.signal.resample(cov_one_row, n_samples_new, t=self.t_array)
-            spectra[i_ant] = scp.signal.resample(self.spectra[i_ant], n_frequencies_new)
+            spectra[i_ch] = scp.signal.resample(self.spectra[i_ch], n_frequencies_new)
 
             # Construct covariance matrix:
             covariance_matrix = np.zeros([n_samples_new, n_samples_new])
             for i_bin in range(n_samples_new):
                 covariance_matrix[:, i_bin] = np.roll(cov_one_row, i_bin)
 
-            covariance_matrices[i_ant, :, :] = covariance_matrix
+            covariance_matrices[i_ch, :, :] = covariance_matrix
 
         self._set_covariance_matrices(covariance_matrices, spectra)
 
@@ -685,7 +684,7 @@ class LikelihoodCalculator:
         Parameters
         ----------
             signal_function : function
-                Function that takes a list of parameter values as input and returns a neutrino signal with dimensions [n_antennas,n_samples]
+                Function that takes a list of parameter values as input and returns a neutrino signal with dimensions [n_channels,n_samples]
             parameters_x0 : list
                 Parameter values for which to calculate the Fisher information matrix
             dx : list
@@ -693,8 +692,8 @@ class LikelihoodCalculator:
             frequency_domain : bool, optional
                 If True, calculate the Fisher information matrix in the frequency domain.
             ignore_parameters : list, optional
-                List of parameters indicies of signal_function to ignore when calculating the Fisher information matrix, e.g. [2, 5]. The method then
-                returns a lower dimensional (len(parameters_x0) - len(ignore_parameters)) Fisher information matrix.
+                List of parameter indices of signal_function to ignore when calculating the Fisher information matrix, e.g. [2, 5].
+                The corresponding rows and columns in the returned matrix are zero.
 
         Returns
         -------
@@ -702,59 +701,66 @@ class LikelihoodCalculator:
                 Fisher information matrix for the parameters given the noise spectra
 
         """
-        n_parameters = len(parameters_x0) - len(ignore_parameters)
+        n_parameters = len(parameters_x0)
 
         # Calculate derivatives:
-        derivatives = np.zeros([n_parameters, self.n_antennas, self.n_samples])
-        derivatives_fft = np.zeros([n_parameters, self.n_antennas, self.n_frequencies], dtype=complex)
+        derivatives = np.zeros([n_parameters, self.n_channels, self.n_samples])
+        derivatives_fft = np.zeros([n_parameters, self.n_channels, self.n_frequencies], dtype=complex)
         signal_0 = signal_function(parameters_x0)
-        i_skipped = 0
         for i_param in range(n_parameters):
             if i_param in ignore_parameters:
-                i_skipped += 1
+                continue
             paramters_x1 = np.copy(parameters_x0)
-            paramters_x1[i_param + i_skipped] = parameters_x0[i_param + i_skipped] + dx[i_param + i_skipped]
-            derivatives[i_param, :, :] = (signal_function(paramters_x1) - signal_0) / dx[i_param + i_skipped]
+            paramters_x1[i_param] = (
+                parameters_x0[i_param] + dx[i_param]
+            )
+            derivatives[i_param, :, :] = (
+                signal_function(paramters_x1) - signal_0
+            ) / dx[i_param]
             if frequency_domain:
                 derivatives_fft[i_param, :, :] = fft.time2freq(derivatives[i_param, :, :], self.sampling_rate)
 
         # Calculate Fisher information matrix
         fisher_information_matrix = np.zeros([n_parameters, n_parameters])
         for i_param in range(n_parameters):
+            if i_param in ignore_parameters:
+                continue
             for j_param in range(n_parameters):
-                for i_ant in range(self.n_antennas):
+                if j_param in ignore_parameters:
+                    continue
+                for i_ch in range(self.n_channels):
                     if not frequency_domain:
-                        fisher_information_matrix[i_param, j_param] += np.matmul(derivatives[i_param, i_ant, :], np.matmul(self.cov_inv[i_ant, :, :], derivatives[j_param, i_ant, :]))
+                        fisher_information_matrix[i_param, j_param] += np.matmul(derivatives[i_param, i_ch, :], np.matmul(self.cov_inv[i_ch, :, :], derivatives[j_param, i_ch, :]))
                     elif frequency_domain:
-                        integrand = np.real(derivatives_fft[i_param, i_ant, :] * derivatives_fft[j_param, i_ant, :].conj()) / self.noise_psd[i_ant, :]
-                        fisher_information_matrix[i_param, j_param] += 4 * np.sum(integrand[self.noise_psd[i_ant, :] > np.max(self.noise_psd[i_ant, :] * self.threshold_amplitude ** 2)]) * (self.frequencies[1] - self.frequencies[0])
+                        integrand = np.real(derivatives_fft[i_param, i_ch, :] * derivatives_fft[j_param, i_ch, :].conj()) / self.noise_psd[i_ch, :]
+                        fisher_information_matrix[i_param, j_param] += 4 * np.sum(integrand[self.noise_psd[i_ch, :] > np.max(self.noise_psd[i_ch, :] * self.threshold_amplitude ** 2)]) * (self.frequencies[1] - self.frequencies[0])
 
 
         if plot:
             # Plot derivatives:
-            fig, ax = plt.subplots(n_parameters, self.n_antennas, figsize=(30, 30))
+            fig, ax = plt.subplots(n_parameters, self.n_channels, figsize=(30, 30))
             for i_par in range(n_parameters):
-                for i_ant in range(self.n_antennas):
-                    ax[i_par, i_ant].plot(np.arange(self.n_samples) / self.sampling_rate, np.real(derivatives[i_par, i_ant, :]), label="Re")
-                    ax[i_par, i_ant].plot(np.arange(self.n_samples) / self.sampling_rate, np.imag(derivatives[i_par, i_ant, :]), label="Im")
-                    ax[i_par, i_ant].set_title("Parameter %d, Antenna %d" % (i_par, i_ant))
-                    ax[i_par, i_ant].legend()
-                    ax[i_par, i_ant].set_xlabel("Time [ns]")
-                    ax[i_par, i_ant].set_ylabel("Voltage [V]")
+                for i_ch in range(self.n_channels):
+                    ax[i_par, i_ch].plot(np.arange(self.n_samples) / self.sampling_rate, np.real(derivatives[i_par, i_ch, :]), label="Re")
+                    ax[i_par, i_ch].plot(np.arange(self.n_samples) / self.sampling_rate, np.imag(derivatives[i_par, i_ch, :]), label="Im")
+                    ax[i_par, i_ch].set_title("Parameter %d, Channel %d" % (i_par, i_ch))
+                    ax[i_par, i_ch].legend()
+                    ax[i_par, i_ch].set_xlabel("Time [ns]")
+                    ax[i_par, i_ch].set_ylabel("Voltage [V]")
             fig.tight_layout()
             plt.savefig("derivatives_nm.pdf")
             plt.close()
 
             # Plot FFT of derivatives:
-            fig, ax = plt.subplots(n_parameters, self.n_antennas, figsize=(30, 30))
+            fig, ax = plt.subplots(n_parameters, self.n_channels, figsize=(30, 30))
             for i_par in range(n_parameters):
-                for i_ant in range(self.n_antennas):
-                    ax[i_par, i_ant].plot(self.frequencies, np.real(derivatives_fft[i_par, i_ant, :]), label="Re")
-                    ax[i_par, i_ant].plot(self.frequencies, np.imag(derivatives_fft[i_par, i_ant, :]), label="Im")
-                    ax[i_par, i_ant].set_title("Parameter %d, Antenna %d" % (i_par, i_ant))
-                    ax[i_par, i_ant].legend()
-                    ax[i_par, i_ant].set_xlabel("Frequency [Hz]")
-                    ax[i_par, i_ant].set_ylabel("Voltage [V]")
+                for i_ch in range(self.n_channels):
+                    ax[i_par, i_ch].plot(self.frequencies, np.real(derivatives_fft[i_par, i_ch, :]), label="Re")
+                    ax[i_par, i_ch].plot(self.frequencies, np.imag(derivatives_fft[i_par, i_ch, :]), label="Im")
+                    ax[i_par, i_ch].set_title("Parameter %d, Channel %d" % (i_par, i_ch))
+                    ax[i_par, i_ch].legend()
+                    ax[i_par, i_ch].set_xlabel("Frequency [Hz]")
+                    ax[i_par, i_ch].set_ylabel("Voltage [V]")
             fig.tight_layout()
             plt.savefig("derivatives_fft_nm.pdf")
             plt.close()
@@ -766,9 +772,32 @@ class LikelihoodCalculator:
         Get number of degrees of freedom based on the noise spectra and threshold amplitude.
         """
         dof = 0
-        for i_ant in range(self.n_antennas):
-            dof += 2 * sum(self.spectra[i_ant] > np.max(self.spectra[i_ant, :]) * self.threshold_amplitude)
+        for i_ch in range(self.n_channels):
+            dof += 2 * sum(self.spectra[i_ch] > np.max(self.spectra[i_ch, :]) * self.threshold_amplitude)
         return dof
+
+    def calculate_goodness_of_fit(self, minus_two_delta_llh_fit, n_fitted_parameters):
+        """
+        Get goodness of fit p-value based on the minus two delta log likelihood of a fitted signal
+        and the degrees of freedom. For a successful fit, the p-value should be a random uniformly
+        distributed number between 0 and 1.
+
+        Parameters
+        ----------
+            minus_two_delta_llh_fit : float
+                Minus two delta log likelihood of a fitted signal relative to the most probable
+                noise (calculated with calculate_minus_two_delta_llh(data, signal=signal_fit)) 
+            n_fitted_parameters : int
+                Number of fitted parameters in the signal fit
+
+        Returns
+        -------
+            float
+                Goodness of fit p-value based on the chi2 distribution with dof equal to the degrees
+                of freedom of the covariance matrices minus the number of fitted parameters.
+        """
+        n_dof_fit = self.get_dof() - n_fitted_parameters
+        return 1 - scp.stats.chi2.cdf(minus_two_delta_llh_fit, n_dof_fit)
 
     ### Plotting: ###
 
