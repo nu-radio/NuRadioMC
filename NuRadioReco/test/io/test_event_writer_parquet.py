@@ -25,10 +25,12 @@ from NuRadioReco.framework.parameters import electricFieldParameters as efp
 from NuRadioReco.framework.parameters import eventParameters as evp
 from NuRadioReco.framework.parameters import generatorAttributes as genattrs
 from NuRadioReco.framework.parameters import stationParameters as stnp
+from NuRadioReco.framework.parameters import TypedEnum
 from NuRadioReco.modules.base import module
 from NuRadioReco.modules.io.eventReader import eventReader
-from NuRadioReco.modules.io.eventWriter import eventWriter
+from NuRadioReco.modules.io.eventWriter import DEFAULT_CHANNEL_ENUMS, eventWriter
 from NuRadioReco.utilities import units
+from NuRadioReco.utilities.analysis_reader import AnalysisReader
 from NuRadioReco.utilities.parquet_utilities import _file_order, find_files
 
 
@@ -806,6 +808,77 @@ def test_stale_files_without_overwrite(tmp_path):
         "out_part03.parquet",
         "out_part03_event.parquet",
     ]
+
+
+class adcTestParameters(TypedEnum):
+    """A parameter enum defined outside `NuRadioReco.framework.parameters` (as e.g. in deepcr)."""
+
+    min_adc = 1, int
+    max_adc = 2, int
+    pedestal = 3, float
+
+
+def _write_custom_enum(path):
+    evt, station = _make_event(1, 1)
+
+    for channel in station.iter_channels():
+        channel.add_parameter_type(adcTestParameters)
+        channel[adcTestParameters.min_adc] = -10 * channel.get_id()
+        channel[adcTestParameters.max_adc] = 10 * channel.get_id()
+        channel[adcTestParameters.pedestal] = None  # stored in channel.none_parameters
+    station.get_channel(2).set_parameter_covariance(adcTestParameters.min_adc, adcTestParameters.max_adc, 4.0)
+
+    writer = eventWriter()
+    writer.begin(str(path), channel_enums=DEFAULT_CHANNEL_ENUMS + [adcTestParameters])
+    writer.run(evt, station)
+    writer.end()
+
+
+def test_custom_enum(tmp_path, caplog):
+    _write_custom_enum(tmp_path / "out")
+    metadata = json.loads(pq.read_schema(tmp_path / "out.parquet").metadata[b"parameter_enums"])
+    assert metadata["channel"] == ["channelParameters", "channelParametersRNOG", "adcTestParameters"]
+
+    reader = eventReader()
+    reader.begin(str(tmp_path), enums=[adcTestParameters])
+    channel = next(reader.run()).get_station(11).get_channel(2)
+    reader.end()
+    assert channel[adcTestParameters.min_adc] == -20 and channel[adcTestParameters.max_adc] == 20
+    assert channel.has_parameter(adcTestParameters.pedestal) and channel[adcTestParameters.pedestal] is None
+    assert channel.get_parameter_covariance(adcTestParameters.min_adc, adcTestParameters.max_adc) == 4.0
+    assert adcTestParameters in channel.get_parameter_types()
+
+    # Without the enum: warned (once), its parameters are skipped, the others are read
+    reader = eventReader()
+    with caplog.at_level(logging.WARNING, logger="NuRadioReco.eventReader"):
+        reader.begin(str(tmp_path))
+        channel = next(reader.run()).get_station(11).get_channel(2)
+    reader.end()
+    assert caplog.text.count("Unknown parameter enum adcTestParameters") == 1
+    assert channel[chp.noise_rms] == 0.2
+    assert adcTestParameters not in channel.get_parameter_types()
+    assert not [key for key in channel.get_parameters() if isinstance(key, adcTestParameters)]
+
+    # The AnalysisReader reads the columns without knowing the enum
+    analysis = AnalysisReader(str(tmp_path))
+    assert set(analysis.columns(parameter_classes="adcTestParameters")) == {
+        "adcTestParameters.min_adc", "adcTestParameters.max_adc"
+    }
+    assert analysis.read()["adcTestParameters.max_adc"][0].to_list() == [0, 10, 20]
+
+
+def test_custom_enum_invalid(tmp_path):
+    _write_custom_enum(tmp_path / "out")
+
+    class channelParameters(TypedEnum):  # name of a NuRadio enum
+        SNR = 1, float
+
+    with pytest.raises(ValueError, match="has the name of"):
+        eventReader().begin(str(tmp_path), enums=[channelParameters])
+    with pytest.raises(TypeError, match="TypedEnum classes"):
+        eventReader().begin(str(tmp_path), enums=[adcTestParameters.min_adc])
+
+    eventReader().begin(str(tmp_path), enums=[chp, adcTestParameters])  # passing a NuRadio enum is fine
 
 
 if __name__ == "__main__":
