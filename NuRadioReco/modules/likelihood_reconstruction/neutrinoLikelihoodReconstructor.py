@@ -263,8 +263,6 @@ class neutrinoLikelihoodReconstructor:
         else:
             use_channels = station.get_channel_ids()
 
-        reference_index = np.argmax(use_channels == reference_channel)
-
         traces = []
         trace_start_times = []
         for channel in station.iter_channels(use_channels=use_channels):
@@ -371,15 +369,18 @@ class neutrinoLikelihoodReconstructor:
         rec_vertex_theta_rel = parameters_fit[4]
         rec_vertex_phi_rel = parameters_fit[5]
         rec_vertex_xyz_rel = hp.spherical_to_cartesian(rec_vertex_theta_rel, rec_vertex_phi_rel) * rec_vertex_r_rel
-        rec_vertex_xyz = rec_vertex_xyz_rel + det.get_relative_position(station.get_id(), 0)
-        signal_model.propagator.set_start_and_end_point(rec_vertex_xyz, det.get_relative_position(station.get_id(), reference_channel))
+        rec_vertex_xyz = rec_vertex_xyz_rel + det.get_relative_position(station.get_id(), reference_channel) + det.get_absolute_position(station.get_id())
+        signal_model.propagator.set_start_and_end_point(
+            rec_vertex_xyz,
+            det.get_relative_position(station.get_id(), reference_channel) + det.get_absolute_position(station.get_id())
+        )
         signal_model.propagator.find_solutions()
         if signal_model.propagator.get_number_of_solutions() > 0:
             travel_time = signal_model.propagator.get_travel_time(0)
         else:
             logger.warning("Ray-tracer failed to find a solution for the reconstructed vertex position. Setting travel time to 0.")
             travel_time = 0
-        rec_vertex_time = parameters_fit[6] + trace_start_times[reference_index] - det.get_cable_delay(station.get_id(), reference_index) - travel_time
+        rec_vertex_time = parameters_fit[6] + station.get_channel(reference_channel).get_trace_start_time() - det.get_cable_delay(station.get_id(), reference_channel) - travel_time
 
         # Convert fit uncertainties to shower parameter uncertainties:
         unc_xyz = hp.spherical_to_cartesian(rec_vertex_theta_rel, rec_vertex_phi_rel) * uncertainties_fit[3] # this ignores the uncertainties on rec_vertex_theta_rel and rec_vertex_phi_rel, but rec_vertex_r_rel has the dominant uncertainty
