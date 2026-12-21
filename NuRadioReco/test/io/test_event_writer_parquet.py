@@ -4,7 +4,7 @@ import logging
 import os
 import pathlib
 import stat
-import tempfile
+import sys
 import warnings
 
 import astropy.time
@@ -882,17 +882,5 @@ def test_custom_enum_invalid(tmp_path):
 
 
 if __name__ == "__main__":
-    # Run without pytest (as in the CI): every test (and parameter set) gets its own temporary directory
-    for name, test in list(globals().items()):
-        if name.startswith("test_") and callable(test):
-            cases = [{}]
-            for mark in getattr(test, "pytestmark", []):
-                if mark.name == "parametrize":
-                    names = [arg.strip() for arg in mark.args[0].split(",")]
-                    cases = [dict(zip(names, values if len(names) > 1 else (values,))) for values in mark.args[1]]
-
-            for kwargs in cases:
-                with tempfile.TemporaryDirectory() as directory:
-                    test(pathlib.Path(directory), **kwargs)
-
-            print(f"{name}: passed ({len(cases)} cases)" if len(cases) > 1 else f"{name}: passed")
+    # The CI runs this file as a script: run it through pytest, which provides the fixtures (tmp_path, caplog)
+    sys.exit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))
