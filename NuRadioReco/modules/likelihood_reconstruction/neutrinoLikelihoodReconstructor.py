@@ -175,7 +175,8 @@ class neutrinoLikelihoodReconstructor:
         two_step_optimization = True,
         full_output = True,
         bounds = None,
-        likelihood_scan = False
+        likelihood_scan = False,
+        profile = False
         ):
         """
         Run the likelihood reconstruction to fit a hadronic shower signal model to the traces in the station object.
@@ -221,8 +222,12 @@ class neutrinoLikelihoodReconstructor:
             - pulse_time: initial guess +/- self.signal_search_width
         likelihood_scan : bool, optional
             If ``True``, a likelihood scan (not profiled) is performed for each parameter after the fit and the plots
-            are saved to the current working directory. This is useful for debugging, checking the fit quality, and
+            are saved to the current working directory. This is useful for debugging, checking the fit quality and
             the stability of the signal model.
+        profile : bool, optional
+            If ``True``, the likelihood scans are profiled over the other parameters. If ``False``, the scans are
+            not profiled and the other parameters are fixed to the best fit values. Only used if ``likelihood_scan``
+            is ``True``.
 
         Returns
         -------
@@ -335,7 +340,9 @@ class neutrinoLikelihoodReconstructor:
             plt.tight_layout()
             plt.savefig("debug_neutrinoLikelihoodReconstructor_spectra.png")
 
-        minus_two_llh_initial, minus_two_llh_fit, parameters_fit, uncertainties_fit = self._reconstruct_signal(traces, signal_model_wrapper, parameters_initial, two_step_optimization=two_step_optimization, bounds=bounds, likelihood_scan=likelihood_scan)
+        minus_two_llh_initial, minus_two_llh_fit, parameters_fit, uncertainties_fit = self._reconstruct_signal(
+            traces, signal_model_wrapper, parameters_initial, two_step_optimization=two_step_optimization,
+            bounds=bounds, likelihood_scan=likelihood_scan, profile=profile)
 
         signal_fit = signal_model_wrapper(parameters_fit)
 
@@ -463,7 +470,8 @@ class neutrinoLikelihoodReconstructor:
         return chi2
 
 
-    def _reconstruct_signal(self, data, signal_function, parameters_initial, two_step_optimization=True, bounds=None, likelihood_scan=False):
+
+    def _reconstruct_signal(self, data, signal_function, parameters_initial, two_step_optimization=True, bounds=None, likelihood_scan=False, profile=False):
         """
         Reconstruct the signal from the given data and the provided signal model using the initial guess of the signal parameters.
         """
@@ -561,7 +569,8 @@ class neutrinoLikelihoodReconstructor:
         # likelihood scan:
         if likelihood_scan:
             print("Likelihood scan:")
-            parameter_keys = ["energy", "zenith", "azimuth", "vertex_r_rel", "vertex_theta_rel", "vertex_phi_rel", "pulse_time"]
+            parameter_names = ["energy", "zenith", "azimuth", "vertex_r_rel", "vertex_theta_rel", "vertex_phi_rel", "pulse_time"]
+            parameter_units = ["eV", "rad", "rad", "m", "rad", "rad", "ns"]
             n_grid = 50
             for i_param in range(len(params_fit)):
                 print("i_param:", i_param)
@@ -574,7 +583,7 @@ class neutrinoLikelihoodReconstructor:
                     parameter_values = grid_x,
                     parameters_start = params_fit,
                     data = data,
-                    profile = False,
+                    profile = profile,
                     method = "minuit",
                     plot = False,
                 )
@@ -587,9 +596,9 @@ class neutrinoLikelihoodReconstructor:
                 plt.axvline(x=parameters_initial_llh[i_param], color="g", ls="-.", label="Initial LLH")
                 plt.axvline(x=params_fit[i_param], color="y", linestyle="--", label="Best-fit")
                 plt.legend()
-                plt.xlabel(f"{parameter_keys[i_param]} [au]")
+                plt.xlabel(f"{parameter_names[i_param]} [{parameter_units[i_param]}]")
                 plt.ylabel(r"$-2 \Delta LLH$")
-                plt.title("Likelihood parameter scan (not profiled)")
+                plt.title("Profile likelihood parameter scan" if profile else "Likelihood parameter scan (not profiled)")
                 plt.tight_layout()
                 plt.savefig(f"llh_scan_{i_param}.png")
                 plt.close()
@@ -606,7 +615,7 @@ class neutrinoLikelihoodReconstructor:
                 parameter_values_y = grid_y,
                 parameters_start = params_fit,
                 data = data,
-                profile = False,
+                profile = profile,
                 method = "minuit",
                 plot = False,
             )
@@ -618,10 +627,12 @@ class neutrinoLikelihoodReconstructor:
             plt.plot(params_fit_mf[2] / units.deg, params_fit_mf[1] / units.deg, "g+", label="MF fit")
             plt.plot(params_fit[2] / units.deg, params_fit[1] / units.deg, "y.", label="LLH fit")
             plt.axis(axis)
-            plt.contour(grid_x / units.deg, grid_y / units.deg, minus_two_llh_scan.T - minus_two_llh_fit, levels=[1.15*2, 3.09*2, 5.91*2])
+            contours = plt.contour(grid_x / units.deg, grid_y / units.deg, minus_two_llh_scan.T - minus_two_llh_fit, levels=[1.15*2, 3.09*2, 5.91*2])
             plt.xlabel("Azimuth [deg]")
             plt.ylabel("Zenith [deg]")
-            plt.title("Likelihood parameter scan (not profiled)")
+            fmt = dict(zip(contours.levels, (r'$68.3\%$', r'$95.5\%$', r'$99.7\%$')))
+            plt.clabel(contours, inline=True, fmt=fmt, fontsize=10)
+            plt.title("Profile likelihood parameter scan" if profile else "Likelihood parameter scan (not profiled)")
             plt.legend()
             plt.tight_layout()
             plt.savefig(f"llh_scan_2D_zenith_azimuth.png")

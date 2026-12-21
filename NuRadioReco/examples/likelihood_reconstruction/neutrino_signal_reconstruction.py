@@ -34,8 +34,8 @@ channelGenericNoiseAdder.begin(seed=2)
 channelBandPassFilter = NuRadioReco.modules.channelBandPassFilter.channelBandPassFilter()
 
 parser = argparse.ArgumentParser(description="Process and plot RNO-G calibration data")
-parser.add_argument("--llh_scan_1D", action="store_true", help="Whether to perform a 1D likelihood around fitted parameters")
-parser.add_argument("--llh_scan_2D", action="store_true", help="Whether to perform a 2D likelihood around fitted parameters")
+parser.add_argument("--llh_scan", action="store_true", help="Whether to perform 1D (all parameters) and a 2D (zenith, azimuth) likelihood scan (not profiled) around fitted parameters")
+parser.add_argument("--llh_scan_profiled", action="store_true", help="Whether to perform an parallelized 2D profiled likelihood around fitted parameters in (zenith, azimuth)")
 parser.add_argument("--n_cores", type=int, default=10, help="Number of cores to use for parallelization of 2D likelihood scan")
 parser.add_argument("--n_grid", type=int, default=11, help="Number of grid points in the 2D likelihood scan")
 args = parser.parse_args()
@@ -169,9 +169,10 @@ parameters_initial = [
     vertex_azimuth_rel - 0.25 * units.deg,
     pulse_time_guess]
 
-# Run reconstruction (performs 1D profile LLH scan if args.llh_scan_1D is set and saves results to llh_scan_{i_param}.png for each parameter):
+# Run reconstruction (performs 1D profile LLH scan if args.llh_scan is set and saves results to llh_scan_{i_param}.png for each parameter):
 parameters_fit, uncertainties_fit, signal_fit, minus_two_llh_initial, minus_two_llh_fit, p_value_fit = reco.run(
-    evt, station, det, parameters_initial, use_channels=use_channels, reference_channel=ref_ch, full_output=True, likelihood_scan=args.llh_scan_1D)
+    evt, station, det, parameters_initial, use_channels=use_channels, reference_channel=ref_ch,
+    full_output=True, likelihood_scan=args.llh_scan)
 
 shower_reconstructed = list(evt.get_showers())[0]
 
@@ -199,7 +200,7 @@ for i_param, key in enumerate(shower_reconstructed.get_parameters().keys()):
         print(key, ":", shower_reconstructed.get_parameter(key))
 
 
-if args.llh_scan_2D:
+if args.llh_scan_profiled:
 
     # Make a 2D profile likelihood scan around the best fit parameters in the arrival
     # direction (zenith, azimuth) plane +/- 3 sigma in each direction. The other
@@ -348,19 +349,14 @@ if args.llh_scan_2D:
     plt.figure(figsize=[4.2,3])
     plt.pcolormesh(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_LLH_scan-minus_two_llh_fit, cmap="Blues_r", vmax=60)
     plt.colorbar(label=r"$-2\Delta LLH$")
-    CS = plt.contour(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_LLH_scan-minus_two_llh_fit, levels=[1.15*2, 3.09*2], colors = ["y","r"]) #levels=[1.15*2,3.09*2,5.91*2]
+    contours = plt.contour(theta_azimuth_grid/np.pi*180, theta_zenith_grid/np.pi*180, minus_two_LLH_scan-minus_two_llh_fit, levels=[1.15*2, 3.09*2], colors = ["y","r"]) #levels=[1.15*2,3.09*2,5.91*2]
     plt.plot(azimuth/np.pi*180, zenith/np.pi*180, "r*",label="True")
     plt.plot(parameters_fit[2]/np.pi*180, parameters_fit[1]/np.pi*180, "y.", label="Fit")
     plt.legend()
     plt.xlabel(r"$\phi_\nu$ [deg]")
     plt.ylabel(r"$\theta_\nu$ [deg]")
-
-    fmt = {}
-    strs = [r'$68\%$', r'$95\%$']
-    for l, s in zip(CS.levels, strs):
-        fmt[l] = s
-    plt.clabel(CS, CS.levels[::], inline=True, fmt=fmt, fontsize=10)
-
+    fmt = dict(zip(contours.levels, (r'$68.3\%$', r'$95.5\%$')))
+    plt.clabel(contours, inline=True, fmt=fmt, fontsize=10)
     plt.tight_layout()
     plt.savefig(f"profile_likelihood_scan_{n_grid}.pdf")
     plt.close()

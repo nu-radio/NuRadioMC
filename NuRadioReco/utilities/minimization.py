@@ -265,7 +265,7 @@ class Minimizer:
 
     def parameter_scan_2D(
             self, parameter_index_x, parameter_index_y, parameter_values_x, parameter_values_y,
-            parameters_start=None, data=None, profile=True, method="minuit", plot=True, **method_kwargs):
+            parameters_start=None, data=None, profile=False, method="minuit", plot=False, **method_kwargs):
         """
         Perform a two-dimensional scan of the objective function.
 

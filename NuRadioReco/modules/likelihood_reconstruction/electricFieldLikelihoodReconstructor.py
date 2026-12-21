@@ -587,7 +587,7 @@ class electricFieldLikelihoodReconstructor:
 
         # Add hardware response:
         if self.hardware_response is not None:
-            self.hardware_response(evt, station, det, sim_to_data=True, mingainlin=0.001)
+            self.hardware_response(evt, station, det, sim_to_data=True)
 
         for i_ch, channel_id in enumerate(use_channels):
             channel = station.get_channel(channel_id)
