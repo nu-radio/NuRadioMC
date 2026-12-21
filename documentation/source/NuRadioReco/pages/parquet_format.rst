@@ -219,7 +219,10 @@ skipped; null if none is left),
 
 Which station and channel enums get columns is set by ``station_enums`` / ``channel_enums`` of ``eventWriter.begin``
 (default: ``stationParameters`` + ``stationParametersRNOG``, ``channelParameters`` + ``channelParametersRNOG``);
-the reader takes them from the file metadata.
+the reader takes them from the file metadata. Enums are identified by their class name only: enums defined outside
+``NuRadioReco.framework.parameters`` (e.g. in an analysis package) are passed to the reader with
+``eventReader.begin(..., enums=[...])``; without them, their parameters are skipped with a warning (the other
+parameters are read). ``AnalysisReader`` reads their columns like any other.
 
 Traces
 ______
