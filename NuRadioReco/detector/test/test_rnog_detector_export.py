@@ -1,7 +1,8 @@
 """
-Test the export of RNO-G detector descriptions that were read from a file or a dictionary (no database needed).
+Test the export of RNO-G detector descriptions, read from a file, a dictionary or a stand-in for the database.
 """
 import copy
+import datetime
 import os
 import sys
 
@@ -9,6 +10,7 @@ import numpy as np
 import pytest
 from test_rnog_detector_mod import CHANNEL_ID, DETECTOR_TIME, NOMINAL_DELAY, STATION_ID, _make_detector_dict
 
+from NuRadioReco.detector.RNO_G import rnog_detector
 from NuRadioReco.detector.RNO_G.rnog_detector import Detector
 
 AMPLIFIER = {
@@ -75,6 +77,44 @@ def test_export_with_decommissioned_station(description, tmp_path):
     detector.update(DETECTOR_TIME)
     exported = _export_and_read(detector, tmp_path)
     assert exported.get_station_ids() == [STATION_ID]
+
+
+class _Database:
+    """ Stand-in for the RNO-G database: ``STATION_ID`` and a second station, decommissioned in June 2023 """
+    commissioned = datetime.datetime(2023, 1, 1)
+    decommissioned = {STATION_ID: datetime.datetime(2024, 1, 1), STATION_ID + 1: datetime.datetime(2023, 6, 1)}
+
+    def __init__(self, **kwargs):
+        self.detector_time = None
+
+    def set_detector_time(self, time):
+        self.detector_time = time
+
+    def query_modification_timestamps_per_station(self):
+        return {station_id: {
+            "modification_timestamps": [self.commissioned, end], "station_commission_timestamps": [self.commissioned],
+            "station_decommission_timestamps": [end]} for station_id, end in self.decommissioned.items()}
+
+    def get_general_station_information(self, station_id):
+        if not self.commissioned < self.detector_time < self.decommissioned[station_id]:
+            return {}
+        return {station_id: _make_detector_dict()["data"][STATION_ID]}
+
+    def get_complete_station_information(self, station_id, measurement_signal_chain=None):
+        return self.get_general_station_information(station_id)
+
+
+@pytest.mark.parametrize("query_all", [False, True])
+def test_export_from_database_with_decommissioned_station(monkeypatch, tmp_path, query_all):
+    monkeypatch.setattr(rnog_detector, "Database", _Database)
+    detector = Detector(always_query_entire_description=query_all)
+    detector.update(datetime.datetime(2023, 3, 1))
+    assert detector.get_station_ids() == [STATION_ID, STATION_ID + 1]
+
+    detector.update(DETECTOR_TIME)
+    exported = _export_and_read(detector, tmp_path)
+    assert exported.get_station_ids() == [STATION_ID]
+    np.testing.assert_allclose(exported.get_time_delay(STATION_ID, CHANNEL_ID), NOMINAL_DELAY)
 
 
 if __name__ == "__main__":
