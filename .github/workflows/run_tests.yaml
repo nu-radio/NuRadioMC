@@ -218,6 +218,11 @@ jobs:
       run: |
         python NuRadioReco/detector/test/test_rnog_detector_mod.py
 
+    - name: "Export of RNO-G detector descriptions"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_rnog_detector_export.py
+
     - name: "RNO-G Detector"
       if: always()
       run: |

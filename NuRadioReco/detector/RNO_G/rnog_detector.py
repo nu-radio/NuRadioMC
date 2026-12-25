@@ -380,7 +380,7 @@ class Detector():
             An optional comment describing this detector that will be added to the exported detector description.
         """
 
-        if not self._query_all:
+        if not self._det_imported_from_file and not self._query_all:
             # When not querying the entire description at once,
             # we need to make sure that the buffer is updated
             # for all stations before exporting.
