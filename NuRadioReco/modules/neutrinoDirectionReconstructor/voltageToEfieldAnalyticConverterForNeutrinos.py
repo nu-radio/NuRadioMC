@@ -325,7 +325,7 @@ class voltageToAnalyticEfieldConverterNeutrinos:
             maxNumRayTracingSolPerChan = 6
             n_reflections = 1
 
-        n_ray_tracing_solutions = np.zeros(n_antennas, dtype=np.int)
+        n_ray_tracing_solutions = np.zeros(n_antennas, dtype=int)
         launch_vectors = np.zeros((n_antennas, maxNumRayTracingSolPerChan, 3))
         receive_vectors = np.zeros((n_antennas, maxNumRayTracingSolPerChan, 3))
         travel_time = np.zeros((n_antennas, maxNumRayTracingSolPerChan))
