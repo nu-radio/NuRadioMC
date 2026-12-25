@@ -347,6 +347,11 @@ jobs:
       run: |
         python NuRadioReco/test/utilities/test_fresnel_factors.py
 
+    - name: "Test channelTemplateCorrelation"
+      if: always()
+      run: |
+        python NuRadioReco/test/channelTemplateCorrelation/test_channel_template_correlation.py
+
     - name: "Test light utilities import without heavy dependencies"
       if: always()
       run: |
