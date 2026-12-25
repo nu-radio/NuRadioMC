@@ -103,8 +103,9 @@ bugfixes:
   generator attributes read from HDF5 arrays (e.g. `flavors`) as lists, the particle weight as float (was a 0-d array
   for neutrinos from above).
 - `weight_mode: None` in the simulation config raised a KeyError instead of setting the particle weight to 1.
-- `trace_utilities.get_root_power_ratio` returned NaN for about half of the noise traces with a stretch of exact zeros, because
-  rounding made the running mean of the power slightly negative there. It now returns the ratio of the rest of the trace.
+- `trace_utilities.get_root_power_ratio` returned NaN for about half of the noise traces with a stretch of exact zeros in the
+  middle or at the end (not at the start), because rounding made the running mean of the power slightly negative there. It now
+  returns the ratio of the rest of the trace.
   This changes `channelParameters.root_power_ratio` (`channelSignalReconstructor`) only where it was NaN. Affects v3.0.0 to v3.1.0.
 - `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
   too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
