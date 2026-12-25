@@ -25,7 +25,7 @@ def get_array_of_channels(station, use_channels, det, zenith, azimuth,
     station : `NuRadioReco.framework.station.Station`
         The station object containing the channels and their parameters.
     use_channels : list of int
-        The channel ids to use for the electric field reconstruction.
+        The channel ids to use for the electric field reconstruction. All of them must be in the station.
     det : `NuRadioReco.detector.Detector`
         The detector object containing the site and antenna information.
     zenith : float
@@ -60,6 +60,11 @@ def get_array_of_channels(station, use_channels, det, zenith, azimuth,
             "The return signature has also changed. Additionally the time vector "
             "of the deconvolved electric field traces is returned as first "
             "argument (see documentation)!")
+
+    missing_channels = [channel_id for channel_id in use_channels if not station.has_channel(channel_id)]
+    if missing_channels:
+        # iter_channels(use_channels) would skip them, misaligning the voltages with the antenna factors
+        raise ValueError(f"Station {station.get_id()} has no channel(s) {missing_channels} of use_channels {list(use_channels)}.")
 
     t_mins = []
     t_maxs = []

@@ -957,21 +957,17 @@ def calculate_particle_weight(event_group, idx, cfg, fin=None):
             logger.error(
                 "config file specifies to use weights from the input hdf5 file but the input file does not contain this information.")
     elif cfg['weights']['weight_mode'] is None:
-        primary[simp.weight][simp.weight] = 1.
+        primary[simp.weight] = 1.
     else:
         # float(): get_weight returns a 0-d array for neutrinos from above
-        primary[simp.weight] = float(
-            get_weight(
-                primary[simp.zenith],
-                primary[simp.energy],
-                primary[simp.flavor],
-                mode=cfg['weights']['weight_mode'],
-                cross_section_type=cfg['weights']['cross_section_type'],
-                vertex_position=primary[simp.vertex],
-                phi_nu=primary[simp.azimuth],
-            )
-        )
-
+        primary[simp.weight] = float(get_weight(
+            primary[simp.zenith],
+            primary[simp.energy],
+            primary[simp.flavor],
+            mode=cfg['weights']['weight_mode'],
+            cross_section_type=cfg['weights']['cross_section_type'],
+            vertex_position=primary[simp.vertex],
+            phi_nu=primary[simp.azimuth]))
     # all entries for the event for this primary get the calculated primary's weight
     return primary[simp.weight]
 
@@ -1828,6 +1824,8 @@ class simulation:
 
                     remove_all_traces(evt)  # remove all traces to save memory
 
+            # end station loop: output_buffer holds the triggered events of all stations, write it once
+            if any(output_buffer.values()):
                 self._output_writer_hdf5.add_event_group(output_buffer)
 
         time_logger.show_time(len(unique_event_group_ids), i_event_group_id + 1, num_triggers=i_triggered_events, force=True)
