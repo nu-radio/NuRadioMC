@@ -149,8 +149,8 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
-- `channelTemplateCorrelation` and `voltageToEfieldAnalyticConverterForNeutrinos` crashed with recent numpy versions
-  (removed `np.in1d` and `np.int`). `channelTemplateCorrelation` also crashed for stations with groups of parallel
+- `channelTemplateCorrelation` crashed with numpy >= 2.4 (removed `np.in1d`) and `voltageToEfieldAnalyticConverterForNeutrinos`
+  with numpy >= 1.24 (removed `np.int`). `channelTemplateCorrelation` also crashed for stations with groups of parallel
   channels of different size (in `get_parallel_channels` of the detector, numpy >= 1.24) and for channels with a lower
   sampling rate than in the detector description.
 
