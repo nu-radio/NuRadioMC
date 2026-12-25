@@ -299,8 +299,6 @@ def get_Veff_Aeff_single(
     else:
         raise AttributeError(f"attributes do neither contain volume nor area")
 
-    Vrms = fin.attrs['Vrms']
-
     # Solid angle needed for the effective volume calculations
     out['domega'] = np.abs(phimax - phimin) * np.abs(np.cos(thetamin) - np.cos(thetamax))
     out['thetamin'] = thetamin
@@ -327,6 +325,8 @@ def get_Veff_Aeff_single(
         
         fin.close()
         return out
+
+    Vrms = fin.attrs['Vrms']  # not present in empty files
 
     triggered = np.array(fin['triggered'])
     if 'trigger_names' in fin.attrs:
@@ -573,7 +573,7 @@ def get_Veff_Aeff(folder,
         `get_Veff_Aeff_single` for the keys. `get_Veff_Aeff_array` combines entries of the same energy and zenith bin.
     """
     trigger_combinations = copy.copy(trigger_combinations)
-    trigger_names = None
+    trigger_names = []  # stays empty if no file has a triggered event
     trigger_names_dict = {}
     prev_deposited = None
     deposited = False
