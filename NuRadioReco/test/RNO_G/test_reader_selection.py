@@ -84,7 +84,22 @@ def test_user_selectors_are_not_changed():
     assert get_selected_triggers(selectors=selectors) == TRIGGER_TYPES[1:]
 
 
+@mock_mattak
+def test_select_several_triggers():
+    # An event has one trigger type: it is selected if that is any of the given names. A new list of selectors for each
+    # reader keeps this independent of the selections of other readers.
+    assert get_selected_triggers(select_triggers=["FORCE", "LT"], selectors=[]) == ["FORCE", "LT", "LT", "FORCE"]
+    assert get_selected_triggers(select_triggers=["LT"], selectors=[]) == ["LT", "LT"]
+    assert get_selected_triggers(select_triggers="LT", selectors=[]) == ["LT", "LT"]
+    assert get_selected_triggers(select_triggers=[], selectors=[]) == TRIGGER_TYPES
+
+    # Selectors are still applied in addition
+    assert get_selected_triggers(
+        select_triggers=["FORCE", "LT"], selectors=[lambda event_info: event_info.eventNumber > 1]) == ["LT", "FORCE"]
+
+
 if __name__ == "__main__":
     test_selection_is_not_shared_between_readers()
     test_user_selectors_are_not_changed()
+    test_select_several_triggers()
     print("OK")

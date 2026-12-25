@@ -484,10 +484,12 @@ class readRNOGData:
 
         if select_triggers is not None:
             if isinstance(select_triggers, str):
-                selectors.append(lambda eventInfo: eventInfo.triggerType == select_triggers)
-            else:
-                for select_trigger in select_triggers:
-                    selectors.append(lambda eventInfo: eventInfo.triggerType == select_trigger)
+                select_triggers = [select_triggers]
+
+            # One selector for all names: an event has to pass every selector but has only one trigger type
+            trigger_types = set(select_triggers)
+            if trigger_types:
+                selectors.append(lambda eventInfo: eventInfo.triggerType in trigger_types)
 
         self.logger.info(f"Add {len(selectors)} selector(s)")
         self._selectors += selectors

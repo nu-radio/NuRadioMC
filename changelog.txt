@@ -148,6 +148,8 @@ bugfixes:
   were started without `selectors`. Affects all readers started later (v2.2.0 to v3.1.0) and, before v3.0.0, also those started
   earlier. A reader with a different trigger selection of its own then found no events. A list passed as `selectors` was extended
   as well. The RNO-G `noiseImporter` of these releases passes its own `selectors` and was not involved.
+- `readRNOGData`: `select_triggers` with several trigger names selected only the events with the last of these triggers. Now it
+  selects the events with any of them. Affects v2.2.0 to v3.1.0.
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
 - The RadioPropa ray tracer raises a NotImplementedError for cases it does not handle instead of crashing or returning
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
