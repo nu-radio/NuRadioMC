@@ -89,9 +89,22 @@ def test_trace_utilities():
         check_nested(f"{n_samples} samples", compute_trace_values(n_samples), reference)
 
 
+def test_root_power_ratio_zero_stretch():
+    # Exact zeros (second half of the trace) give the same values as tiny noise there, not NaN. For 2048 samples of
+    # noise the rounding error of the running mean is negative for about half of the seeds.
+    for seed in range(20):
+        times, trace = make_trace(2048, seed)
+        rms = trace_utilities.get_split_trace_noise_RMS(trace[:1024])
+        trace[1024:] = 0
+        tiny_noise = np.where(times < times[1024], trace, 1e-6)
+        check(f"root_power_ratio, zero stretch, seed {seed}", trace_utilities.get_root_power_ratio(trace, times, rms),
+              trace_utilities.get_root_power_ratio(tiny_noise, times, rms))
+
+
 if __name__ == "__main__":
     if "--generate" in sys.argv:
         print(f"TRACE_REFERENCE = {pprint.pformat({n: compute_trace_values(n) for n in (2048, 2047)}, sort_dicts=False)}")
     else:
         test_trace_utilities()
+        test_root_power_ratio_zero_stretch()
         print("OK")
