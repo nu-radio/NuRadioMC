@@ -1380,6 +1380,7 @@ class simulation:
         #### Input HDF5 block   TODO: Add option to start from nur files
         if isinstance(inputfilename, str):
             logger.status(f"reading input from {inputfilename}")
+            self._inputfilename = inputfilename
             # we read in the full input file into memory at the beginning to limit io to the beginning and end of the run
             self._fin, self._fin_stations, self._fin_attrs = read_input_hdf5(inputfilename)
         else:
@@ -1389,7 +1390,13 @@ class simulation:
             self._fin_attrs = inputfilename[1]
             self._fin_stations = {}
 
-        # check if the input file contains events, if not save empty output file (for book keeping) and terminate simulation
+        particle_mode = "simulation_mode" not in self._fin_attrs or self._fin_attrs['simulation_mode'] != "emitter"
+        self._output_writer_hdf5 = outputWriterHDF5(
+            self._outputfilename, self._config, self._det, self._station_ids,
+            self._propagator.get_number_of_raytracing_solutions(),
+            particle_mode=particle_mode)
+
+        # without events in the input, ``run`` only writes an empty output file (for book keeping): no further setup needed
         if len(self._fin['xx']) == 0:
             logger.status(f"input file {self._inputfilename} is empty")
             return
@@ -1532,12 +1539,6 @@ class simulation:
                 return max(100 * units.m, 10 ** distance_cut_polynomial(np.log10(shower_energy)))
 
             self._get_distance_cut = get_distance_cut
-
-        particle_mode = "simulation_mode" not in self._fin_attrs or self._fin_attrs['simulation_mode'] != "emitter"
-        self._output_writer_hdf5 = outputWriterHDF5(
-            self._outputfilename, self._config, self._det, self._station_ids,
-            self._propagator.get_number_of_raytracing_solutions(),
-            particle_mode=particle_mode)
 
         # For neutrino simulations caching the VEL is not useful as it is unlikely that a electric field has the
         # identical arrival direction at an antenna twice. On the other side the trace lengths vary from event to
