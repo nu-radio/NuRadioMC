@@ -37,7 +37,7 @@ class channelTemplateCorrelation:
         else:
             ref_template_resampled = ref_template
         if(resampling_factor.denominator != 1):
-            ref_template_resampled = signal.resample(ref_template_resampled, len(ref_template_resampled) / resampling_factor.denominator)
+            ref_template_resampled = signal.resample(ref_template_resampled, len(ref_template_resampled) // resampling_factor.denominator)
         return ref_template_resampled
 
     @register_run()
