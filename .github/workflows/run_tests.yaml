@@ -143,6 +143,11 @@ jobs:
       run: |
         NuRadioMC/test/SignalProp/run_birefringence_tests.sh
 
+    - name: "Test attenuation lengths (python and C++)"
+      if: always()
+      run: |
+        python NuRadioMC/test/utilities/test_attenuation.py
+
     - name: "Trigger tests"
       if: always()
       run: |
