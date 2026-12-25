@@ -415,7 +415,7 @@ class Detector():
                 for station_id in buffered_stations:
                     for channel_id, channel_data in buffered_stations[station_id]["channels"].items():
                         if chain in channel_data['signal_chain']:
-                            for names, component in channel_data['signal_chain'][chain].items():
+                            for component in channel_data['signal_chain'][chain]:
                                 for key in keys_to_drop:
                                     component.pop(key, None)
         else:

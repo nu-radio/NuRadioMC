@@ -48,5 +48,21 @@ def test_export_of_imported_description(description, tmp_path):
     np.testing.assert_allclose(exported.get_time_delay(STATION_ID, CHANNEL_ID), NOMINAL_DELAY + 3.)
 
 
+def test_export_without_response_data(description, tmp_path):
+    detector = Detector(detector_file=description)
+    detector.update(DETECTOR_TIME)
+    exported = _export_and_read(detector, tmp_path, drop_response_data=True)
+
+    for chain in ["response_chain", "trigger_response_chain"]:
+        delay, amplifier = exported.get_channel_signal_chain(STATION_ID, CHANNEL_ID)[chain]
+        assert delay["time_delay"] == NOMINAL_DELAY
+        assert amplifier == AMPLIFIER
+
+        # the exported detector keeps its response data
+        amplifier = detector.get_channel_signal_chain(STATION_ID, CHANNEL_ID)[chain][1]
+        for key, value in RESPONSE.items():
+            np.testing.assert_array_equal(amplifier[key], value)
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))
