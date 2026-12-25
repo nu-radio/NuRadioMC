@@ -304,6 +304,11 @@ jobs:
       run: |
         python NuRadioReco/test/framework/test_trigger_io.py
 
+    - name: "Test event selection of the RNO-G data reader"
+      if: always()
+      run: |
+        python NuRadioReco/test/RNO_G/test_reader_selection.py
+
     - name: "Test trace utilities"
       if: always()
       run: |

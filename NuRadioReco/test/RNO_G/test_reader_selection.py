@@ -1,0 +1,90 @@
+"""
+Test the event selection and `get_waveforms` of `readRNOGData` with a mocked mattak dataset (no data needed).
+"""
+import importlib
+import sys
+import tempfile
+from types import SimpleNamespace
+from unittest import mock
+
+import numpy as np
+
+# The reader imports mattak, whose dataset class is mocked here: use a stand-in if mattak is not installed
+try:
+    import mattak.Dataset  # noqa: F401
+except ImportError:
+    sys.modules["mattak"] = mock.MagicMock()
+    sys.modules["mattak.Dataset"] = sys.modules["mattak"].Dataset
+
+reader_module = importlib.import_module("NuRadioReco.modules.io.RNO_G.readRNOGDataMattak")
+
+TRIGGER_TYPES = ["FORCE", "LT", "RADIANT0", "LT", "RADIANT1", "FORCE"]
+N_CHANNELS = 3
+N_SAMPLES = 2048
+BLOCK_SIZE = 128
+
+
+class MockDataset:
+    """ Stand-in for `mattak.Dataset.Dataset`: one event per entry of `TRIGGER_TYPES` (noise with block offsets) """
+    backend = "mock"
+    run = 1
+    station = 11
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def N(self):
+        return len(TRIGGER_TYPES)
+
+    def setEntries(self, entries):
+        pass
+
+    def eventInfo(self):
+        return [SimpleNamespace(
+            station=self.station, run=self.run, eventNumber=i, triggerType=trigger_type, triggerTime=1.7e9 + i,
+            readoutTime=1.7e9 + i, sampleRate=3.2, readoutDelay=np.zeros(N_CHANNELS))
+            for i, trigger_type in enumerate(TRIGGER_TYPES)]
+
+    def iterate(self, calibrated=False, selectors=None, max_entries_in_mem=256):
+        rng = np.random.default_rng(1234)
+        for event_info in self.eventInfo():
+            offsets = rng.uniform(-50, 50, (N_CHANNELS, N_SAMPLES // BLOCK_SIZE))
+            waveforms = rng.normal(0, 10, (N_CHANNELS, N_SAMPLES)) + np.repeat(offsets, BLOCK_SIZE, axis=-1)
+            if selectors(event_info):
+                yield event_info, waveforms
+
+
+mock_mattak = mock.patch.object(reader_module.mattak.Dataset, "Dataset", MockDataset)
+
+
+def get_reader(**kwargs):
+    reader = reader_module.readRNOGData()
+    with tempfile.NamedTemporaryFile(suffix=".root") as data_file:  # begin() only checks that the file exists
+        reader.begin(data_file.name, **kwargs)
+    return reader
+
+
+def get_selected_triggers(**kwargs):
+    """ Trigger types of the events which pass the selection of a new reader """
+    return [info["triggerType"] for info in get_reader(**kwargs).get_events_information(["triggerType"]).values()]
+
+
+@mock_mattak
+def test_selection_is_not_shared_between_readers():
+    assert get_selected_triggers() == TRIGGER_TYPES
+    assert get_selected_triggers(select_triggers="FORCE") == ["FORCE", "FORCE"]
+    assert get_selected_triggers() == TRIGGER_TYPES, "a new reader applies the trigger selection of another reader"
+
+
+@mock_mattak
+def test_user_selectors_are_not_changed():
+    selectors = [lambda event_info: event_info.eventNumber > 0]
+    assert get_selected_triggers(selectors=selectors, select_triggers="FORCE") == ["FORCE"]
+    assert len(selectors) == 1, "begin() changed the list of selectors passed by the user"
+    assert get_selected_triggers(selectors=selectors) == TRIGGER_TYPES[1:]
+
+
+if __name__ == "__main__":
+    test_selection_is_not_shared_between_readers()
+    test_user_selectors_are_not_changed()
+    print("OK")

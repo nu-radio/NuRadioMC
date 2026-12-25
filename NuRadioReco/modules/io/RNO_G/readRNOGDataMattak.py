@@ -479,6 +479,9 @@ class readRNOGData:
         if not isinstance(selectors, (list, np.ndarray)):
             selectors = [selectors]
 
+        # Copy the list, it is extended below: it belongs to the user or is the (shared) default of `begin`
+        selectors = list(selectors)
+
         if select_triggers is not None:
             if isinstance(select_triggers, str):
                 selectors.append(lambda eventInfo: eventInfo.triggerType == select_triggers)
