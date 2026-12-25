@@ -38,13 +38,12 @@ def update_sim_event_3d(i_event, filename, station_id, juser_id):
     nurio = provider.get_file_handler(user_id, filename)
     evt = nurio.get_event_i(i_event)
     station = evt.get_station(station_id)
-    det = nurio.get_detector()
-    det.update(station.get_station_time())
     sim_station = station.get_sim_station()
     sim_showers = [sim_shower for sim_shower in evt.get_sim_showers()]
     if sim_station is None:
         logger.info("No simulated station for selected event and station")
         return {}
+    det, detector_note = NuRadioReco.eventbrowser.dataprovider.get_detector(nurio, station)
     data = [plotly.graph_objs.Scatter3d(
         x=[0],
         y=[0],
@@ -71,7 +70,12 @@ def update_sim_event_3d(i_event, filename, station_id, juser_id):
         if any([len(k) > 1 for k in [vertices, zeniths, azimuths]]):
             logger.warning("Event contains more than one shower. Only the first shower will be shown.")
         if len(vertices):
-            vertex = vertices[0] - det.get_absolute_position(station_id) # shower vertex coordinates are global coordinates
+            vertex = vertices[0] # shower vertex coordinates are global coordinates
+            if det is not None:
+                vertex = vertex - det.get_absolute_position(station_id)
+            else:
+                data = []  # the station is not at the origin of the global coordinates
+                detector_note += ": coordinates are global, the station is not shown"
             if len(zeniths) & len(azimuths):
                 neutrino_path = hp.spherical_to_cartesian(zeniths[0], azimuths[0])
     else:
@@ -124,6 +128,8 @@ def update_sim_event_3d(i_event, filename, station_id, juser_id):
             }
         )
     )
+    if detector_note is not None:
+        NuRadioReco.eventbrowser.dataprovider.add_note(fig, detector_note)
     return fig
 
 

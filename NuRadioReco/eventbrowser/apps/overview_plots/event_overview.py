@@ -90,6 +90,7 @@ def plot_event_overview(evt_counter, filename, station_id, station_mode, channel
     nurio = provider.get_file_handler(user_id, filename)
     evt = nurio.get_event_i(evt_counter)
     station = evt.get_station(station_id)
+    det, detector_note = NuRadioReco.eventbrowser.dataprovider.get_detector(nurio, station)
     plots = []
     # First check the particle type
     try:
@@ -138,9 +139,7 @@ def plot_event_overview(evt_counter, filename, station_id, station_mode, channel
                 showlegend=False,
                 name='Neutrino direction'
             ))
-            if evt.has_parameter(evp.sim_config) and nurio.get_detector() is not None:
-                det = nurio.get_detector()
-                det.update(station.get_station_time())
+            if evt.has_parameter(evp.sim_config) and det is not None:
                 sim_config = evt.get_parameter(evp.sim_config)
                 import NuRadioMC.SignalProp.analyticraytracing
                 import NuRadioMC.utilities.medium
@@ -205,9 +204,7 @@ def plot_event_overview(evt_counter, filename, station_id, station_mode, channel
                 name='Shower direction'
             ))
 
-    if nurio.get_detector() is not None:
-        det = nurio.get_detector()
-        det.update(station.get_station_time())
+    if det is not None:
         channel_positions = []
         channel_comments = []
         station_positions = []
@@ -249,4 +246,7 @@ def plot_event_overview(evt_counter, filename, station_id, station_mode, channel
                 name='Channels'
             ))
     fig = plotly.graph_objs.Figure(data=plots)
+    if detector_note is not None:
+        NuRadioReco.eventbrowser.dataprovider.add_note(
+            fig, f"{detector_note}: station, channels and ray paths are not shown")
     return fig
