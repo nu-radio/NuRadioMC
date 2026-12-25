@@ -178,7 +178,7 @@ class noiseImporter:
 
         else:
             # select all noise events
-            station_mask = np.full_like(self.__event_index_list, True)
+            station_mask = np.full_like(self.__event_index_list, True, dtype=bool)
 
         noise_event, i_noise = self.__draw_noise_event(station_mask)
 

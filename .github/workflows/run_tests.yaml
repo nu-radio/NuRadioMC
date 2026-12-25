@@ -314,6 +314,11 @@ jobs:
       run: |
         python NuRadioReco/test/channelGenericNoiseAdder/test_bandlimited_noise_from_spectrum.py
 
+    - name: "Test drawing of measured noise events (RNO-G noiseImporter)"
+      if: always()
+      run: |
+        python NuRadioReco/test/measured_noise/test_rnog_noise_importer.py
+
     - name: "Test neutrino flux models"
       if: always()
       run: |
