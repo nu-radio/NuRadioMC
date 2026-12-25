@@ -64,5 +64,18 @@ def test_export_without_response_data(description, tmp_path):
             np.testing.assert_array_equal(amplifier[key], value)
 
 
+def test_export_with_decommissioned_station(description, tmp_path):
+    # the description of the first station is not valid at the detector time
+    other_station = STATION_ID + 1
+    description["data"] = {
+        other_station: copy.deepcopy(description["data"][STATION_ID]), STATION_ID: description["data"][STATION_ID]}
+    description["periods"][other_station] = {"modification_timestamps": ["2021-01-01T00:00:00", "2022-01-01T00:00:00"]}
+
+    detector = Detector(detector_file=description)
+    detector.update(DETECTOR_TIME)
+    exported = _export_and_read(detector, tmp_path)
+    assert exported.get_station_ids() == [STATION_ID]
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

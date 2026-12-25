@@ -391,7 +391,7 @@ class Detector():
                 self._query_station_information(station_id, query_all_information=True)
 
         periods = {}
-        for station_id in self.__buffered_stations:
+        for station_id in list(self.__buffered_stations):  # a copy, stations are removed in the loop
 
             # Remove decommissioned stations from the buffer completely
             if self.__buffered_stations[station_id] == {}:
