@@ -114,9 +114,23 @@ def test_get_waveforms_median():
     np.testing.assert_allclose(np.median(blocks, axis=-1), 0, atol=1e-12)
 
 
+@mock_mattak
+def test_get_waveforms_baseline_correction_argument():
+    # The argument replaces the baseline correction set in begin()
+    expected = {mode: get_reader(apply_baseline_correction=mode).get_waveforms()
+                for mode in ["none", "median", "approximate", "fit"]}
+    assert not np.allclose(expected["approximate"], expected["fit"], rtol=0, atol=1e-3)
+
+    for begin_mode in expected:
+        for mode in expected:
+            waveforms = get_reader(apply_baseline_correction=begin_mode).get_waveforms(apply_baseline_correction=mode)
+            np.testing.assert_array_equal(waveforms, expected[mode], err_msg=f"begin: {begin_mode}, argument: {mode}")
+
+
 if __name__ == "__main__":
     test_selection_is_not_shared_between_readers()
     test_user_selectors_are_not_changed()
     test_select_several_triggers()
     test_get_waveforms_median()
+    test_get_waveforms_baseline_correction_argument()
     print("OK")

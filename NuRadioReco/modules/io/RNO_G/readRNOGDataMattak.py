@@ -721,7 +721,7 @@ class readRNOGData:
                 elif apply_baseline_correction in ['auto', 'fit', 'approximate']:
                     wfs = np.vstack([
                         fit_block_offsets(
-                            wf, mode=self._apply_baseline_correction,
+                            wf, mode=apply_baseline_correction,
                             sampling_rate=sampling_rate, return_trace=True)[1]
                         for wf in wfs])
 
