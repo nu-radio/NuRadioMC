@@ -72,7 +72,12 @@ def merge2(filenames, output_filename):
                 attrs[key] = fin.attrs[key]
             else:
                 if(key not in str_type_attrs):
-                    if(not np.allclose(np.nan_to_num(attrs[key]), np.nan_to_num(fin.attrs[key]))):
+                    if isinstance(attrs[key], str):  # e.g. the header of the event generator
+                        is_equal = attrs[key] == fin.attrs[key]
+                    else:
+                        is_equal = np.allclose(np.nan_to_num(attrs[key]), np.nan_to_num(fin.attrs[key]))
+
+                    if(not is_equal):
                         if(key == "n_events"):
                             logger.warning(f"number of events in file {filenames[0]} and {f} are different ({attrs[key]} vs. "
                             f"{fin.attrs[key]}. We keep track of the total number of events, but in case the simulation was "
