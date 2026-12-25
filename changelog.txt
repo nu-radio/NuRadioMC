@@ -150,6 +150,8 @@ bugfixes:
   as well. The RNO-G `noiseImporter` of these releases passes its own `selectors` and was not involved.
 - `readRNOGData`: `select_triggers` with several trigger names selected only the events with the last of these triggers. Now it
   selects the events with any of them. Affects v2.2.0 to v3.1.0.
+- `readRNOGData.get_waveforms` with the baseline correction 'median' returned the block offsets (16 values per channel for
+  2048 samples) instead of the corrected waveforms. `run` and `get_event` were not affected. Affects v3.0.0 to v3.1.0.
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
 - The RadioPropa ray tracer raises a NotImplementedError for cases it does not handle instead of crashing or returning
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the

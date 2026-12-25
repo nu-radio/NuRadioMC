@@ -717,7 +717,7 @@ class readRNOGData:
                         wfs = wfs * (self._adc_ref_voltage_range / (2 ** (self._adc_n_bits) - 1))
 
                 if apply_baseline_correction == 'median':
-                    wfs = _calculate_block_offsets(wfs)
+                    wfs = _calculate_block_offsets(wfs, return_trace=True)[1]
                 elif apply_baseline_correction in ['auto', 'fit', 'approximate']:
                     wfs = np.vstack([
                         fit_block_offsets(

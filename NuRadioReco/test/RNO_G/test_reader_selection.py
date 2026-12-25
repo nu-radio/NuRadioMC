@@ -98,8 +98,25 @@ def test_select_several_triggers():
         select_triggers=["FORCE", "LT"], selectors=[lambda event_info: event_info.eventNumber > 1]) == ["LT", "FORCE"]
 
 
+@mock_mattak
+def test_get_waveforms_median():
+    # The same traces as in the events of run(), with the block offsets removed
+    expected = np.array([[channel.get_trace() for channel in event.get_station().iter_channels()]
+                         for event in get_reader(apply_baseline_correction="median").run()])
+
+    for waveforms in [
+            get_reader(apply_baseline_correction="median").get_waveforms(),
+            get_reader(apply_baseline_correction="none").get_waveforms(apply_baseline_correction="median")]:
+        assert waveforms.shape == (len(TRIGGER_TYPES), N_CHANNELS, N_SAMPLES), waveforms.shape
+        np.testing.assert_allclose(waveforms, expected, rtol=0, atol=1e-12)
+
+    blocks = expected.reshape(len(TRIGGER_TYPES), N_CHANNELS, -1, BLOCK_SIZE)
+    np.testing.assert_allclose(np.median(blocks, axis=-1), 0, atol=1e-12)
+
+
 if __name__ == "__main__":
     test_selection_is_not_shared_between_readers()
     test_user_selectors_are_not_changed()
     test_select_several_triggers()
+    test_get_waveforms_median()
     print("OK")
