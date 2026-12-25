@@ -223,6 +223,11 @@ jobs:
       run: |
         python NuRadioReco/detector/test/test_rnog_detector.py
 
+    - name: "Test calibrated waveforms of the RNO-G data reader"
+      if: always()
+      run: |
+        python NuRadioReco/test/RNO_G/test_reader_calibrated_data.py
+
     - name: "RNO-G data reader"
       if: always()
       run: |

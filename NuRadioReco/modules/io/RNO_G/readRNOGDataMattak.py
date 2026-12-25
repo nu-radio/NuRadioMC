@@ -873,7 +873,7 @@ class readRNOGData:
             return None
 
         # access data
-        waveforms = dataset.wfs()
+        waveforms = dataset.wfs(calibrated=self._read_calibrated_data)
 
         evt = self._get_event(event_info, waveforms)
 
@@ -923,7 +923,7 @@ class readRNOGData:
             return None
 
         # access data
-        waveforms = dataset.wfs()
+        waveforms = dataset.wfs(calibrated=self._read_calibrated_data)
 
         evt = self._get_event(event_info, waveforms)
 
