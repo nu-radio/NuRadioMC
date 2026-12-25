@@ -149,6 +149,10 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
+- A simulation with an input without events crashed (since v3.0.0). It writes an empty output file again.
+- `Veff.get_Veff_Aeff` crashed when a simulation had no triggered event (since v3.0.0). Such a file counts with its
+  number of simulated events; if no file has a triggered event, the effective volume is 0 with an upper limit.
+- `merge_hdf5` crashed when at least two files had no triggered events.
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.
