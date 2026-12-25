@@ -149,6 +149,8 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
+- `cosmicRayEnergyReconstructor`: the energy was negative when Xmax is below the detector (zenith angles up to about
+  22 deg at Summit and 12 deg at the South Pole). The check that uses the absolute distance and logs a warning never fired.
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.

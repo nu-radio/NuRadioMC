@@ -282,6 +282,11 @@ jobs:
       run: |
         python NuRadioReco/test/voltageToEfieldConverter/test_get_array_of_channels_missing.py
 
+    - name: "Test cosmicRayEnergyReconstructor"
+      if: always()
+      run: |
+        python NuRadioReco/test/test_cosmic_ray_energy.py
+
     - name: "Test impulsiveSignalReconstructor"
       if: always()
       run: |
