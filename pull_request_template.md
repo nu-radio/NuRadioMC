@@ -2,13 +2,13 @@
 Before opening, check (https://nu-radio.github.io/NuRadioMC/Introduction/pages/contributing.html):
 - the PR targets `develop` and has at least one label (a component such as NuRadioMC / NuRadioReco / RNO-G plus a type such as Bug / New Feature / cleanup)
 - new functions and classes have docstrings
-- changelog.txt has a line under the current -dev version if users need to know about the change: new features, bug fixes that change physics output (no entry for refactoring, tests, CI, docs)
+- changelog.txt has a line under the current -dev version only if the PR deprecates or removes something, or changes science results (no entry for refactoring, tests, CI, docs, or a fixed crash or NaN)
 - the description has the right form, short or full (next comment)
 Once approved, wait at least 24 hours after the last change before merging, so others can still comment.
 -->
 
 <!-- SHORT or FULL? Short if both are true, else full (a one-line change can need the full form):
-1. API, data and results stay the same. (Something that crashed may work now.)
+1. API, data and results stay the same. (Something that crashed or gave NaN may work now.)
 2. The diff alone shows a reviewer that the change is right.
 
 SHORT: write 1 to 3 sentences here and delete everything below: what was wrong or missing, what the PR changes, and only what a reviewer needs and cannot see in the diff (e.g. a CI job that stays red, Fixes #n). A description without sections states that API, data and results are unchanged.
