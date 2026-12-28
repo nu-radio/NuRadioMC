@@ -106,11 +106,8 @@ bugfixes:
 - `channelGenericNoiseAdder.bandlimited_noise_from_spectrum` evaluated a callable `spectrum` on a frequency grid that was
   too small by a factor of sampling_rate**2 (regression from the deprecation of 'perfect_white' noise). Array spectra
   were not affected.
-- `measured_noise.RNO_G.noiseImporter` with the default `match_station_id=False` added the same noise event (the second
-  selected one) to every simulated event within one job instead of drawing a random one, and raised an IndexError when
-  only one noise event was selected. All releases with this module since v2.2.0 are affected, results with
-  `match_station_id=True` are not. `station_ids` now restricts the draw; before, a noise event from any other station
-  raised a ValueError.
+- `measured_noise.RNO_G.noiseImporter` with the default `match_station_id=False` added the same noise event to every simulated
+  event within one job instead of drawing a random one. Affects all releases since v2.2.0.
 - NuRadioMC simulation: when two or more stations triggered in the same event group, the showers and events of the
   earlier stations were written to the HDF5 output several times (top level and station groups). The effective volume
   was not affected (`remove_duplicate_triggers` counts each event group once); the .nur output was not affected.
