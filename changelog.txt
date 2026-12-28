@@ -149,8 +149,6 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
-- `readRNOGData` with a csv file as `run_table_path`: the ImportError raised without pandas (not a dependency of
-  NuRadio) says how to install it.
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.
