@@ -135,6 +135,15 @@ for :ref:`specific detectors or data formats <Introduction/pages/installation:Ot
 
   - if the linux kernel is too old (eg. on some computing clusters), refer to `this step-by-step guide <https://github.com/tudo-astroparticlephysics/PROPOSAL/wiki/Installing-PROPOSAL-on-a-Linux-kernel---4.11>`_
 
+  - if proposal crashes with a segmentation fault while it creates or loads its tables, your compiler probably uses AVX
+    instructions by default (e.g. on the ``amd64v3`` variant of Ubuntu 26.04). On Intel and AMD processors, build it without them
+    (with an empty ``CONAN_HOME``, so that no libraries of the earlier build are reused):
+
+    .. code-block:: bash
+
+      export CONAN_HOME="$(mktemp -d)" CFLAGS="-march=x86-64" CXXFLAGS="-march=x86-64"
+      pip install --force-reinstall --no-cache-dir --no-deps proposal==7.6.2
+
 - ``[galacticnoise]``
 
   The :mod:`channelGalacticNoiseAdder <NuRadioReco.modules.channelGalacticNoiseAdder>` and
@@ -224,7 +233,18 @@ Other optional packages
 These packages can be installed with pip, but are not part of any option because they are only needed for specific
 detectors or data formats.
 
-- `mattak <https://github.com/RNO-G/mattak>`__ is required to open RNO-G root files:
+- `mattak <https://github.com/RNO-G/mattak>`__ is required to open RNO-G root files.
+  Its installation needs the C library `FFTW <https://www.fftw.org/>`_ (``fftw3``) and ``pkg-config``, which ``pip``
+  does not install. At the moment they are needed even without ROOT, although only the ROOT part of mattak uses FFTW.
+  Install them first:
+
+  .. code-block:: bash
+
+    sudo apt-get install libfftw3-dev pkg-config       # Debian / Ubuntu
+    brew install fftw pkgconf                          # macOS (homebrew)
+    conda install -c conda-forge fftw pkg-config       # conda
+
+  and then mattak:
 
   .. code-block:: bash
 
