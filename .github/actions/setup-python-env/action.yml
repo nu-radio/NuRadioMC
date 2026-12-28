@@ -48,7 +48,12 @@ runs:
       run: |
         python -m pip install --upgrade pip
         pip install flake8 pytest coverage
-        pip install -e .[proposal,galacticnoise,cr_interpolator,minimizers]
+        # The compiler of the Ubuntu 26.04 image uses AVX2 and FMA by default. PROPOSAL built that way
+        # segfaults and does not find our pre-calculated tables (#1274). No pip cache: it can hold such a build.
+        if [ "$(uname -m)" = "x86_64" ]; then
+          export CFLAGS="-march=x86-64" CXXFLAGS="-march=x86-64"
+        fi
+        pip install --no-cache-dir -e .[proposal,galacticnoise,cr_interpolator,minimizers]
 
     - name: Enable coverage measurement for subprocesses
       shell: bash
