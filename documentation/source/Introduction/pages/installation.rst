@@ -135,8 +135,8 @@ for :ref:`specific detectors or data formats <Introduction/pages/installation:Ot
 
   - if the linux kernel is too old (eg. on some computing clusters), refer to `this step-by-step guide <https://github.com/tudo-astroparticlephysics/PROPOSAL/wiki/Installing-PROPOSAL-on-a-Linux-kernel---4.11>`_
 
-  - if proposal crashes with a segmentation fault while it creates its tables, your compiler probably uses AVX instructions by
-    default (e.g. on the ``amd64v3`` variant of Ubuntu 26.04). On Intel and AMD processors, build it without them
+  - if proposal crashes with a segmentation fault while it creates or loads its tables, your compiler probably uses AVX
+    instructions by default (e.g. on the ``amd64v3`` variant of Ubuntu 26.04). On Intel and AMD processors, build it without them
     (with an empty ``CONAN_HOME``, so that no libraries of the earlier build are reused):
 
     .. code-block:: bash
