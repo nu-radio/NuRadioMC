@@ -44,7 +44,7 @@ jobs:
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ env.PYTHON_VERSION }}
-        cache-key: ${{ runner.os }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
+        cache-key: ${{ runner.os }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
         restore-only: false
 
     - name: Lint with flake8 (important)
@@ -120,6 +120,12 @@ jobs:
       if: always()
       run : |
         NuRadioMC/test/SignalGen/test_build.sh
+
+    - name: "ARZ loop implementation without numba (coverage of numba-compiled code)"
+      if: always()
+      run: |
+        # coverage.py cannot trace numba-compiled functions; with NUMBA_DISABLE_JIT=1 the same code runs as python
+        NUMBA_DISABLE_JIT=1 python NuRadioMC/test/SignalGen/T02compare_ARZ_numba_python.py
 
     - name: "Signal propagation tests"
       if: always()
@@ -202,6 +208,16 @@ jobs:
       with:
         python-version: ${{ env.PYTHON_VERSION }}
 
+    - name: "RNO-G detector uncertainties"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_rnog_detector_unc.py
+
+    - name: "RNO-G detector modifications"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_rnog_detector_mod.py
+
     - name: "RNO-G Detector"
       if: always()
       run: |
@@ -210,6 +226,7 @@ jobs:
     - name: "RNO-G data reader"
       if: always()
       run: |
+        sudo apt-get install -y libfftw3-dev # needed to build mattak
         pip install git+https://github.com/RNO-G/mattak.git
         NuRadioReco/test/RNO_G/test_read_rnog_data.sh
 
@@ -255,6 +272,16 @@ jobs:
       run: |
         python NuRadioReco/test/voltageToEfieldConverter/test-unfolding.py
 
+    - name: "Test channel ids of voltageToEfieldConverterPerChannel"
+      if: always()
+      run: |
+        python NuRadioReco/test/voltageToEfieldConverter/test_per_channel_channel_ids.py
+
+    - name: "Test missing channels in voltageToEfieldConverter"
+      if: always()
+      run: |
+        python NuRadioReco/test/voltageToEfieldConverter/test_get_array_of_channels_missing.py
+
     - name: "Test impulsiveSignalReconstructor"
       if: always()
       run: |
@@ -272,6 +299,11 @@ jobs:
       run: |
         python NuRadioReco/test/framework/test_parameter_storage.py
 
+    - name: "Test trigger write / read via .nur"
+      if: always()
+      run: |
+        python NuRadioReco/test/framework/test_trigger_io.py
+
     - name: "Test trace utilities"
       if: always()
       run: |
@@ -287,10 +319,18 @@ jobs:
       run: |
         python NuRadioMC/test/utilities/test_neutrino_fluxes.py
 
+    - name: "Test Veff utilities"
+      if: always()
+      run: |
+        python NuRadioMC/test/utilities/test_Veff.py
     - name: "Test trigger datasets of the HDF5 output writer"
       if: always()
       run: |
         python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
+    - name: "Test in-memory cylinder event generation with several batches"
+      if: always()
+      run: |
+        python NuRadioMC/test/EvtGen/test_generate_cylinder_in_memory.py
 
     - name: "Test limit plot"
       if: always()
@@ -365,6 +405,7 @@ jobs:
       if: always()
       run: |
         pip install jupyter
+        sudo apt-get install -y libfftw3-dev # needed to build mattak
         pip install git+https://github.com/RNO-G/mattak.git
         jupyter execute NuRadioMC/examples/Interactive/W01-simulate-neutrino-detector.ipynb
         jupyter execute NuRadioMC/examples/Interactive/W02-reading-nur-files.ipynb

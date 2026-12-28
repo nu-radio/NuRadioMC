@@ -283,12 +283,12 @@ class ray_tracing(ray_tracing_base):
         self._R = np.array(((c, -s, 0), (s, c, 0), (0, 0, 1)))
         X1r = self._X1
         X2r = np.dot(self._R, self._X2 - self._X1) + self._X1
-        self.__logger.debug("X1 = {}, X2 = {}".format(self._X1, self._X2))
-        self.__logger.debug('dphi = {:.1f}'.format(self._dPhi / units.deg))
-        self.__logger.debug("X2 - X1 = {}, X1r = {}, X2r = {}".format(self._X2 - self._X1, X1r, X2r))
+        self.__logger.debug("X1 = %s, X2 = %s", self._X1, self._X2)
+        self.__logger.debug("dphi = %.1f", self._dPhi / units.deg)
+        self.__logger.debug("X2 - X1 = %s, X1r = %s, X2r = %s", dX, X1r, X2r)
         self._x1 = np.array([X1r[0], X1r[2]])
         self._x2 = np.array([X2r[0], X2r[2]])
-        self.__logger.debug("2D points {} {}".format(self._x1, self._x2))
+        self.__logger.debug("2D points %s %s", self._x1, self._x2)
 
     def set_start_and_end_point_no_swap(self, x1, x2):
         """
@@ -1210,7 +1210,7 @@ class ray_tracing(ray_tracing_base):
         Parameters
         ----------
         src_zenith : float
-            Zenith angle of the incoming plane wave in air, in radians.
+            Zenith angle of the incoming plane wave in air at the surface, in radians.
             The angle is measured with respect to the surface normal and must
             be between 0 and pi/2 (incoming signals from above).
 
@@ -1228,12 +1228,15 @@ class ray_tracing(ray_tracing_base):
         NotImplementedError
             If the underlying 2D ray tracer does not implement the analytic
             plane-wave time difference calculation.
+        ValueError
+            If a receiver is above the surface (z > 0).
 
         Notes
         -----
         The calculation is only supported for incoming signals
         propagating from air into ice, corresponding to zenith angles between
-        0 and pi/2. In air we assume n=1.0, which is needed in order for the geometric projection approach to work. 
+        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the
+        model's air layer at the surface.
         It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.
         """
 
@@ -1249,6 +1252,11 @@ class ray_tracing(ray_tracing_base):
         if src_zenith > np.pi/2:
             self.__logger.warning(f"Source zenith angle: {src_zenith:3f} ({src_zenith/units.deg:2f} deg) is above pi/2 (90 deg)! Returning nan. The plane wave time difference calculation only works for signals traversing from air to ice, aka coming from above, aka having theta between 0 and 90 degrees. Make sure to catch this!")
             return np.nan
+
+        if self._X1[2] > 0 or self._X2[2] > 0:
+            raise ValueError(
+                f"Plane-wave time differences need both receivers in the ice (z <= 0); got z = "
+                f"{self._X1[2] / units.m:.2f} m and {self._X2[2] / units.m:.2f} m.")
 
         dt = self._r2d.get_time_difference_plane_wave_analytic(self._X1, self._X2, src_zenith, src_azimuth)
         return dt
