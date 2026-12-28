@@ -302,7 +302,6 @@ class ray_tracing(ray_tracing_base):
             stop point of the ray
         """
 
-
         super().set_start_and_end_point(x1, x2)
 
         dX = self._X2 - self._X1
@@ -366,7 +365,7 @@ class ray_tracing(ray_tracing_base):
         # check if not too many solutions were found (the same solution can potentially found twice because of numerical imprecision)
         if(self.get_number_of_solutions() > self.get_number_of_raytracing_solutions()):
             self.__logger.warning(f"[x1 {self._x1}, x2 {self._x2}] {self.get_number_of_solutions()} were found but only {self.get_number_of_raytracing_solutions()} are allowed!")
-            #self._results = []
+            # self._results = []
 
     def get_C0(self, iS):
         """ Returns the C0 parameter of the solution
@@ -1098,6 +1097,7 @@ class ray_tracing(ray_tracing_base):
             'ray_tracing_solution_type': self.get_solution_type(i_solution),
             'focusing_factor': focusing
         }
+
         return output_dict
 
     def apply_propagation_effects(self, efield, i_solution):
@@ -1125,7 +1125,6 @@ class ray_tracing(ray_tracing_base):
         """
         s_rate = efield.get_sampling_rate()
         spec = efield.get_frequency_spectrum()
-
 
         apply_attenuation = self._config['propagation']['attenuate_ice']
         if apply_attenuation:
@@ -1180,6 +1179,7 @@ class ray_tracing(ray_tracing_base):
                 spec = radiopropa_rays.raytracer_birefringence(launch_v, spec, s_rate) #, bire_model = bire_model --> has to be implemented
 
         efield.set_frequency_spectrum(spec, efield.get_sampling_rate())
+
         return efield
 
     def set_config(self, config):

@@ -748,6 +748,7 @@ def build_NuRadioEvents_from_hdf5(fin, fin_attrs, idxs):
     parent_id = idxs[0]
     event_group_id = fin['event_group_ids'][parent_id]
     event_group = NuRadioReco.framework.event.Event(event_group_id, parent_id)
+
     # add event generator info event
     for enum_entry in genattrs:
         if enum_entry.name in fin_attrs:

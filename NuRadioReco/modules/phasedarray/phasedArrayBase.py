@@ -335,7 +335,6 @@ class PhasedArrayBase():
         logger.debug("trigger channels: {}".format(traces.keys()))
         return traces, final_sampling_frequency
 
-
     def hilbert_envelope(self, coh_sum, adc_output='voltage', ideal_transformer=False, hilbert_n_taps=31, hilbert_coeff_gain=1):
 
         if ideal_transformer:
