@@ -5,7 +5,8 @@
 # needed for galactic noise simulations
 pygdsm @ git+https://github.com/telegraphic/pygdsm
 
-# needed to read in RNO-G data
+# needed to read in RNO-G data; first install the C library fftw3 and pkg-config (not available via pip), see
+# https://nu-radio.github.io/NuRadioMC/Introduction/pages/installation.html#other-optional-packages
 mattak @ git+https://github.com/RNO-G/mattak
 # optional module, helps with data/run selection of RNO-G data
 rnog-runtable @ git+ssh://git@github.com/RNO-G/rnog-runtable.git
