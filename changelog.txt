@@ -149,9 +149,6 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
-- The C++ version of `get_attenuation_length` (`attenuation.h`) returned the attenuation length of the ice for positions
-  above the surface instead of no attenuation (since v3.1.0). The C++ ray tracer does not evaluate it there, its results
-  are unchanged.
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.
