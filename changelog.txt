@@ -1,16 +1,29 @@
 Changelog - to keep track of all relevant changes
 
-please add an entry before a pull request merge only if it deprecates or removes something, or changes science results
-(a new feature, a fixed crash or a fixed NaN does not count)!
+please add an entry before a pull request merge only if it adds a major feature (e.g. a new module), deprecates or removes
+something, or changes science results (a fixed crash or a fixed NaN does not count)!
 
 version 3.2.0-dev
 new features:
+- Added the option to use custom (user-specified) amplifiers. Custom amplifiers can be provided as .csv files
+  under NuRadioReco/detector/amps/custom.
 - Implemented automatic windowing of the time-domain response in the `deteector.respone.Response` class (windowing performed by default in the __call__ method).
   Integrated in the RNO-G hardwareResponseIncoperator. If you do not use this module and neither the `deteector.respone.Response` class, your results are
   uneffected.
 - Improved simulation of galactic noise with the channelGalacticNoiseAdder for deep in-ice antennas: I) take into account attenuation (small effect),
   II) more realistic treatment of refraction, calculate refraction through the firn layer and not only on the ice-air boundary (changes effective angle
   at the antenna and thus has, depending on the antenna model a noticeable effect on signal strength in antenna)
+- Likelihood-based reconstruction modules, including minimization and matched filter classes. Specialized reconstruction modules for electric fields and
+  in-ice neutrino showers are implemeted. See https://arxiv.org/abs/2510.21925 and documentation for details.
+- Added `impulsiveSignalReconstructor` module to reconstruct 'generic' impulsive signals
+- New module `NuRadioMC.utilities.neutrino_fluxes` with neutrino flux models (IceCube fits, cosmogenic models of van Vliet,
+  Heinze and TA, source populations, AGN, GRB afterglows, blazars) as all-flavour dN/dE. The event generator uses it for its
+  GZK spectra instead of importing them from an example script.
+- Added `NuRadioReco.detector.RNO_G.rnog_detector_unc.UncertaintyAwareDetector`, which loads a nominal RNO-G detector
+  description together with a set of calibration eigenvariations and interpolates the detector continuously along
+  nuisance parameters. RNO-G detector descriptions can now also be imported from an in-memory dictionary
+  (`Detector.from_dict`), and `ModDetector` has methods to add, replace and remove individual signal-chain components.
+  Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
 - The Python backend of the single-layer analytic ray tracer missed most bottom-reflected rays that start downwards
