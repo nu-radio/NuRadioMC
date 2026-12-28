@@ -65,9 +65,6 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
-- Event browser: the 3D event overview and simulation plots failed for `.nur` files whose detector description cannot be used
-  (files simulated with an RNO-G detector, `rnog_detector.Detector`), the simulation plot also for files without one. They now
-  appear without the detector, with a note in the plot.
 - Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
   `powerIntegration` stored its channels, coincidence window and number of coincidences in the wrong trigger attributes;
   `digitalBeamformedEnvelopeTrigger` failed with a TypeError when creating its trigger object and, for triggered events,
