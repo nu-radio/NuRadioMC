@@ -157,6 +157,10 @@ class channelGalacticNoiseAdder:
         self.__caching = caching
         self.scaling = scaling
         self.__freqs = None
+        # Clear the caches in case `begin` is called again on the same instance: run() only clears them
+        # when the frequencies change, but a new sky model / n_side also invalidates them.
+        self._get_cached_antenna_response.cache_clear()
+        self._get_cached_noise_temperature_for_pixel.cache_clear()
         if self.__caching and 12 * n_side ** 2 * 2 > maxsize:
             logger.warning(
                 f"Caching for the vector effective length is enabled (with `maxsize={maxsize}`) and `n_side={n_side}` is to large, and thus "
@@ -629,9 +633,9 @@ def Tb_quiet_sun(nu, kind='linear'):
 @functools.lru_cache(maxsize=2)
 def _Tb_quiet_sun(kind='linear'):
     """ Returns function of Tb(f) """
-    
+
     # First column (i.e., entires data[::2]) is the frequency in MHz,
-    # second column (i.e., entries data[1::2]) is the brightness temperature in K.    
+    # second column (i.e., entries data[1::2]) is the brightness temperature in K.
     data = np.array([
         15.060724325205065, 122701.78220087259,
         15.876542140124316, 146675.73927896278,

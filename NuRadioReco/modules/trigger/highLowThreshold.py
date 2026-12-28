@@ -4,7 +4,6 @@ from NuRadioReco.framework.parameters import stationParameters as stnp
 from NuRadioReco.framework.trigger import HighLowTrigger
 from NuRadioReco.modules.analogToDigitalConverter import analogToDigitalConverter
 import numpy as np
-import time
 import logging
 
 logger = logging.getLogger('NuRadioReco.HighLowTriggerSimulator')
@@ -54,7 +53,9 @@ def get_high_low_triggers(trace, high_threshold, low_threshold,
     else:
         padded_trace = trace
 
-    num_frames = int((len(padded_trace) - n_bins_coincidence) / step)
+    # A trace of N samples contains (N - window) // step + 1 complete windows. The last window ends
+    # exactly at the last sample, so as_strided stays in bounds.
+    num_frames = int((len(padded_trace) - n_bins_coincidence) / step) + 1
     num_real_frames = int(len(trace) / step)
 
     logger.debug("length of trace {} samples, coincidence window {}, num window bins {}".format(
@@ -125,7 +126,8 @@ def get_majority_logic(tts, number_of_coincidences=2, time_coincidence=32 * unit
         else:
             trace = tts[i]
 
-        num_frames = int((len(trace) - n_bins_coincidence) / step)
+        # same as in get_high_low_triggers: keep the last complete window
+        num_frames = int((len(trace) - n_bins_coincidence) / step) + 1
 
         # Use the stride trick again.
         trace_windowed = np.lib.stride_tricks.as_strided(
@@ -150,7 +152,6 @@ class triggerSimulator:
     """
 
     def __init__(self):
-        self.__t = 0
         self.begin()
 
     def begin(self, log_level=logging.NOTSET):
@@ -236,7 +237,6 @@ class triggerSimulator:
         has_triggered: bool
             True if the trigger condition was met
         """
-        t = time.time()
 
         if use_digitization:
             adcConverter = analogToDigitalConverter()
@@ -330,15 +330,11 @@ class triggerSimulator:
 
         station.set_trigger(trigger)
 
-        self.__t += time.time() - t
 
         return has_triggered
 
     def end(self):
-        from datetime import timedelta
-        dt = timedelta(seconds=self.__t)
-        logger.info("total time used by this module is {}".format(dt))
-        return dt
+        pass
 
 
 def _get_threshold_channel(threshold, channel_id):

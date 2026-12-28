@@ -61,6 +61,112 @@ def _check_detector_time(method):
         return method(self, *method_args, **method_kwargs)
     return _impl
 
+def _format_t(t, f="%Y-%m-%d %H:%M:%S"):
+    return t.strftime(f)
+
+
+def _component_entry_to_response(component_entry, station_id, channel_id, logger = None, log_level = logging.NOTSET):
+    """
+    Convert a single entry of a channel's signal chain into a `Response` object.
+
+    The entry is interpreted according to its ``collection``:
+
+    - ``gain_calibration``: a constant gain from ``gain_factor`` and ``gain_factor_unit``,
+      with zero time delay.
+    - ``time_delays``: a pure time delay from ``time_delay`` and ``time_delay_unit``,
+      represented by a constant gain of one.
+    - anything else (treated as a measured S21): amplitude and phase from ``mag``,
+      ``phase`` and ``y-axis_units``, tabulated at ``frequencies``. An optional
+      ``attenuator`` (in dB) is applied to the amplitude, and an optional ``time_delay``
+      (in ns) is stored with the response. If no time delay is present, a warning is
+      logged and a delay of zero is assumed.
+
+    A missing ``collection`` is added to the entry in place and treated as ``"default"``.
+    A missing ``weight`` defaults to 1.
+
+    Parameters
+    ----------
+    component_entry: dict
+        Signal-chain component entry as stored in the ``response_chain`` of a channel.
+
+    station_id: int
+        Station id the component belongs to, used for warning messages and the
+        `Response` bookkeeping.
+
+    channel_id: int
+        Channel id the component belongs to, used for warning messages and the
+        `Response` bookkeeping.
+
+    logger: `logging.Logger` or None
+        Logger used for warnings. If None, the ``NuRadioReco.RNOGDetector`` logger
+        is used. (Default: None)
+
+    log_level: int
+        Log level forwarded to the `Response` object. (Default: ``logging.NOTSET``)
+
+    Returns
+    -------
+    response: `Response`
+        Response object describing the component.
+    """
+
+    if logger is None:
+        logger = logging.getLogger("NuRadioReco.RNOGDetector")
+
+    # Skip drab_board if its equal with iglu (see warning above)
+    # if is_equal and component_entry["collection"] == "drab_board":
+    #     continue
+
+    if "collection" not in component_entry:
+        component_entry["collection"] = "default"
+
+    if component_entry['collection'] == "gain_calibration":
+        ydata = component_entry["gain_factor"]
+        y_units = component_entry["gain_factor_unit"]
+        frequencies = None
+        time_delay = 0
+        weight = component_entry.get("weight", 1)  # returns 1 as the default if weight is not included
+
+    elif component_entry['collection'] == "time_delays":
+        ydata = 1  # Fake gain factor of 1 in magitude (does nothing)
+        y_units = "mag"
+        frequencies = None
+        time_delay = component_entry["time_delay"] * getattr(units, component_entry["time_delay_unit"])
+        weight = component_entry.get("weight", 1)  # returns 1 as the default if weight is not included
+
+    else:
+        # Get the response data
+        ydata = [component_entry["mag"], component_entry["phase"]]
+        y_units = component_entry["y-axis_units"]
+        frequencies = component_entry["frequencies"]
+
+        weight = component_entry.get("weight", 1) # returns 1 as the default if weight is not included
+        attenuator = component_entry.get("attenuator", 0) # returns 0 as the default if attenuator is not included
+
+        if "time_delay" in component_entry:
+            time_delay = component_entry["time_delay"]
+        else:
+            logger.warning(
+                f"The signal chain component \"{component_entry['collection']}\" with the name \"{component_entry['name']}\" of station.channel "
+                f"{station_id}.{channel_id} has no time delay stored... "
+                "Set component time delay to 0")
+            time_delay = 0
+
+        # Apply the addtional attenuator (stored in dB) to the response if present in measurement
+        if attenuator:
+            if y_units[0] == "dB":
+                ydata[0] = np.asarray(ydata[0]) + attenuator
+            elif y_units[0].lower() == "mag":
+                ydata[0] = np.asarray(ydata[0]) * 10 ** (attenuator / 20)
+            else:
+                raise KeyError
+
+    return Response(
+            frequencies, ydata, y_units,
+            time_delay=time_delay, weight=weight,
+            name=f'{component_entry["collection"]}:{component_entry["name"]}',
+            station_id=station_id, channel_id=channel_id,
+            log_level=log_level)
 
 class Detector():
     def __init__(self, database_connection='RNOG_public', log_level=logging.NOTSET, over_write_handset_values=None,
@@ -92,8 +198,10 @@ class Detector():
             If True, query the entire detector describtion all at once when calling Detector.update(...) (if necessary).
             This value is currently set to ``False`` by default to avoid errors due to missing information in the database.
 
-        detector_file : str
-            File to import detector description instead of querying from DB. (Default: None -> query from DB)
+        detector_file : str or dict
+            File to import detector description instead of querying from DB, or an in-memory
+            detector description (as written by ``Detector.export`` / ``Detector.export_as_string``).
+            (Default: None -> query from DB)
 
         select_stations : int or list(int) (Default: None)
             Select a station or list of stations using their station ids for which the describtion is provided.
@@ -140,7 +248,9 @@ class Detector():
             select_stations = [select_stations]
 
         self.selected_stations = select_stations
-        self.logger.info(f"Select the following stations (if possible): {select_stations}")
+        if self.selected_stations is not None:
+            self.logger.info(f"Select the following stations (if possible): {select_stations}")
+
         self.__db = None
         if detector_file is None:
             self._det_imported_from_file = False
@@ -152,9 +262,10 @@ class Detector():
             if database_time is not None:
                 self.__db.set_database_time(database_time)
 
-            self.logger.info(
+            self.logger.debug(
                 "Collect time periods of station commission/decommission ...")
             self._time_periods_per_station = self.__db.query_modification_timestamps_per_station()
+
             self.logger.info(
                 f"Found the following stations in the database: {list(self._time_periods_per_station.keys())}")
 
@@ -179,7 +290,10 @@ class Detector():
         else:
             self._query_all = None  # specific case for file imported detector descriptions
             self._det_imported_from_file = True
-            self._import_from_file(detector_file)
+            if isinstance(detector_file, dict):
+                self._import_from_dict(detector_file)
+            else:
+                self._import_from_file(detector_file)
 
         # This should be set with Detector.update(..) and corresponds to the time of a measurement.
         # It will be use to decide which components are commissioned at the time of the measurement
@@ -189,7 +303,10 @@ class Detector():
         over_write_handset_values = over_write_handset_values or {}
         self.__default_values.update(over_write_handset_values)
 
-        info = f"Query entire detector description at once: {self._query_all}"
+        if not self._det_imported_from_file:
+            info = f"Query entire detector description at once: {self._query_all}"
+        else:
+            info = ""
 
         info += "\nUsing the following hand-set values:"
         n = np.amax([len(key) for key in self.__default_values.keys()]) + 3
@@ -200,6 +317,27 @@ class Detector():
 
         self.assume_inf = None  # Compatibility with other detectors classes
         self.antenna_by_depth = None  # Compatibility with other detectors classes
+
+    @classmethod
+    def from_dict(cls, detector_dict, **kwargs):
+        """
+        Construct a detector description from an in-memory dictionary rather than from the DB or a file.
+
+        Parameters
+        ----------
+        detector_dict: dict
+            Detector description as exported by ``Detector.export``
+
+        **kwargs:
+            Further arguments passed on to the ``Detector`` constructor (e.g. ``log_level`` or
+            ``select_stations``).
+
+        Returns
+        -------
+        detector: ``Detector``
+            Detector description described by ``detector_dict``
+        """
+        return cls(detector_file = detector_dict, **kwargs)
 
     @property
     def signal_chain_measurement_name(self):
@@ -339,18 +477,20 @@ class Detector():
 
         return json.dumps(export_dir, **dumps_kwargs)
 
-    def _import_from_file(self, detector_file):
+    def _import_from_dict(self, import_dict, source = "in-memory dict"):
+        """
+        Populate the internal buffers of the detector from an in-memory detector description.
 
-        if detector_file.endswith(".json.xz"):
-            with lzma.open(detector_file, "r") as f:
-                import_dict = json.load(f)
-        elif detector_file.endswith(".json"):
-            with open(detector_file, "r") as f:
-                import_dict = json.load(f)
-        else:
-            raise ValueError(f"Unknown filetype (extension), can not import detector from {detector_file}. "
-                                "Allowed are only: \".json\" and \".json.xz\"")
+        Parameters
+        ----------
+        import_dict: dict
+            Detector description with entries ``version``, ``stations``, ``default_values``,
+            ``periods``, ...
 
+        source: str
+            Description of where ``import_dict`` was imported from, used for logging only.
+            (Default: "in-memory dict")
+        """
         if "version" in import_dict and import_dict["version"] == 1:
             self.__buffered_stations = {}
             self.additional_data = import_dict.get("additional_data", None)
@@ -364,6 +504,8 @@ class Detector():
                 station_data["channels"] = {int(channel_id): channel_data for channel_id, channel_data in station_data["channels"].items()}
                 station_data["devices"] = {int(device_id): device_data for device_id, device_data in station_data["devices"].items()}
                 self.__buffered_stations[int(station_id)] = station_data
+
+            self.logger.info(f"Imported the following stations from file: {', '.join([str(st) for st in self.__buffered_stations])}")
 
             # need to convert modification_timestamps back to datetime objects
             self._time_periods_per_station = {
@@ -379,16 +521,51 @@ class Detector():
                 self._time_periods_per_station[station_id]["station_commission_timestamps"] = [modification_timestamps[0]]
                 self._time_periods_per_station[station_id]["station_decommission_timestamps"] = [modification_timestamps[-1]]
 
+            table_rows = [
+                (str(station_id), value["station_commission_timestamps"][0].date().isoformat(),
+                 value["station_decommission_timestamps"][0].date().isoformat())
+                for station_id, value in self._time_periods_per_station.items()
+            ]
+            header = ("Station", "Commissioned", "Decommissioned")
+            col_widths = [max(len(row[i]) for row in [header] + table_rows) for i in range(3)]
+            table_str = "\n".join(
+                " | ".join(col.center(col_widths[i]) for i, col in enumerate(row))
+                for row in [header] + table_rows
+            )
+            self.logger.info(f"De/commission timestamps per station:\n{table_str}")
+
             self._time_period_index_per_station = {
                 st_id: 1 for st_id in self.__buffered_stations}
             self.__default_values = import_dict["default_values"]
         else:
-            self.logger.error(f"{detector_file} with unknown version.")
-            raise ReferenceError(f"{detector_file} with unknown version.")
+            self.logger.error(f"{source} with unknown version.")
+            raise ReferenceError(f"{source} with unknown version.")
 
         # print any potential comment present in this detector description
-        if self.comment is not None:
+        if self.comment is not None and self.comment != "":
             self.logger.info("\n".join(["Loaded detector description with comment:", self.comment]))
+
+    def _import_from_file(self, detector_file):
+        """
+        Read a detector description from a file and populate the internal buffers with it.
+
+        Parameters
+        ----------
+        detector_file: str
+            Filename of the detector description. Allowed extensions are ".json" and ".json.xz".
+        """
+
+        if detector_file.endswith(".json.xz"):
+            with lzma.open(detector_file, "r") as f:
+                import_dict = json.load(f)
+        elif detector_file.endswith(".json"):
+            with open(detector_file, "r") as f:
+                import_dict = json.load(f)
+        else:
+            raise ValueError(f"Unknown filetype (extension), can not import detector from {detector_file}. "
+                                "Allowed are only: \".json\" and \".json.xz\"")
+
+        self._import_from_dict(import_dict, source = detector_file)
 
     def _check_update_buffer(self):
         """
@@ -443,13 +620,28 @@ class Detector():
                 "Set invalid time for detector. Time has to be of type `datetime.datetime`")
             raise TypeError(
                 "Set invalid time for detector. Time has to be of type `datetime.datetime`")
+
+        # FS: The database does not import the timestamps with time zones. Once this is fixed the following
+        # block can be uncommented.
+        # if time.tzinfo is None:
+        #     self.logger.warning(f"The detector time object has not time zone, assuming UTC ...")
+        #     time = time.replace(tzinfo=datetime.timezone.utc)
+
         self.__detector_time = time
 
+        if not self._det_imported_from_file:
+            if self.__db is None:
+                self.logger.error("Database is None.")
+                raise ValueError("Database is None.")
+
+            self.__db.set_detector_time(time)
+
+
     def get_detector_time(self):
-        """
+        """ Return current detector time
+
         Returns
         -------
-
         time: `datetime.datetime`
             Detector time
         """
@@ -489,25 +681,36 @@ class Detector():
         if isinstance(time, astropy.time.Time):
             time = _convert_astro_time_to_datetime(time)
 
-        if self.__detector_time is None:
-            self.logger.info(f"Update detector to {time}")
-
         self.__set_detector_time(time)
-        if not self._det_imported_from_file:
-            self.__db.set_detector_time(time)
 
         update_buffer_for_station = self._check_update_buffer()
         any_update = bool(np.any([v for v in update_buffer_for_station.values()]))
 
         if self._det_imported_from_file and any_update:
-            self.logger.warning(f"Update detector to {time}")
-            self.logger.error(
-                "You have imported the detector description from a pickle/json file but it is not valid anymore. Full stop!")
-            raise ValueError(
-                "You have imported the detector description from a pickle/json file but it is not valid anymore. Full stop!")
+            for station_id, need_update in update_buffer_for_station.items():
+                if need_update:
+                    self.logger.warning(
+                        f"Station {station_id} is not valid anymore at {_format_t(time)} but the detector description "
+                        "was imported from a pickle/json file and can not be updated. Dropping this "
+                        "station's description entirely.")
+                    # remove everything (could be handled smarter ...)
+                    self.__buffered_stations[station_id] = {}
 
-        if any_update:
-            self.logger.info(f"Update detector to {time}")
+            if not any(self.__buffered_stations.values()):
+                self.logger.error(
+                    "You have imported the detector description from a json file but none of the "
+                    f"stations' description are valid anymore for {_format_t(time)}. Change the detector time by "
+                    "calling `det.update(...)`. Full stop!")
+                raise ValueError(
+                    "You have imported the detector description from a json file but none of the "
+                    f"stations' description are valid anymore for {_format_t(time)}. Change the detector time by "
+                    "calling `det.update(...)`. Full stop!")
+
+        elif any_update:
+            self.logger.info(
+                "Update description of station(s) "
+                f"{', '.join(str(st) for st, up in update_buffer_for_station.items() if up)} to {_format_t(time)}")
+
             for key in self.__buffered_stations:
                 if update_buffer_for_station[key]:
                     # remove everything (could be handled smarter ...)
@@ -590,7 +793,7 @@ class Detector():
     def _query_station_information(self, station_id, query_all_information):
         """
         Query information about a specific station from the database via the db_mongo_read interface.
-        You can query only information from the station_list collection (query_all_information=False) 
+        You can query only information from the station_list collection (query_all_information=False)
         or the complete information of the station (query_all_information=True).
 
         Parameters
@@ -608,7 +811,7 @@ class Detector():
             raise ValueError(
                 f"Query information for station {station_id} which is still in buffer.")
 
-        self.logger.info(
+        self.logger.debug(
             f"Query information for station {station_id} at {self.get_detector_time()}")
 
         if query_all_information:
@@ -796,6 +999,51 @@ class Detector():
         return np.array(self.__buffered_stations[station_id]["station_position"]["position"])
 
     @_check_detector_time
+    def get_ice_model(self, station_id):
+        """
+        Returns the ice model attached to a specific station.
+
+        The ice model is not part of the detector description stored in the database, it has
+        to be attached explicitly, see ``ModDetector.set_ice_model``. The object is constructed
+        from the stored description on every call, i.e. a new instance is returned each time
+        this function is called.
+
+        Parameters
+        ----------
+        station_id: int
+            The station id
+
+        Returns
+        -------
+        ice_model: `NuRadioMC.utilities.medium_base.IceModel`
+            Ice model object described by the description attached to this station
+
+        Notes
+        -----
+        Only calibrated detector descriptions (shipped as JSON files) carry an ice model; descriptions
+        queried from the database do not, and a `KeyError` is raised in that case.
+
+        A model attached to a database-queried description is dropped once the station description is
+        re-queried (e.g. by `update` when the detector time enters a new period) and has to be attached
+        again (``ModDetector.set_ice_model``); imported descriptions are never re-queried.
+
+        See Also
+        --------
+        NuRadioMC.utilities.medium.get_ice_model
+        """
+
+        if _keys_not_in_dict(self.__buffered_stations, [station_id, "ice_model"]):
+            raise KeyError(
+                    f"\"ice_model\" not in buffer for station {station_id}. Is there an ice model attached to this station?")
+
+        model_spec = self.__buffered_stations[station_id]["ice_model"]
+
+        import importlib
+        module = importlib.import_module("NuRadioMC.utilities.medium_base")
+        class_ = getattr(module, model_spec["type"])
+        return class_(**model_spec["args"])
+
+    @_check_detector_time
     def get_relative_position(self, station_id, channel_id):
         """
         Get the relative position of a specific channel/antenna with respect to the station center
@@ -972,68 +1220,8 @@ class Detector():
             #             "responses are the same (because we measure them together in the lab). "
             #             "Skip the drab board response.")
 
-            responses = []
-            for component_entry in measurement_components_list:
-                # Skip drab_board if its equal with iglu (see warning above)
-                # if is_equal and component_entry["collection"] == "drab_board":
-                #     continue
-
-                if "collection" not in component_entry:
-                    component_entry["collection"] = "default"
-
-                if component_entry['collection'] == "gain_calibration":
-                    ydata = component_entry["gain_factor"]
-                    y_units = component_entry["gain_factor_unit"]
-                    frequencies = None
-                    time_delay = 0
-                    weight = component_entry.get("weight", 1)  # returns 1 as the default if weight is not included
-
-                elif component_entry['collection'] == "time_delays":
-                    ydata = 1  # Fake gain factor of 1 in magitude (does nothing)
-                    y_units = "mag"
-                    frequencies = None
-                    time_delay = component_entry["time_delay"] * getattr(units, component_entry["time_delay_unit"])
-                    weight = component_entry.get("weight", 1)  # returns 1 as the default if weight is not included
-
-                else:
-                    # Get the response data
-                    ydata = [component_entry["mag"], component_entry["phase"]]
-                    y_units = component_entry["y-axis_units"]
-                    frequencies = component_entry["frequencies"]
-
-                    if "weight" not in component_entry.keys():
-                        self.logger.warning(
-                            f"Component {component_entry['collection']} with the name {component_entry['name']} "
-                            "does not have a weight. Assume a weight of 1 ...")
-
-                    weight = component_entry.get("weight", 1) # returns 1 as the default if weight is not included
-                    attenuator = component_entry.get("attenuator", 0) # returns 0 as the default if attenuator is not included
-
-                    if "time_delay" in component_entry:
-                        time_delay = component_entry["time_delay"]
-                    else:
-                        self.logger.warning(
-                            f"The signal chain component \"{component_entry['collection']}\" with the name \"{component_entry['name']}\" of station.channel "
-                            f"{station_id}.{channel_id} has no time delay stored... "
-                            "Set component time delay to 0")
-                        time_delay = 0
-
-                    # Apply the addtional attenuator (stored in dB) to the response if present in measurement
-                    if attenuator:
-                        if y_units[0] == "dB":
-                            ydata[0] = np.asarray(ydata[0]) + attenuator
-                        elif y_units[0].lower() == "mag":
-                            ydata[0] = np.asarray(ydata[0]) * 10 ** (attenuator / 20)
-                        else:
-                            raise KeyError
-                response = Response(
-                    frequencies, ydata, y_units,
-                    time_delay=time_delay, weight=weight,
-                    name=f'{component_entry["collection"]}:{component_entry["name"]}',
-                    station_id=station_id, channel_id=channel_id,
-                    log_level=self.__log_level)
-
-                responses.append(response)
+            responses = [_component_entry_to_response(entry, station_id, channel_id, self.logger, self.__log_level) 
+                         for entry in measurement_components_list]
 
             # Buffer object
             signal_chain_dict[response_key] = np.prod(responses)
@@ -1229,7 +1417,6 @@ class Detector():
         channel_info = self.__get_channel(
             station_id, channel_id, with_signal_chain=True)
         return channel_info['ant_type']
-
 
     def get_number_of_samples(self, station_id, channel_id=None):
         """ Get number of samples for recorded waveforms
@@ -1449,6 +1636,11 @@ class Detector():
                 if key == "gain_calibration":
                     continue  # skip gain calibration, it has no time delay
 
+                weight = component_dic.get("weight", 1)
+                if key == "time_delays":
+                    time_delay += weight * component_dic["time_delay"] * getattr(units, component_dic["time_delay_unit"])
+                    continue
+
                 ydata = [component_dic["mag"], component_dic["phase"]]
                 # This is different from within `get_signal_chain_response` because we do set the time delay here
                 # and thus we do not remove it from the response.
@@ -1456,7 +1648,6 @@ class Detector():
                                     name=key, station_id=station_id, channel_id=channel_id,
                                     log_level=self.__log_level)
 
-                weight = component_dic.get("weight", 1)
                 time_delay += weight * response.calculate_time_delay()
 
         return time_delay

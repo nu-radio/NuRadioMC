@@ -21,6 +21,9 @@
 *.npy
 *.root
 
+# lock files of downloads (NuRadioReco/utilities/dataservers.py)
+*.lock
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -140,6 +143,9 @@ venv.bak/
 .project
 .pydevproject
 .settings
+
+# neovim
+.nvim.lua
 
 #Mac nonsense
 .DS_Store

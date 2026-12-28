@@ -9,7 +9,6 @@ from NuRadioReco.utilities import units, ice
 from numpy.lib import scimath as SM
 from scipy import constants
 from scipy.spatial.transform import Rotation
-import radiotools.helper as hp
 import numpy as np
 import logging
 logger = logging.getLogger('NuRadioReco.geometryUtilities')
@@ -336,7 +335,7 @@ def fresnel_factors_and_signal_zenith(detector, station, channel_id, zenith):
 
     elif position[2] > 0 and zenith > 0.5 * np.pi:
         # now the signal is coming from below, do we have an antenna above the surface?
-        zenith_antenna = get_fresnel_angle(zenith, n2=1., n1=n_ice)
+        zenith_antenna = get_fresnel_angle(zenith, n_2=1., n_1=n_ice)
 
     if zenith_antenna is None:
         logger.warning(
@@ -383,6 +382,8 @@ def analytic_plane_wave_fit(dt, pos, n_index=1.000293):
     """
     if len(dt) > 3:
         logger.warning("System overdetermined, using only first three time delays & observers")
+
+    import radiotools.helper as hp  # lazy: radiotools is not needed to import this module
 
     dpos = pos - pos[0:1]
     rot = None

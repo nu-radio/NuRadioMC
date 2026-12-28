@@ -11,6 +11,8 @@ import numpy as np
 import os
 from NuRadioReco.utilities import units
 
+import functools
+
 logger = medium_base.logger
 
 try:
@@ -55,6 +57,7 @@ in the a RadioPropaIceWrapper object, you can do this by redefining the
 
 
 class southpole_simple(medium_base.IceModelSimple):
+    """RICE2014/SP model from https://doi.org/10.1088/1475-7516/2018/07/055"""
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 RICE2014/SP model
         # define model parameters (RICE 2014/southpole)
@@ -67,6 +70,7 @@ class southpole_simple(medium_base.IceModelSimple):
 
 
 class southpole_2015(medium_base.IceModelSimple):
+    """SPICE2015/SP model from https://doi.org/10.1088/1475-7516/2018/07/055"""
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 SPICE2015/SP model
         super().__init__(
@@ -78,6 +82,7 @@ class southpole_2015(medium_base.IceModelSimple):
 
 
 class ARAsim_southpole(medium_base.IceModelSimple):
+    """ARA SPICE 2015/southpole model"""
     def __init__(self):
         # define model parameters (SPICE 2015/southpole)
         super().__init__(
@@ -90,6 +95,7 @@ class ARAsim_southpole(medium_base.IceModelSimple):
 
 
 class ARA_2022(medium_base.IceModelSimple):
+    """ARA/southpole model from https://journals.aps.org/prd/pdf/10.1103/PhysRevD.105.122006"""
     def __init__(self):
         # define model parameters (ARA/southpole) -> https://journals.aps.org/prd/pdf/10.1103/PhysRevD.105.122006
         super().__init__(
@@ -103,12 +109,54 @@ class ARA_2022(medium_base.IceModelSimple):
 class birefringence_medium(medium_base.IceModelBirefringence):
 
     def __init__(self, bir_model='southpole_A'):
+        """
+        Birefringent medium
+
+        Parameters
+        ----------
+        bir_model : str
+            Which birefringent medium to use. Options are:
+
+            * southpole_A - assumes a constant index of refraction at shallow and deep depths
+            * southpole_B - assumes a converging index of refraction at shallow depths
+            * southpole_C - no birefringence as nx = ny = nz
+            * southpole_D - assumes a constant average over all depths
+            * southpole_E - assumes ny and nz to be the same value at the average of the two
+            * greenland_A - most reasonable interpolation
+            * greenland_B - assumes ny and nx to be the same value at the average of the two
+            * greenland_C - assumes ny and nx to diverge more than the data indicates
+
+        Notes
+        -----
+        The southpole models A, B, D, E were presented in the paper: N. Heyer and C. Glaser,
+        First-principle calculation of birefringence effects for in-ice
+        radio detection of neutrinos, eprint: 2205.06169.
+
+        The Greenland ice models are based on the data in Aguilar, J. A. and others,
+        Radiofrequency Ice Dielectric Measurements at Summit Station, Greenland, eprint: 2212.10285
+
+        In order to use the data, spline interpolated functions were fitted to the data points.
+        As the data only cover a certain depth range there is room for interpretation on
+        how to extrapolate the data to more shallow and deeper depth regions.
+        The file IceModel_interpolation.py can be used to adjust the interpolation method and come up with new ice models.
+        As the data was taken at the South Pole, the models created with this data set should be called
+        "birefringence_southpole_X.npy", where the X marks the model identifier.
+        """
+        f = self._load_binary_data(bir_model)
+        super().__init__(bir_model=f)
+
+    @staticmethod
+    @functools.lru_cache(maxsize=8)
+    def _load_binary_data(bir_model):
         # from https://link.springer.com/article/10.1140/epjc/s10052-023-11238-y
         filepath = os.path.dirname(os.path.realpath(__file__)) + '/birefringence_models/birefringence_' + bir_model + '.npy'
-        super().__init__(bir_model=np.load(filepath, allow_pickle=True))
-
+        return np.load(filepath, allow_pickle=True)
 
 class mooresbay_simple(medium_base.IceModelSimple):
+    """MB1 model from https://doi.org/10.1088/1475-7516/2018/07/055
+
+    Includes reflective layer at -576 m from https://doi.org/10.3189/2015JoG14J214
+    """
     def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 MB1 model
         super().__init__(
@@ -126,7 +174,11 @@ class mooresbay_simple(medium_base.IceModelSimple):
 
 
 class mooresbay_simple_2(medium_base.IceModelSimple):
-    def __init__(self):\
+    """MB2 model from https://doi.org/10.1088/1475-7516/2018/07/055
+
+    Includes reflective layer at -576 m from https://doi.org/10.3189/2015JoG14J214
+    """
+    def __init__(self):
         # from https://doi.org/10.1088/1475-7516/2018/07/055 MB2 model
         super().__init__(
             n_ice = 1.78,
@@ -143,6 +195,7 @@ class mooresbay_simple_2(medium_base.IceModelSimple):
 
 
 class greenland_simple(medium_base.IceModelSimple):
+    """Greenland ice model from C. Deaconu, fit to data from Hawley '08, Alley '88"""
     def __init__(self):
         # from C. Deaconu, fit to data from Hawley '08, Alley '88
         # rho(z) = 917 - 602 * exp (-z/37.25), using n = 1 + 0.78 rho(z)/rho_0
@@ -153,8 +206,21 @@ class greenland_simple(medium_base.IceModelSimple):
             delta_n = 0.51,
             )
 
+class greenland_simple_nils(medium_base.IceModelSimple):
+
+    def __init__(self):
+        super().__init__(
+            z_bottom = -3000*units.meter,
+            n_ice = 1.781,
+            z_0 = 45.20*units.meter,
+            delta_n = 0.485,
+            )
+                
+
 class greenland_firn(medium_base.IceModel):
     """
+    double exponential ice model at summit, Greenland
+
     This model can only be used with the radiopropa raytracer.
     Therefor, the model is implemented through radiopropa.
     """
@@ -219,7 +285,6 @@ class greenland_firn(medium_base.IceModel):
     def get_index_of_refraction(self, position):
         """
         returns the index of refraction at position.
-        Overwrites function of the mother class
 
         Parameters
         ----------
@@ -237,7 +302,6 @@ class greenland_firn(medium_base.IceModel):
     def get_average_index_of_refraction(self, position1, position2):
         """
         returns the average index of refraction between two points
-        Overwrites function of the mother class
 
         Parameters
         ----------
@@ -259,7 +323,6 @@ class greenland_firn(medium_base.IceModel):
     def get_gradient_of_index_of_refraction(self, position):
         """
         returns the gradient of index of refraction at position
-        Overwrites function of the mother class
 
         Parameters
         ----------
@@ -295,7 +358,7 @@ class greenland_perturbation(greenland_firn):
     def __init__(self):
         greenland_firn.__init__(self)
 
-    def _compute_default_ice_model_radiopropa(self,discontinuity=False):
+    def _compute_default_ice_model_radiopropa(self, discontinuity=False):
         """
         Computes a default object holding the radiopropa scalarfield and necessary radiopropa
         moduldes that define the medium in radiopropa. It uses the parameters of the medium
@@ -318,7 +381,8 @@ class greenland_perturbation(greenland_firn):
 class greenland_poly5(medium_base.IceModelExponentialPolynomial):
     """
     Fifth-degree exponential polynomial model for Summit Station, Greenland by Oeyen B.
-    https://doi.org/10.5281/zenodo.15067984
+
+    See https://doi.org/10.5281/zenodo.15067984 for more details
     """
     def __init__(self, density_factor=0.851 * (units.cm**3 / units.gram)):
         """
@@ -369,3 +433,89 @@ def get_ice_model(name):
         raise NotImplementedError('The ice model you are trying to use is not implemented. Please choose another ice model or implement a new one.')
     else:
         return globals()[name]()
+
+
+class greenland_firn_layered(medium_base.IceModelExpLayers):
+    """
+    Two-layer refractive index model.
+     
+    values taken from greenland_firn and adapted to match the expected medium definition needed for the multi layer analytic raytracer.
+    Combination of firn layer (settling and freezing of snow in shallow ice) and bubbly ice.
+    """
+    def __init__(self):
+        
+        layers = [
+            {
+                "z_min": -14.9,
+                "z_max": 0.0,
+                "n_ice": 1.78,
+                "delta_n": 0.502,
+                "z_0": 30.8,
+                "region": "firn",
+                "region_name": "Firn"
+            },
+            {
+                "z_min": -3000.0,
+                "z_max": -14.9,
+                "n_ice": 1.78,
+                "delta_n": 0.446,
+                "z_0": 40.9,
+                "region": "ice",
+                "region_name": "Ice"
+            }
+        ]
+
+        super().__init__(
+            layers=layers
+        )
+
+# Air above Summit Station, Greenland (3216 m a.s.l.), for the Greenland models with an air layer:
+# n(z) = 1 + 2.14e-4 * exp(-z / 9 km), z above the snow surface.
+# Refractivity N = (n - 1) * 1e6 = 77.6 P / T + 3.732e5 e / T^2 (ITU-R P.453; P, e in hPa, T in K), evaluated on the
+# NOAA GML Summit hourly meteorology 2008-2026 (https://gml.noaa.gov/aftp/data/meteorology/in-situ/sum/), April to
+# October (the RNO-G data-taking season): mean P = 672.6 hPa, T(2 m) = -21.0 C, water-vapour term 6.8 (from the
+# relative humidity) -> N = 213.9 (5-95%: 205.6-223.5; monthly means 212-217).
+# Scale height of the air density for the mean T and a lapse rate of 6.5 K/km: T / (g / R_d - 6.5 K/km) = 9.1 km
+# (isothermal: 7.4 km). The US standard atmosphere at sea level would give n - 1 = 2.7e-4.
+N_AIR_SUMMIT = 1 + 2.14e-4
+AIR_SCALE_HEIGHT_SUMMIT = 9 * units.km
+
+
+class greenland_3exp_density(medium_base.IceModelContinuousExpLayers):
+    """
+    (3+1) layer refractive index model. Three layer model in ice plus one air layer.
+     
+    Values for below the ice obtained from a fit to ice core density data.
+    Combination of air layer above z=0.0, snow layer,
+    firn layer (settling and freezing of snow in shallow ice) and bubbly ice.
+    """
+
+    def __init__(self):
+        super().__init__(
+            nN = 1.778,
+            delta_nN = 1.120,
+            ls = [28.606, 73.728, 8.848],
+            zs = [-80.5, -14.9],
+            n_air_surface = N_AIR_SUMMIT,
+            air_scale_height = AIR_SCALE_HEIGHT_SUMMIT
+        )
+
+class greenland_3exp_timing_2025(medium_base.IceModelContinuousExpLayers):
+    """
+    (3+1) layer refractive index model. Three layer model in ice plus one air layer.
+
+    Values for below the ice obtained from a fit to absolute-timing data
+    taken during the 2025 Summit field season.
+    Combination of air layer above z=0.0, snow layer,
+    firn layer (settling and freezing of snow in shallow ice) and bubbly ice.
+    """
+
+    def __init__(self):
+        super().__init__(
+            nN = 1.778,
+            delta_nN = 1.0659,
+            ls = [29.3437, 62.2818, 15.88],
+            zs = [-80.5, -14.9],
+            n_air_surface = N_AIR_SUMMIT,
+            air_scale_height = AIR_SCALE_HEIGHT_SUMMIT
+        )
