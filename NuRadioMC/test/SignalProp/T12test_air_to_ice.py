@@ -117,7 +117,7 @@ def test_plane_wave_receiver_above_surface():
 
 # (distance, emitter height, receiver depth) in m. Near-horizontal rays from low emitters have p > 1 (allowed up to
 # n at the emitter, as n > 1 near the surface). (7000, 1, -97) is at 76 % of the direct reach (9252 m), where p is
-# within 1e-12 of n at the emitter; the 50 m emitters cover p = 1 -+ 2e-7 (alpha = 1 - p^2 -> 0 in the air layer).
+# within 1e-12 of n at the emitter; the 50 m emitters cover p = 1 -+ 2e-7 (c = n_ice^2 - p^2 = 1 - p^2 -> 0 in the air layer).
 AIR_TO_ICE_GEOMETRIES = [(100, 10, -97), (1000, 100, -97), (30, 1, -20), (3000, 1000, -20), (1271.4, 10, -97),
                          (2392, 10, -40), (5000, 1, -97), (5000, 100, -20), (7000, 1, -97),
                          (2500, 50, -97), (2501, 50, -97), (2501.25, 50, -97), (2502.5, 50, -97)]

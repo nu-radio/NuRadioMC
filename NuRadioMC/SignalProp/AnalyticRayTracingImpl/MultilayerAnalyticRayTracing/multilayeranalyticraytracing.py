@@ -135,7 +135,7 @@ class multi_layer_ray_tracing_2D():
         self._logger = logging.getLogger('NuRadioMC.multi_layer_ray_tracing_2D')
         self._logger.setLevel(log_level)
 
-        self.medium = medium
+        self.set_medium(medium)
 
         self.attenuation_model = attenuation_model or "SP1"
 
@@ -204,6 +204,18 @@ class multi_layer_ray_tracing_2D():
                     self._logger.warning("Error in compiling methods using jit - proceeding without numba")
                     compile_numba = False
 
+    def set_medium(self, medium):
+        """
+        Update the medium in which rays are propagated.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile
+            (`NuRadioMC.utilities.medium_base.IceModelExpLayers`)
+        """
+        self.medium = medium
+
     @property
     def _layers_arr(self):
         return self.medium.get_layers_array
@@ -256,16 +268,10 @@ class multi_layer_ray_tracing_2D():
             solver_chain = [find_solutions, find_solutions_bulk]
 
         solutions = []
-        dropped = []
         for solver in solver_chain:
-            solutions = solver(x1, x2, self._layers_arr, dropped=dropped)
+            solutions = solver(x1, x2, self._layers_arr)
             if solutions:
                 break
-
-        if not solutions and dropped:
-            self._logger.warning(
-                "find_solutions | x1=%s x2=%s: only rays that turn in the air reach the receiver; these are not "
-                "supported (beyond the horizontal reach of the direct ray), returning no solution", x1, x2)
 
         self._logger.info(
             "find_solutions | x1=%s x2=%s solutions=%s",
@@ -474,7 +480,7 @@ class multi_layer_ray_tracing_2D():
                 freqs = np.append(freqs, np.linspace(frequency[~det_mask].min(), frequency[~det_mask].max(), n_freqs // 2))
 
 
-        self._logger.debug("Frequency vector for attenuation calculation: {}".format(freqs))
+        self._logger.debug("Frequency vector for attenuation calculation: %s", freqs)
         return freqs
 
 
