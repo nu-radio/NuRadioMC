@@ -11,7 +11,7 @@ Once approved, wait at least 24 hours after the last change before merging, so o
 1. API, data and results stay the same. (Something that crashed or gave NaN may work now.)
 2. The diff alone shows a reviewer that the change is right.
 
-SHORT: write 1 to 3 sentences here and delete everything below: what was wrong or missing, what the PR changes, and only what a reviewer needs and cannot see in the diff (e.g. a CI job that stays red, Fixes #n). A description without sections states that API, data and results are unchanged.
+SHORT: write 1 to 3 sentences here and delete everything below: what was wrong or missing, what the PR changes, and only what a reviewer needs and cannot see in the diff (e.g. an important case you did not test, Fixes #n). A description without sections states that API, data and results are unchanged.
 
 FULL: fill in the sections below. Drop Summary if the TL;DR says it all. In a complex or critical PR, bold (or start with ❗) the few sentences a reviewer must not miss, at most three. -->
 

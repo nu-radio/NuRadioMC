@@ -15,9 +15,9 @@ Before opening, the checks in the comment at the top of `pull_request_template.m
 
 ## Short form
 
-One paragraph of 1 to 3 sentences, at most 60 words, plain text. Checks that came out as expected go into your report to the user; a point you were asked to mention becomes a clause here, and the form stays short. Example, for two CI lines and a docs note:
+One paragraph of 1 to 3 sentences, at most 60 words, plain text. Checks that came out as expected go into your report to the user; a point you were asked to mention becomes a clause here, and the form stays short. Leave out the CI status: the PR page shows it. Example, for two CI lines and a docs note:
 
-> mattak needs the C library `fftw3` since RNO-G/mattak#152, so installing it failed in CI and for users. The two CI steps now install `libfftw3-dev` first, and the docs name the requirement (their install commands are untested). The CI jobs that still fail hit the PROPOSAL segfault (#1274).
+> mattak needs the C library `fftw3` since RNO-G/mattak#152, so installing it failed in CI and for users. The two CI steps now install `libfftw3-dev` first, and the docs name the requirement (their install commands are untested).
 
 ## Full form
 
