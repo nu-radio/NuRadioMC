@@ -1,4 +1,11 @@
+"""
+Ray parameters of the multilayer analytic ray tracer: path length, travel time, focusing and attenuation.
 
+The analytic path length and travel time use the notation of Eq. C.48 of the NuRadioMC paper (Glaser et al.,
+arXiv:1906.01670v3): beta = 1 / c0, alpha = n_ice^2 - beta^2, gamma(z) = n(z)^2 - beta^2, l1, l2.
+This gamma is not the gamma = delta_n exp(z / z0) of ``corefunctions.analytic_F``; the module docstring
+of ``corefunctions`` compares both notations.
+"""
 import numpy as np
 from scipy import integrate
 
@@ -296,8 +303,9 @@ def get_path_length_analytic(c0, x1, x2, layers):
 
     The path length within each segment is evaluated using a closed-form
     solution derived from the ray equation.
-    The math was taken from Appendix C.5 of https://doi.org/10.1140/epjc/s10052-020-7612-8
-    but without the detour over the angle to get beta but using beta = 1/c0 which should be equivalent (according to my understanding -> know where to search if stuff)
+    The math is Eq. C.50 of the NuRadioMC paper, https://arxiv.org/abs/1906.01670v3,
+    with beta = 1 / c0 instead of beta = n(z_start) sin(theta_start) (equal, see the module docstring
+    of ``corefunctions``).
 
     Parameters
     ----------
@@ -615,18 +623,19 @@ def get_reflection_angle(c0, x1, x2, layers):
 @njit(cache=True)
 def get_travel_time_analytic(c0, x1, x2, layers):
     """
-    Compute total analytic ray path length in a multilayer medium.
+    Compute total analytic ray travel time in a multilayer medium.
 
-    The total path length is obtained by summing analytic contributions from
+    The total travel time is obtained by summing analytic contributions from
     individual segments returned by `get_path_segments`. Each segment lies in a
     layer with exponential refractive index profile:
 
         n(z) = n_ice - delta_n * exp(z / z0)
 
-    The path length within each segment is evaluated using a closed-form
+    The travel time within each segment is evaluated using a closed-form
     solution derived from the ray equation.
-    The math is taken from Appendix C.5 of https://doi.org/10.1140/epjc/s10052-020-7612-8
-    but without the detour over the angle to get beta but using beta = 1/c0 which should be equivalent (according to my understanding)
+    The math is Eq. C.51 of the NuRadioMC paper, https://arxiv.org/abs/1906.01670v3,
+    with beta = 1 / c0 instead of beta = n(z_start) sin(theta_start) (equal, see the module docstring
+    of ``corefunctions``).
 
     Parameters
     ----------
@@ -645,8 +654,8 @@ def get_travel_time_analytic(c0, x1, x2, layers):
 
     Returns
     -------
-    total_s : float
-        Total geometric path length of the ray.
+    total_t : float
+        Total travel time of the ray.
     """
 
     z_min, z_max, n_ice_arr, delta_n_arr, z0_arr = layers
