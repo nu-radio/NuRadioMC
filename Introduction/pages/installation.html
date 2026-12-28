@@ -782,9 +782,17 @@ produced at the neutrino interaction vertex itself.</p>
 </pre></div>
 </div>
 <p>Note that the pip installation for this version of proposal may not work on all systems, in particular:</p>
-<ul class="simple">
+<ul>
 <li><p>conda cannot be used on all systems (eg. on Mac), in that case use a python venv, see details <a class="reference external" href="https://github.com/tudo-astroparticlephysics/PROPOSAL/issues/209">here</a></p></li>
 <li><p>if the linux kernel is too old (eg. on some computing clusters), refer to <a class="reference external" href="https://github.com/tudo-astroparticlephysics/PROPOSAL/wiki/Installing-PROPOSAL-on-a-Linux-kernel---4.11">this step-by-step guide</a></p></li>
+<li><p>if proposal crashes with a segmentation fault while it creates or loads its tables, your compiler probably uses AVX
+instructions by default (e.g. on the <code class="docutils literal notranslate"><span class="pre">amd64v3</span></code> variant of Ubuntu 26.04). On Intel and AMD processors, build it without them
+(with an empty <code class="docutils literal notranslate"><span class="pre">CONAN_HOME</span></code>, so that no libraries of the earlier build are reused):</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">CONAN_HOME</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="nv">CFLAGS</span><span class="o">=</span><span class="s2">"-march=x86-64"</span><span class="w"> </span><span class="nv">CXXFLAGS</span><span class="o">=</span><span class="s2">"-march=x86-64"</span>
+pip<span class="w"> </span>install<span class="w"> </span>--force-reinstall<span class="w"> </span>--no-cache-dir<span class="w"> </span>--no-deps<span class="w"> </span><span class="nv">proposal</span><span class="o">==</span><span class="m">7</span>.6.2
+</pre></div>
+</div>
+</li>
 </ul>
 </li>
 <li><p><code class="docutils literal notranslate"><span class="pre">[galacticnoise]</span></code></p>
