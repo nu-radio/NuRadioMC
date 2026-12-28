@@ -530,7 +530,7 @@ def get_Veff_Aeff(folder,
             
         * 'triggers': list of strings
             name of individual triggers that are combined with an OR. Triggers that the files do not contain are
-            ignored with a warning
+            ignored, and an error is logged (not raised)
 
         the following additional options are optional
         
@@ -617,7 +617,7 @@ def get_Veff_Aeff(folder,
         names = [values['triggers']] if isinstance(values['triggers'], str) else values['triggers']
         for name in names:
             if name not in trigger_names:
-                logger.warning(f"trigger {name} not available, removing this trigger from the trigger combination {key}")
+                logger.error(f"trigger {name} not available, removing this trigger from the trigger combination {key}")
 
         # new dict and list: the ones of the user must not change, they may be used for other files
         trigger_combinations[key] = {**values, 'triggers': [name for name in names if name in trigger_names]}

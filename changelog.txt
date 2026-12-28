@@ -158,7 +158,8 @@ bugfixes:
   them, they were missing in the combination, and its effective volume (since v1.1.0) or area (since v1.2) could be too
   small without an error. Affected are only combinations (`all_triggers` and the individual triggers are right) with at
   least one trigger that is missing in the files of an earlier call, also if that call failed with a KeyError. With two
-  or more missing triggers in one combination, the call raised a KeyError; now all of them are ignored with a warning.
+  or more missing triggers in one combination, the call raised a KeyError; now all of them are ignored.
+  Each missing trigger is logged as an error instead of a warning; no exception is raised.
 - `merge_hdf5` crashed when at least two files had no triggered events.
 
 deprecations:
