@@ -1,9 +1,9 @@
 <!--
 Before opening, check (https://nu-radio.github.io/NuRadioMC/Introduction/pages/contributing.html):
 - the PR targets `develop` and has at least one label (a component such as NuRadioMC / NuRadioReco / RNO-G plus a type such as Bug / New Feature / cleanup)
-- new functions and classes have docstrings
-- changelog.txt has a line under the current -dev version only if the PR deprecates or removes something, or changes science results (no entry for refactoring, tests, CI, docs, or a fixed crash or NaN)
 - the description has the right form, short or full (next comment)
+- new functions and classes have docstrings
+- changelog.txt has a line under the current -dev version if users need to know about the change: new features, bug fixes that change physics output (no entry for refactoring, tests, CI, docs)
 Once approved, wait at least 24 hours after the last change before merging, so others can still comment.
 -->
 
