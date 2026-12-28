@@ -211,6 +211,8 @@ class readRNOGData:
         read_calibrated_data: bool
             If True, read calibrated waveforms from Mattak.Dataset. If False, read "raw" ADC traces.
             (temp. Default: False, this can/should be switched once the calibration in incorp. into Mattak)
+            If True, each run needs a voltage calibration file, otherwise a `ValueError` is raised which names the runs
+            without one. Mattak searches for the files, or uses the one passed as ``voltage_calibration`` in ``mattak_kwargs``.
 
         select_triggers: str or list(str)
             Names of triggers which should be selected. Convinence interface instead of passing a selector
@@ -351,6 +353,7 @@ class readRNOGData:
 
         self.__skipped_runs = 0
         self.__n_runs = 0
+        runs_without_calibration = []
 
         # Set verbose for mattak
         self._verbose = mattak_kwargs.pop("verbose", self.logger.level <= logging.DEBUG)
@@ -389,10 +392,23 @@ class readRNOGData:
             self._runs.append(dataset.run)
             self._stations.append(dataset.station)
 
+            if read_calibrated_data and dataset.N() and not dataset.has_calib:
+                runs_without_calibration.append(f"station {dataset.station} run {dataset.run}")
+
         if not len(self._datasets_paths):
             err = "Found no valid datasets. Stop!"
             self.logger.error(err)
             raise FileNotFoundError(err)
+
+        # Raise here because the PyROOT backend of mattak skips all events of these runs without an error
+        if runs_without_calibration:
+            err = (
+                f"No voltage calibration file found for {', '.join(runs_without_calibration)}. "
+                "Set `read_calibrated_data=False` to read the uncalibrated waveforms, or pass the path of a calibration "
+                "file with `mattak_kwargs={'voltage_calibration': path}` (used for all runs)."
+            )
+            self.logger.error(err)
+            raise ValueError(err)
 
         # keeps track which event index is in which dataset
         self._event_idxs_datasets = np.cumsum(self.__n_events_per_dataset)
