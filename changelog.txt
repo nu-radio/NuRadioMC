@@ -145,13 +145,9 @@ bugfixes:
 - Fix bug in the readRNOGDataMattak where the trigger dependend readout delays were applied with the
   the wrong sign to the trace_start_time
 - `readRNOGData`: a trigger selection (`select_triggers`) was silently applied by other readers in the same process, too, if both
-  were started without `selectors`. Affects all readers started later (v2.2.0 to v3.1.0) and, before v3.0.0, also those started
-  earlier. A reader with a different trigger selection of its own then found no events. A list passed as `selectors` was extended
-  as well. The RNO-G `noiseImporter` of these releases passes its own `selectors` and was not involved.
+  were started without `selectors`. Affects v2.2.0 to v3.1.0.
 - `readRNOGData`: `select_triggers` with several trigger names selected only the events with the last of these triggers. Now it
   selects the events with any of them. Affects v2.2.0 to v3.1.0.
-- `readRNOGData.get_waveforms` with the baseline correction 'median' returned the block offsets (16 values per channel for
-  2048 samples) instead of the corrected waveforms. `run` and `get_event` were not affected. Affects v3.0.0 to v3.1.0.
 - `readRNOGData.get_waveforms` ignored its argument `apply_baseline_correction` for 'auto', 'fit' and 'approximate' and used the
   mode set in `begin` instead (or raised a ValueError if that was 'none' or 'median'). Affects v3.0.0 to v3.1.0.
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
