@@ -865,7 +865,16 @@ The radiopropa github, with installation instructions, can be found <a class="re
 <p>These packages can be installed with pip, but are not part of any option because they are only needed for specific
 detectors or data formats.</p>
 <ul>
-<li><p><a class="reference external" href="https://github.com/RNO-G/mattak">mattak</a> is required to open RNO-G root files:</p>
+<li><p><a class="reference external" href="https://github.com/RNO-G/mattak">mattak</a> is required to open RNO-G root files.
+Its installation needs the C library <a class="reference external" href="https://www.fftw.org/">FFTW</a> (<code class="docutils literal notranslate"><span class="pre">fftw3</span></code>) and <code class="docutils literal notranslate"><span class="pre">pkg-config</span></code>, which <code class="docutils literal notranslate"><span class="pre">pip</span></code>
+does not install. At the moment they are needed even without ROOT, although only the ROOT part of mattak uses FFTW.
+Install them first:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>libfftw3-dev<span class="w"> </span>pkg-config<span class="w">       </span><span class="c1"># Debian / Ubuntu</span>
+brew<span class="w"> </span>install<span class="w"> </span>fftw<span class="w"> </span>pkgconf<span class="w">                          </span><span class="c1"># macOS (homebrew)</span>
+conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>fftw<span class="w"> </span>pkg-config<span class="w">       </span><span class="c1"># conda</span>
+</pre></div>
+</div>
+<p>and then mattak:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>git+https://github.com/RNO-G/mattak
 </pre></div>
 </div>
