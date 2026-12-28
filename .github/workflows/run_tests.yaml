@@ -44,7 +44,7 @@ jobs:
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ env.PYTHON_VERSION }}
-        cache-key: ${{ runner.os }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v3
+        cache-key: ${{ runner.os }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
         restore-only: false
 
     - name: Lint with flake8 (important)
@@ -226,6 +226,7 @@ jobs:
     - name: "RNO-G data reader"
       if: always()
       run: |
+        sudo apt-get install -y libfftw3-dev # needed to build mattak
         pip install git+https://github.com/RNO-G/mattak.git
         NuRadioReco/test/RNO_G/test_read_rnog_data.sh
 
@@ -414,6 +415,7 @@ jobs:
       if: always()
       run: |
         pip install jupyter
+        sudo apt-get install -y libfftw3-dev # needed to build mattak
         pip install git+https://github.com/RNO-G/mattak.git
         jupyter execute NuRadioMC/examples/Interactive/W01-simulate-neutrino-detector.ipynb
         jupyter execute NuRadioMC/examples/Interactive/W02-reading-nur-files.ipynb
