@@ -18,6 +18,7 @@ from scipy.integrate import IntegrationWarning, quad
 from scipy.optimize import brentq
 from NuRadioMC.SignalProp import analyticraytracing as ray
 from NuRadioMC.SignalProp.AnalyticRayTracingImpl import single_layer_analytic_raytracer
+from NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing import corefunctions
 from NuRadioMC.utilities import medium, medium_base
 from NuRadioReco.utilities import units, constants
 
@@ -25,6 +26,23 @@ ice = medium.greenland_3exp_timing_2025()  # multilayer model with an exponentia
 ice_simple = medium.greenland_simple()  # single-layer model, n = 1 in air
 # where n(z) has kinks: layer boundaries of `ice`, incl. the surface (also the kink of `ice_simple`)
 breaks = [layer["z_min"] for layer in ice.layers]
+
+
+def test_multilayer_depth_bounds():
+    """Reject depths outside the model without changing which layer owns a shared boundary."""
+    layers = medium.greenland_firn_layered()._layers_arr
+    z_min, z_max = layers[:2]
+    assert corefunctions.get_layer_index(z_max[0], z_min, z_max) == 0
+    assert corefunctions.get_layer_index(z_min[0], z_min, z_max) == 0
+    assert corefunctions.get_layer_index(z_min[-1], z_min, z_max) == len(z_min) - 1
+    offsets = np.zeros_like(z_min)
+    for z in (z_max[0] + 0.1 * units.mm, z_min[-1] - units.m):
+        with testing.assert_raises(ValueError):
+            corefunctions.get_n_1D(z, layers)
+        with testing.assert_raises(ValueError):
+            corefunctions.evaluate_y(1., offsets, z, layers)
+        with testing.assert_raises(ValueError):
+            corefunctions.build_y_field(1., np.array([z_min[0], z]), layers, offsets)
 
 
 # refractive index profiles
