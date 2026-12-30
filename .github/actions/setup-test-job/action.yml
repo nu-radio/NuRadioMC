@@ -19,8 +19,9 @@ runs:
       id: os
       shell: bash
       run: |
-        echo "os_version=$(source /etc/os-release && echo "$VERSION_ID")" >> "$GITHUB_OUTPUT"
-        echo "OS VERSION is $os_version"
+        source /etc/os-release
+        echo "os_version=$VERSION_ID" >> "$GITHUB_OUTPUT"
+        echo "OS version is $VERSION_ID"
 
     - name: Setup GSL
       uses: ./.github/actions/setup-gsl
@@ -31,7 +32,8 @@ runs:
         python-version: ${{ inputs.python-version }}
         cache-key: ${{ runner.os }}-${{ steps.os.outputs.os_version }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
 
-    - name: Cache CI Data
+    - name: Restore CI data
       uses: ./.github/actions/cache-ci-data
       with:
-        cache-key: ci-data-${{ github.job }}
+        mode: restore
+        os-version: ${{ steps.os.outputs.os_version }}

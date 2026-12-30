@@ -44,8 +44,9 @@ jobs:
       id: os
       shell: bash
       run: |
-        echo "os_version=$(source /etc/os-release && echo "$VERSION_ID")" >> "$GITHUB_OUTPUT"
-        echo "OS VERSION is $os_version"
+        source /etc/os-release
+        echo "os_version=$VERSION_ID" >> "$GITHUB_OUTPUT"
+        echo "OS version is $VERSION_ID"
 
     - name: Set up Python and install dependencies
       uses: ./.github/actions/setup-python-env
@@ -106,6 +107,12 @@ jobs:
         # numba's jit decorator becomes a no-op, i.e., ARZ runs its python implementation
         NUMBA_DISABLE_JIT=1 NuRadioMC/test/SingleEvents/validate_ARZ.sh
 
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
+
     - name: Upload coverage data
       if: always()
       uses: ./.github/actions/upload-coverage-data
@@ -164,6 +171,12 @@ jobs:
       run: |
         python NuRadioReco/test/trigger_tests/test_phased_trigger_channel_ids.py
 
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
+
     - name: Upload coverage data
       if: always()
       uses: ./.github/actions/upload-coverage-data
@@ -196,6 +209,12 @@ jobs:
       if: always()
       run: |
         NuRadioMC/test/atmospheric_Aeff/1e18eV/test_build.sh
+
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
 
     - name: Upload coverage data
       if: always()
@@ -241,6 +260,12 @@ jobs:
       if: always()
       run: |
         NuRadioMC/test/examples/test_rnog_trigger_simulation.sh
+
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
 
     - name: Upload coverage data
       if: always()
@@ -376,6 +401,12 @@ jobs:
         python NuRadioReco/test/likelihood_reconstruction/test_efield_reconstruction.py
         python NuRadioReco/test/likelihood_reconstruction/test_neutrino_reconstruction.py
 
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
+
     - name: Upload coverage data
       if: always()
       uses: ./.github/actions/upload-coverage-data
@@ -426,6 +457,12 @@ jobs:
       run: |
         python NuRadioMC/simulation/examples/A01calculate_sim_efield.py
         python NuRadioMC/simulation/examples/A02calculate_channel.py
+
+    - name: Save CI data
+      if: ${{ !cancelled() }}
+      uses: ./.github/actions/cache-ci-data
+      with:
+        mode: save
 
     - name: Upload coverage data
       if: always()
