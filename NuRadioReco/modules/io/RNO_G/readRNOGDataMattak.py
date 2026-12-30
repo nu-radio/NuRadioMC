@@ -885,6 +885,7 @@ class readRNOGData:
         dataset = self.__get_dataset_for_event(event_index)
         event_info = dataset.eventInfo()  # returns a single eventInfo
 
+        self._event_idx = event_index
         if not self._select_events(event_info):
             return None
 
@@ -930,22 +931,7 @@ class readRNOGData:
             pass
 
         # int(...) necessary to pass it to mattak
-        event_index = int(event_idx_ids[mask, 0][0])
-        dataset = self.__get_dataset_for_event(event_index)
-        event_info = dataset.eventInfo()  # returns a single eventInfo
-
-        self._event_idx = event_index
-        if not self._select_events(event_info):
-            return None
-
-        # access data
-        waveforms = dataset.wfs(calibrated=self._read_calibrated_data)
-
-        evt = self._get_event(event_info, waveforms)
-
-        self.__counter += 1
-
-        return evt
+        return self.get_event_by_index(int(event_idx_ids[mask, 0][0]))
 
     def end(self):
         if self.__counter:
