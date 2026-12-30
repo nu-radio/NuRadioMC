@@ -526,7 +526,7 @@ class PhasedArrayBase():
 
                 triggered_bins = np.atleast_1d(np.squeeze(np.argwhere(sig_trace > threshold)))
                 # smallest roll is 0 (see calculate_time_delays): phased trace keeps the undelayed time axis
-                trigger_times[iTrace] = triggered_bins * step * time_step + channel_trace_start_time
+                trigger_times[iTrace] = triggered_bins * bin_step * time_step + channel_trace_start_time
 
                 logger.debug(
                     "Station has triggered, at bins {}\n".format(triggered_bins) +
