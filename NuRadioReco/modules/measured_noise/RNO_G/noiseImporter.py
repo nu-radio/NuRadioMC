@@ -170,23 +170,26 @@ class noiseImporter:
     @register_run()
     def run(self, evt, station, det):
 
+        # select all noise events
+        station_mask = np.full_like(self.__event_index_list, True, dtype=bool)
+
+        if self.__station_ids is not None:
+            # select only noise events from the allowed station ids
+            station_mask &= np.isin(self.__station_id_list, list(self.__station_ids))
+
         if self._match_station_id:
             # select only noise events from simulated station id
-            station_mask = self.__station_id_list == station.get_id()
-            if not np.any(station_mask):
-                raise ValueError(f"No station with id {station.get_id()} in noise data.")
+            station_mask &= self.__station_id_list == station.get_id()
 
-        else:
-            # select all noise events
-            station_mask = np.full_like(self.__event_index_list, True)
+        if not np.any(station_mask):
+            raise ValueError(
+                f"No noise event for station {station.get_id()}: match_station_id={self._match_station_id}, "
+                f"station_ids={self.__station_ids}, stations in noise data: {np.unique(self.__station_id_list)}")
 
         noise_event, i_noise = self.__draw_noise_event(station_mask)
 
         station_id = noise_event.get_station_ids()[0]
         noise_station = noise_event.get_station(station_id)
-
-        if self.__station_ids is not None and not station_id in self.__station_ids:
-            raise ValueError(f"Station id {station_id} not in list of allowed ids: {self.__station_ids}")
 
         self.logger.debug("Selected noise event {} ({}, run {}, event {})".format(
             i_noise, noise_station.get_station_time(), noise_event.get_run_number(),
