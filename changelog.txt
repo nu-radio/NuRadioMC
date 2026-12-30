@@ -160,6 +160,8 @@ deprecations:
   per-observer stations. The examples read_full_CoREAS_shower.py and RIT_sim_air_shower_reconstruction.py were updated accordingly.
 - Removed `NuRadioMC.examples.Sensitivities.E2_fluxes3` (importing it raises an ImportError naming its replacements) and the
   broken, outdated examples `E1_fluxes.py`, `E2_Gen2_Long_whitepaper.py`, `Multimessenger_Figure.py` and `makeMyLimitPlot.py`.
+- Removed the broken module `neutrinoDirectionReconstructor` and its example. For the reconstruction of neutrino showers
+  see `NuRadioReco.modules.likelihood_reconstruction.neutrinoLikelihoodReconstructor`.
 
 version 3.1.1
 new features:
