@@ -327,6 +327,10 @@ jobs:
       if: always()
       run: |
         python NuRadioMC/test/simulation/test_output_writer_hdf5_triggers.py
+    - name: "Test simulations without events in the input or without triggers"
+      if: always()
+      run: |
+        python NuRadioMC/test/simulation/test_simulation_without_events.py
     - name: "Test in-memory cylinder event generation with several batches"
       if: always()
       run: |

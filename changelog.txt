@@ -151,6 +151,9 @@ bugfixes:
   wrong results: bottom reflections (`n_reflections > 0`; crashed with an AttributeError), start or end points above the
   ice surface (travel times of rays crossing the surface were wrong and depended on the direction, #968) and the
   'minimizing' mode (crashed with a TypeError).
+- `Veff.get_Veff_Aeff` removed triggers that the files do not contain from the `trigger_combinations` of the caller. When the
+  same dictionary was used again for files that do contain them, the effective volume (since v1.1.0) or area (since v1.2) of
+  the combination could be too small. `all_triggers` and the individual triggers are right.
 
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.

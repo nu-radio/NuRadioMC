@@ -299,8 +299,6 @@ def get_Veff_Aeff_single(
     else:
         raise AttributeError(f"attributes do neither contain volume nor area")
 
-    Vrms = fin.attrs['Vrms']
-
     # Solid angle needed for the effective volume calculations
     out['domega'] = np.abs(phimax - phimin) * np.abs(np.cos(thetamin) - np.cos(thetamax))
     out['thetamin'] = thetamin
@@ -327,6 +325,8 @@ def get_Veff_Aeff_single(
         
         fin.close()
         return out
+
+    Vrms = fin.attrs['Vrms']  # not present in empty files
 
     triggered = np.array(fin['triggered'])
     if 'trigger_names' in fin.attrs:
@@ -529,7 +529,8 @@ def get_Veff_Aeff(folder,
         keys are the names of triggers to calculate. Values are dicts again:
             
         * 'triggers': list of strings
-            name of individual triggers that are combined with an OR
+            name of individual triggers that are combined with an OR. Triggers that the files do not contain are
+            ignored, and an error is logged (not raised)
 
         the following additional options are optional
         
@@ -573,7 +574,7 @@ def get_Veff_Aeff(folder,
         `get_Veff_Aeff_single` for the keys. `get_Veff_Aeff_array` combines entries of the same energy and zenith bin.
     """
     trigger_combinations = copy.copy(trigger_combinations)
-    trigger_names = None
+    trigger_names = []  # stays empty if no file has a triggered event
     trigger_names_dict = {}
     prev_deposited = None
     deposited = False
@@ -612,14 +613,15 @@ def get_Veff_Aeff(folder,
 
     trigger_combinations['all_triggers'] = {'triggers': trigger_names}
     logger.info(f"Trigger names:  {trigger_names}")
-    for key in trigger_combinations:
-        i = -1
-        for value in trigger_combinations[key]['triggers']:
-            i += 1
-            if value not in trigger_names:
-                logger.warning(f"trigger {value} not available, removing this trigger from the trigger combination {key}")
-                trigger_combinations[key]['triggers'].pop(i)
-                i -= 1
+    for key, values in trigger_combinations.items():
+        names = [values['triggers']] if isinstance(values['triggers'], str) else values['triggers']
+        for name in names:
+            if name not in trigger_names:
+                logger.error(f"trigger {name} not available, removing this trigger from the trigger combination {key}")
+
+        # new dict and list: the ones of the user must not change, they may be used for other files
+        trigger_combinations[key] = {**values, 'triggers': [name for name in names if name in trigger_names]}
+
     from multiprocessing import Pool
     logger.warning(f"running {len(filenames)} jobs on {n_cores} cores")
 

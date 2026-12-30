@@ -1,8 +1,12 @@
 """
-Test of ``NuRadioMC.utilities.Veff.get_Veff_Aeff_array`` on small synthetic NuRadioMC HDF5 files: several files that
-cover the same energy and zenith bin are combined instead of the last file overwriting the others
-(https://github.com/nu-radio/NuRadioMC/issues/490).
+Test of ``NuRadioMC.utilities.Veff`` on small synthetic NuRadioMC HDF5 files:
+
+- ``get_Veff_Aeff_array``: several files that cover the same energy and zenith bin are combined instead of the last file
+  overwriting the others (https://github.com/nu-radio/NuRadioMC/issues/490).
+- ``get_Veff_Aeff``: trigger combinations that name triggers the files do not contain.
 """
+import copy
+import itertools
 import os
 import tempfile
 
@@ -142,6 +146,68 @@ def check_same_file_twice(folder):
         raise AssertionError("no ValueError for the same file twice in one bin")
 
 
+def write_trigger_file(folder, name, triggers):
+    """
+    File with 100 events in a new folder. ``triggers``: the triggered events per trigger name. Without triggers, the
+    file has only attributes, like the output of a simulation without triggered events.
+    """
+    path = os.path.join(folder, name)
+    os.mkdir(path)
+    filename = os.path.join(path, "a.hdf5")
+    write_file(filename, 100, 0)
+    with h5py.File(filename, "a") as f:
+        if triggers:
+            multiple_triggers = np.array([np.isin(np.arange(100), events) for events in triggers.values()]).T
+            f.attrs["trigger_names"] = list(triggers)
+            f["triggered"][:] = multiple_triggers.any(axis=1)
+            del f["multiple_triggers"]
+            f["multiple_triggers"] = multiple_triggers
+        else:
+            for key in ["Vrms", "trigger_names"]:
+                del f.attrs[key]
+            for key in list(f):
+                del f[key]
+    return path
+
+
+def get_counts(path, trigger_combinations):
+    """ Weighted number of triggered events per trigger combination; checks that the argument is not changed """
+    before = copy.deepcopy(trigger_combinations)
+    data = get_Veff_Aeff(path, trigger_combinations=trigger_combinations)
+    assert trigger_combinations == before, (trigger_combinations, before)
+    return {name: data[0]["veff"][name][2] for name in trigger_combinations}
+
+
+TRIGGERS = {"trig_a": range(0, 6), "trig_b": range(4, 8), "trig_c": [8]}  # a or b: 8 events, a or b or c: 9
+
+
+def check_reused_combinations(folder):
+    # the same dictionary for several folders, e.g. one per energy: the first ones lack all or some of the triggers
+    no_trigger = write_trigger_file(folder, "no_trigger", {})
+    only_a = write_trigger_file(folder, "only_a", {"trig_a": TRIGGERS["trig_a"]})
+    all_triggers = write_trigger_file(folder, "all_triggers", TRIGGERS)
+
+    trigger_combinations = {"ab": {"triggers": ["trig_a", "trig_b"]}, "abc": {"triggers": ["trig_a", "trig_b", "trig_c"]}}
+    assert get_counts(no_trigger, trigger_combinations) == {"ab": 0, "abc": 0}
+    assert get_counts(only_a, trigger_combinations) == {"ab": 6, "abc": 6}
+    assert get_counts(all_triggers, trigger_combinations) == {"ab": 8, "abc": 9}
+
+
+def check_missing_triggers(folder):
+    # names that the files do not contain are ignored, at any position; the available ones are all kept
+    path = write_trigger_file(folder, "all_triggers", TRIGGERS)
+    trigger_combinations = {
+        str(i): {"triggers": list(names)}
+        for i, names in enumerate(itertools.permutations(["trig_a", "trig_b", "missing_1", "missing_2"]))}
+    counts = get_counts(path, trigger_combinations)
+    assert set(counts.values()) == {8}, counts
+
+    # only missing names: no triggered event. A single name can be given as a string
+    trigger_combinations = {"list": {"triggers": ["missing_1", "missing_2"]}, "string": {"triggers": "missing_1"},
+                            "a": {"triggers": "trig_a"}}
+    assert get_counts(path, trigger_combinations) == {"list": 0, "string": 0, "a": 6}
+
+
 def test_Veff_combine_files():
     with tempfile.TemporaryDirectory() as tmp:
         check_combination(tmp)
@@ -174,6 +240,16 @@ def test_Veff_same_file_twice():
         check_same_file_twice(tmp)
 
 
+def test_Veff_reused_trigger_combinations():
+    with tempfile.TemporaryDirectory() as tmp:
+        check_reused_combinations(tmp)
+
+
+def test_Veff_missing_triggers():
+    with tempfile.TemporaryDirectory() as tmp:
+        check_missing_triggers(tmp)
+
+
 if __name__ == "__main__":
     test_Veff_combine_files()
     test_Veff_zenith_bins()
@@ -181,4 +257,6 @@ if __name__ == "__main__":
     test_Veff_min_sigma()
     test_Veff_trigger_in_some_files()
     test_Veff_same_file_twice()
+    test_Veff_reused_trigger_combinations()
+    test_Veff_missing_triggers()
     print("OK")
