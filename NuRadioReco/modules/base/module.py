@@ -276,8 +276,20 @@ def print_timing_summary(min_percent=None):
     logger.log(LOGGING_STATUS, "Module timing\n" + "\n".join("  " + line for line in lines))
 
 
+def _logger_streams_open(log):
+    """ False if a handler of ``log`` or of its propagating parents writes to a closed stream. """
+    while log is not None:
+        for handler in log.handlers:
+            if getattr(getattr(handler, "stream", None), "closed", False):
+                return False
+        log = log.parent if log.propagate else None
+    return True
+
+
 def _print_timing_summary_at_exit():
-    if ENABLE_TIMING:
+    # At exit, a handler's stream can already be closed (e.g. pytest's captured stderr); logging would then
+    # print a "Logging error" traceback instead of the summary.
+    if ENABLE_TIMING and _logger_streams_open(logger):
         print_timing_summary()
 
 

@@ -314,6 +314,11 @@ jobs:
       run: |
         python NuRadioReco/test/channelGenericNoiseAdder/test_bandlimited_noise_from_spectrum.py
 
+    - name: "Test module timing summary at exit"
+      if: always()
+      run: |
+        python NuRadioReco/test/utilities/test_timing_summary_at_exit.py
+
     - name: "Test neutrino flux models"
       if: always()
       run: |
