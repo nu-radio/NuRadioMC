@@ -146,7 +146,7 @@ class cosmicRayEnergyReconstructor:
         energy_fluence = NuRadioReco.utilities.trace_utilities.get_electric_field_energy_fluence(efield_trace_vxB_vxvxB, electric_field.get_times())
         energy_fluence = np.abs(energy_fluence[0]) + np.abs(energy_fluence[1])
         xmax_distance = self.__atmosphere.get_distance_xmax_geometric(zenith, 750., elevation)  # parametrization is for Xmax of 750g/cm^2
-        if np.any(xmax_distance) < 0:
+        if np.any(xmax_distance < 0):
             self.logger.warning(
                 f"Estimated distance to Xmax is negative for zenith {zenith/units.deg:.0f} and elevation {elevation}. "
                 "This means Xmax may be below the detector elevation. The absolute value "
