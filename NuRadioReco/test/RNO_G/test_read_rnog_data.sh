@@ -12,6 +12,8 @@ else
     mv station23_run325.root "$DATA_DIR/combined.root"
 fi
 
+python3 NuRadioReco/test/RNO_G/test_reader_missing_calibration.py "$DATA_DIR/combined.root"
+
 python3 NuRadioReco/examples/RNOG/data_analysis_example.py "$DATA_DIR/combined.root" --outputfile NuRadioReco/examples/RNOG/processed.nur
 
 # cleanup

@@ -144,6 +144,10 @@ bugfixes:
 - Antenna responses for directions outside the tabulated range return one value per frequency instead of a single value.
 - `geometryUtilities.fresnel_factors_and_signal_zenith` raised a TypeError for antennas above the surface and signals
   from below (wrong keyword names in the call to `get_fresnel_angle`, since v3.0.0).
+- `readRNOGData`: with `read_calibrated_data=True`, `get_event` and `get_event_by_index` returned ADC counts as volts, i.e.
+  amplitudes about 1600 times too large (v3.0.0 to v3.1.0). This includes the noise added by the RNO-G `noiseImporter` with this
+  option. In v2.2.0 to v2.2.3 all functions, including `run`, returned ADC counts as millivolts, about 1.6 times too large.
+  The default (`read_calibrated_data=False`) was not affected.
 - Fix bug in the readRNOGDataMattak where the trigger dependend readout delays were applied with the
   the wrong sign to the trace_start_time
 - Limit plot for source populations (`diffuse=False`): the energy axis was left in GeV and the plot was empty.
