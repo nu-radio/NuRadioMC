@@ -114,7 +114,7 @@ Manuals: `documentation/source/NuRadioMC/pages/Manuals/` (config, event generati
 
 ## Contributing
 
-- Branch from and open PRs against **`develop`** (`main` = releases, published to PyPI).
+- Branch from and open PRs against **`develop`** (`master` = releases, published to PyPI).
 - Write the PR with the `nuradio-pr` skill; review with `nuradio-pr-review`.
 - Merge only after approval and a 24 h waiting period (see `CONTRIBUTING.md`, `Introduction/pages/contributing.rst`).
 
