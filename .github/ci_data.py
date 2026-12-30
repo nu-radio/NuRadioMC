@@ -116,6 +116,11 @@ def get_unlisted_files():
 
 
 def check():
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--"] + CACHED_PATHS + [PROPOSAL_FOLDER], cwd=ROOT)
+    for name in tracked.decode().split("\0")[:-1]:
+        warn("Tracked file in CI cache", "{} is tracked by git, please exclude it from CACHED_PATHS in "
+             ".github/ci_data.py: restoring the cache overwrites it".format(name))
+
     for name in get_unlisted_files():
         warn("CI data not cached", "{} is downloaded in every run, please add it to .github/ci_data.py".format(name))
 
@@ -196,7 +201,7 @@ if __name__ == "__main__":
     group.add_argument("--download-data", action="store_true", help="Download all missing files")
     group.add_argument("--download-tables", action="store_true", help="Download the PROPOSAL tables")
     group.add_argument("--remove-unlisted", action="store_true", help="Delete cached files which are not listed")
-    group.add_argument("--check", action="store_true", help="Warn about downloaded files which are not listed")
+    group.add_argument("--check", action="store_true", help="Warn about files which are not listed, or tracked by git")
     args = parser.parse_args()
 
     if args.environment:
