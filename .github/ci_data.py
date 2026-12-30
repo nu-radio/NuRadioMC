@@ -19,6 +19,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # AntennaModels/<name>/<name>.pkl
 ANTENNA_MODELS = [
+    "LOFAR_LBA_X",
+    "LOFAR_LBA_Y",
     "RNOG_hpol_v4_8inch_center_n1.74",
     "RNOG_quadslot_v3_air_rescaled_to_n1.74",
     "RNOG_vpol_4inch_center_n1.73",
