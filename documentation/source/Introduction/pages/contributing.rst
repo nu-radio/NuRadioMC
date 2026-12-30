@@ -89,7 +89,7 @@ Since most tests invoke plain scripts rather than a single ``pytest`` run, cover
 `coverage.py's subprocess measurement <https://coverage.readthedocs.io/en/latest/subprocess.html>`_: the shared
 ``setup-python-env`` action (``.github/actions/setup-python-env``) installs a ``.pth`` hook that transparently starts
 coverage in every Python process spawned during a job. Each job uploads its own coverage data as an artifact
-(``.github/actions/upload-coverage-data``); a final ``coverage`` job in ``main.yaml`` combines all of them and reports
+(``.github/actions/finish-test-job``); a final ``coverage`` job in ``main.yaml`` combines all of them and reports
 the result using `python-coverage-comment-action <https://github.com/py-cov-action/python-coverage-comment-action>`_,
 which:
 
@@ -104,6 +104,12 @@ environment variable ``NUMBA_DISABLE_JIT=1``, numba does not compile and the sam
 that exercise numba-compiled code additionally run with ``NUMBA_DISABLE_JIT=1`` in CI (e.g. the signal propagation
 tests and the ARZ test). If you add numba-compiled code, make sure that one of these runs executes it, or add a step
 for its test in ``run_tests.yaml``.
+
+Data files in the CI
+--------------------
+Files which the tests download from the data servers (antenna models, test data, PROPOSAL tables, ...) are listed in
+``.github/ci_data.py``. The CI downloads them once and shares them between all test jobs in a cache. If your test needs
+a new file, add it to that list. Otherwise every run downloads it again, and shows a warning about it in its summary.
 
 Coding conventions
 ------------------

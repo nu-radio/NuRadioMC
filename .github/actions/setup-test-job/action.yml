@@ -22,9 +22,6 @@ runs:
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ inputs.python-version }}
-        cache-key: ${{ runner.os }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
 
-    - name: Cache CI Data
-      uses: ./.github/actions/cache-ci-data
-      with:
-        cache-key: ci-data-${{ github.job }}
+    - name: Restore CI data
+      uses: ./.github/actions/restore-ci-data

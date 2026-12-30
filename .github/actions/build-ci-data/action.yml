@@ -1,0 +1,65 @@
+name: 'Build CI data cache'
+description: 'Store all files listed in .github/ci_data.py in a cache for the test jobs, unless it exists already'
+
+# If a download fails, nothing is saved: the test jobs then download the files themselves, and the next run tries again
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Get keys and paths of the caches
+      shell: bash
+      run: python .github/ci_data.py --environment >> "$GITHUB_ENV"
+
+    - name: Look for the cache of this file list
+      id: lookup
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.CI_DATA_PATH }}
+        key: ${{ env.CI_DATA_KEY }}
+        lookup-only: true
+
+    - name: Start from the cache of a previous file list
+      if: steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.CI_DATA_PATH }}
+        key: ${{ env.CI_DATA_KEY }}
+        restore-keys: ci-data-all-
+
+    - name: Download missing files
+      id: data
+      if: steps.lookup.outputs.cache-hit != 'true'
+      continue-on-error: true
+      shell: bash
+      run: |
+        python .github/ci_data.py --remove-unlisted
+        python .github/ci_data.py --download-data
+
+    - name: Save data
+      if: steps.data.outcome == 'success'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.CI_DATA_PATH }}
+        key: ${{ env.CI_DATA_KEY }}
+
+    - name: Look for the cache of the PROPOSAL tables
+      id: lookup-tables
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.PROPOSAL_TABLES_PATH }}
+        key: ${{ env.PROPOSAL_TABLES_KEY }}
+        restore-keys: ${{ env.PROPOSAL_TABLES_PREFIX }}
+
+    - name: Download PROPOSAL tables
+      id: tables
+      if: steps.lookup-tables.outputs.cache-hit != 'true'
+      continue-on-error: true
+      shell: bash
+      run: python .github/ci_data.py --download-tables
+
+    - name: Save PROPOSAL tables
+      if: steps.tables.outcome == 'success'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.PROPOSAL_TABLES_PATH }}
+        key: ${{ env.PROPOSAL_TABLES_KEY }}

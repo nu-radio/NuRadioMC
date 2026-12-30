@@ -1,0 +1,24 @@
+name: 'Restore CI data cache'
+description: 'Restore the data files and PROPOSAL tables which the setup job stored (see build-ci-data)'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Get keys and paths of the caches
+      shell: bash
+      run: python .github/ci_data.py --environment >> "$GITHUB_ENV"
+
+    # If there is no cache for the current file list (a download failed), use the one of a previous list
+    - name: Restore data
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.CI_DATA_PATH }}
+        key: ${{ env.CI_DATA_KEY }}
+        restore-keys: ci-data-all-
+
+    - name: Restore PROPOSAL tables
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.PROPOSAL_TABLES_PATH }}
+        key: ${{ env.PROPOSAL_TABLES_KEY }}
+        restore-keys: ${{ env.PROPOSAL_TABLES_PREFIX }}

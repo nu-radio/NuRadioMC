@@ -25,7 +25,7 @@ if __name__ == "__main__":
     parser.add_argument('filenames', type=str, nargs="*",
                         help='Specify root data files if not specified in the config file')
     parser.add_argument('--outputfile', type=str, required=True, help='Specify the output file')
-    parser.add_argument('--detectorfile', type=str, nargs=1, default=None,
+    parser.add_argument('--detectorfile', type=str, default=None,
                         help="Specify detector file. If you do not specified a file. "
                         "the description is queried from the database.")
 

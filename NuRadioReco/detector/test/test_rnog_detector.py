@@ -4,6 +4,7 @@ import logging
 import datetime
 import numpy as np
 import os
+import pymongo.errors
 
 
 def test_detector(always_query_entire_description=True, cleanup=True):
@@ -45,5 +46,9 @@ def test_detector(always_query_entire_description=True, cleanup=True):
 
 
 if __name__ == "__main__":
-    test_detector()
-    test_detector(always_query_entire_description=False)
+    try:
+        test_detector()
+        test_detector(always_query_entire_description=False)
+    except pymongo.errors.ConnectionFailure as err:
+        # an unreachable server says nothing about our code; "::warning::" shows up in the summary of the CI run
+        print(f"::warning title=RNO-G detector test skipped::Database not reachable ({type(err).__name__})")

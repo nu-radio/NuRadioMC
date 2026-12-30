@@ -12,7 +12,11 @@ else
     mv station23_run325.root "$DATA_DIR/combined.root"
 fi
 
-python3 NuRadioReco/examples/RNOG/data_analysis_example.py "$DATA_DIR/combined.root" --outputfile NuRadioReco/examples/RNOG/processed.nur
+# the run was taken on 2022-08-04
+DETECTOR_FILE=NuRadioReco/test/data/rnog_detector/station23_2022-08-04.json.xz
+python3 NuRadioReco/test/RNO_G/export_detector_file.py 23 2022-08-04T06:00:00 "$DETECTOR_FILE"
+
+python3 NuRadioReco/examples/RNOG/data_analysis_example.py "$DATA_DIR/combined.root" --detectorfile "$DETECTOR_FILE" --outputfile NuRadioReco/examples/RNOG/processed.nur
 
 # cleanup
 rm -v NuRadioReco/examples/RNOG/processed.nur

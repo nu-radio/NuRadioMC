@@ -1,0 +1,18 @@
+name: 'Finish test job'
+description: 'Warn about data files missing in the list of cached files, and upload coverage data'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Check for downloaded files which are not cached
+      shell: bash
+      run: python .github/ci_data.py --check
+
+    # Collected from all jobs for later combination and reporting
+    - name: Upload coverage data
+      uses: actions/upload-artifact@v6
+      with:
+        name: coverage-data-${{ github.job }}
+        path: .coverage.*
+        include-hidden-files: true
+        if-no-files-found: ignore
