@@ -479,12 +479,17 @@ class readRNOGData:
         if not isinstance(selectors, (list, np.ndarray)):
             selectors = [selectors]
 
+        # Copy the list, it is extended below: it belongs to the user or is the (shared) default of `begin`
+        selectors = list(selectors)
+
         if select_triggers is not None:
             if isinstance(select_triggers, str):
-                selectors.append(lambda eventInfo: eventInfo.triggerType == select_triggers)
-            else:
-                for select_trigger in select_triggers:
-                    selectors.append(lambda eventInfo: eventInfo.triggerType == select_trigger)
+                select_triggers = [select_triggers]
+
+            # One selector for all names: an event has to pass every selector but has only one trigger type
+            trigger_types = set(select_triggers)
+            if trigger_types:
+                selectors.append(lambda eventInfo: eventInfo.triggerType in trigger_types)
 
         self.logger.info(f"Add {len(selectors)} selector(s)")
         self._selectors += selectors
@@ -712,11 +717,11 @@ class readRNOGData:
                         wfs = wfs * (self._adc_ref_voltage_range / (2 ** (self._adc_n_bits) - 1))
 
                 if apply_baseline_correction == 'median':
-                    wfs = _calculate_block_offsets(wfs)
+                    wfs = _calculate_block_offsets(wfs, return_trace=True)[1]
                 elif apply_baseline_correction in ['auto', 'fit', 'approximate']:
                     wfs = np.vstack([
                         fit_block_offsets(
-                            wf, mode=self._apply_baseline_correction,
+                            wf, mode=apply_baseline_correction,
                             sampling_rate=sampling_rate, return_trace=True)[1]
                         for wf in wfs])
 
