@@ -22,9 +22,3 @@ runs:
         path: ${{ env.PROPOSAL_TABLES_PATH }}
         key: ${{ env.PROPOSAL_TABLES_KEY }}
         restore-keys: ${{ env.PROPOSAL_TABLES_PREFIX }}
-
-    - name: Undo changes to tracked files
-      shell: bash
-      run: |
-        # the cached folders contain tracked files (e.g. shower_lib_hash.json), possibly in an older version
-        git checkout -- .

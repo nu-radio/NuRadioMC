@@ -19,39 +19,12 @@ runs:
         lookup-only: true
 
     - name: Start from the cache of a previous file list
-      id: previous
       if: steps.lookup.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.CI_DATA_PATH }}
         key: ${{ env.CI_DATA_KEY }}
         restore-keys: ci-data-all-
-
-    # TODO: remove these three steps once develop has a "ci-data-all" cache. Until then, start from the caches
-    # which the jobs had before, to download as little as possible
-    - uses: actions/cache/restore@v5
-      if: steps.lookup.outputs.cache-hit != 'true' && !steps.previous.outputs.cache-matched-key
-      with:
-        path: ${{ env.CI_DATA_PATH }}
-        key: ci-data-examples
-
-    - uses: actions/cache/restore@v5
-      if: steps.lookup.outputs.cache-hit != 'true' && !steps.previous.outputs.cache-matched-key
-      with:
-        path: ${{ env.CI_DATA_PATH }}
-        key: ci-data-other-tests
-
-    - uses: actions/cache/restore@v5
-      if: steps.lookup.outputs.cache-hit != 'true' && !steps.previous.outputs.cache-matched-key
-      with:
-        path: ${{ env.CI_DATA_PATH }}
-        key: ci-data-rno-g-tests
-
-    - name: Undo changes to tracked files
-      shell: bash
-      run: |
-        # the cached folders contain tracked files (e.g. shower_lib_hash.json), possibly in an older version
-        git checkout -- .
 
     - name: Download missing files
       id: data

@@ -60,13 +60,14 @@ DETECTOR_FILES = {
 PROPOSAL_CONFIGS = ["Greenland"]
 PROPOSAL_FOLDER = "NuRadioMC/EvtGen/proposal_tables"
 
-# What is stored in the cache. GitHub only finds a cache if this is the same (incl. the order) as when it was saved
+# What is stored in the cache. Must not match files tracked by git, because restoring the cache would overwrite them.
+# GitHub only finds a cache if this list is the same (incl. the order) as when it was saved
 CACHED_PATHS = [
     "NuRadioReco/examples/Interactive/data",
     "NuRadioReco/test/data",
     "NuRadioReco/detector/AntennaModels",
     "NuRadioMC/utilities/data/*.npz",
-    "NuRadioMC/SignalGen/ARZ/shower_library",
+    "NuRadioMC/SignalGen/ARZ/shower_library/*.pkl",
 ]
 
 # sha1 sums of the current versions, a new version needs a new cache
