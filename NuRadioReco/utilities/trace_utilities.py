@@ -534,18 +534,21 @@ def get_root_power_ratio(trace, times, noise_rms):
     if noise_rms == 0:
         root_power_ratio = np.inf
     else:
-        channel_wf = trace ** 2
+        squared_wf = trace ** 2
 
         # Calculate the smoothing window size based on sampling rate
         dt = times[1] - times[0]
         sum_win = 25  # Smoothing window in ns
         sum_win_idx = int(np.round(sum_win / dt))  # Convert window size to sample points
 
-        channel_wf = np.sqrt(scipy.ndimage.uniform_filter1d(channel_wf, size=sum_win_idx, mode='constant'))
+        squared_wf = scipy.ndimage.uniform_filter1d(squared_wf, size=sum_win_idx, mode='constant')
+
+        # Clip at 0: rounding can make the running mean slightly negative where the trace is exactly zero
+        root_power = np.sqrt(np.maximum(squared_wf, 0))
 
         # Find the maximum value of the smoothed waveform
-        max_bin = np.argmax(channel_wf)
-        max_val = channel_wf[max_bin]
+        max_bin = np.argmax(root_power)
+        max_val = root_power[max_bin]
 
         root_power_ratio = max_val / noise_rms
 
