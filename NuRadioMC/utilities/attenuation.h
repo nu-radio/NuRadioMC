@@ -149,12 +149,12 @@ double get_temperature(double z){
 }
 
 double get_attenuation_length(double z, double frequency, int model){
+    if (z > 0) {
+        return 1e130;  // no attenuation in air
+    }
+
     const double min_length = 1 * utl::m;
     double attenuation_length = min_length;
-
-    if (z > 0) {
-        attenuation_length = 1e130;
-    }
 
     if(model == 1) {
         double t = get_temperature(z);
