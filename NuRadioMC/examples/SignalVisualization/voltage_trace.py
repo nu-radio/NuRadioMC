@@ -8,6 +8,7 @@ import numpy as np
 import json
 from NuRadioReco.utilities import units, fft
 import NuRadioReco.detector.antennapattern
+import NuRadioReco.detector.detector_base
 import NuRadioReco.detector.ARIANNA.analog_components
 import NuRadioReco.detector.RNO_G.analog_components
 import radiotools.helper as hp
@@ -244,6 +245,8 @@ def update_voltage_plot(
         if amplifier_type == 'iglu' or amplifier_type == 'rno_surface':
             amp_response = NuRadioReco.detector.RNO_G.analog_components.load_amp_response(amplifier_type)
             amplifier_response = amp_response['gain'](freqs) * amp_response['phase'](freqs)
+        elif amplifier_type not in NuRadioReco.detector.ARIANNA.analog_components.get_available_amplifiers():
+            amplifier_response = NuRadioReco.detector.detector_base.get_custom_amp_response(freqs, amplifier_type)
         else:
             amp_response = NuRadioReco.detector.ARIANNA.analog_components.load_amplifier_response(amplifier_type)
             amplifier_response = amp_response['gain'](freqs) * amp_response['phase'](freqs)
