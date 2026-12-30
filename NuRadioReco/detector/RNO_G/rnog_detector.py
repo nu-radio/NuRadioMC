@@ -380,7 +380,7 @@ class Detector():
             An optional comment describing this detector that will be added to the exported detector description.
         """
 
-        if not self._query_all:
+        if not self._det_imported_from_file and not self._query_all:
             # When not querying the entire description at once,
             # we need to make sure that the buffer is updated
             # for all stations before exporting.
@@ -388,10 +388,11 @@ class Detector():
             for station_id in self.__buffered_stations:
                 # remove everything (could be handled smarter ...)
                 self.__buffered_stations[station_id] = {}
-                self._query_station_information(station_id, query_all_information=True)
+                if self.has_station(station_id):  # decommissioned stations are removed below
+                    self._query_station_information(station_id, query_all_information=True)
 
         periods = {}
-        for station_id in self.__buffered_stations:
+        for station_id in list(self.__buffered_stations):  # a copy, stations are removed in the loop
 
             # Remove decommissioned stations from the buffer completely
             if self.__buffered_stations[station_id] == {}:
@@ -415,7 +416,7 @@ class Detector():
                 for station_id in buffered_stations:
                     for channel_id, channel_data in buffered_stations[station_id]["channels"].items():
                         if chain in channel_data['signal_chain']:
-                            for names, component in channel_data['signal_chain'][chain].items():
+                            for component in channel_data['signal_chain'][chain]:
                                 for key in keys_to_drop:
                                     component.pop(key, None)
         else:
