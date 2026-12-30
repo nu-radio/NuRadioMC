@@ -8,6 +8,7 @@ The setup job downloads all files listed here once and stores them in a cache wh
 creates a new cache.
 """
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -158,16 +159,26 @@ def is_available(name):
     return True
 
 
+@functools.lru_cache(maxsize=None)
+def get_servers():
+    """ Return the servers which respond within a few seconds, to not wait for a broken server with every file """
+    from NuRadioReco.utilities.dataservers import get_available_dataservers_by_responsetime
+
+    servers = get_available_dataservers_by_responsetime()
+    print("Responding data servers: {}".format(servers), flush=True)
+    return servers
+
+
 def download_file(name):
     from NuRadioReco.utilities.dataservers import download_from_dataserver
 
     path = os.path.join(ROOT, name)
     if name.endswith("/"):
-        download_from_dataserver(FILES[name], path + "sample-data.tar.gz")
+        download_from_dataserver(FILES[name], path + "sample-data.tar.gz", dataservers=get_servers())
     else:
         if os.path.exists(path):  # outdated
             os.remove(path)
-        download_from_dataserver(FILES[name], path, unpack_tarball=False)
+        download_from_dataserver(FILES[name], path, unpack_tarball=False, dataservers=get_servers())
 
 
 def export_detector(name):

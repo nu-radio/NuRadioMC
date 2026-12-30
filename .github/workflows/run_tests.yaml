@@ -47,7 +47,7 @@ jobs:
         restore-only: false
 
     - name: Build CI data cache
-      timeout-minutes: 30
+      timeout-minutes: 10
       continue-on-error: true # the test jobs can download the files themselves
       uses: ./.github/actions/build-ci-data
 
