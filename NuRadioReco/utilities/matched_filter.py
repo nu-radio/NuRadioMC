@@ -7,9 +7,9 @@ logger = logging.getLogger("NuRadioReco.utilities.matched_filter")
 
 class MatchedFilter:
     """
-    Matched filter class for multiple antennas with equal sampling rate and trace length. Calculates
-    the best matching time, matched filter SNR, and likelihood for a template [n_antennas, n_samples]
-    to a data trace [n_antennas, n_samples] using the noise power spectral density.
+    Matched filter class for multiple channels/antennas with equal sampling rate and trace length. Calculates
+    the best matching time, matched filter SNR, and likelihood for a template [n_channels, n_samples]
+    to a data trace [n_channels, n_samples] using the noise power spectral density.
 
     The class currently performs the matched filter search for one data event and one signal template
     at a time. To repeat the search for many datasets and/or templates, the user has to set up a loop
@@ -25,42 +25,42 @@ class MatchedFilter:
         sampling_rate: float
             Sampling rate of the traces
 
-        n_antennas: int
-            Number of antennas (channels)
+        n_channels: int
+            Number of channels
 
         data_traces: np.ndarray, optional
-            Traces containing the data with shape [n_antennas, n_samples], or
-            optionally [n_samples] for one antenna
+            Traces containing the data with shape [n_channels, n_samples], or
+            optionally [n_samples] for one channel
 
         template_traces: np.ndarray, optional
-            Traces containing the template with shape [n_antennas, n_samples], or
-            optionally [n_samples] for one antenna
+            Traces containing the template with shape [n_channels, n_samples], or
+            optionally [n_samples] for one channel
 
         noise_power_spectral_density: np.ndarray, optional
-            Traces containing the noise power spectral density with shape [n_antennas, n_frequencies], or
-            optionally [n_frequencies] for one antenna
+            Traces containing the noise power spectral density with shape [n_channels, n_frequencies], or
+            optionally [n_frequencies] for one channel
 
         spectra_threshold_fraction: float, optional
             The fraction of the maximum of the noise spectra to be used as threshold. Frequencies
             with noise spectra below this threshold are ignored in the matched filter calculation.
     """
-    def __init__(self, n_samples, sampling_rate, n_antennas, data_traces=None, template_traces=None, noise_power_spectral_density=None, spectra_threshold_fraction=0.01, debug=False):
+    def __init__(self, n_samples, sampling_rate, n_channels, data_traces=None, template_traces=None, noise_power_spectral_density=None, spectra_threshold_fraction=0.01, debug=False):
         self.n_samples = n_samples
         self.sampling_rate = sampling_rate
-        self.n_antennas = n_antennas
+        self.n_channels = n_channels
         self.df = 1. / n_samples * sampling_rate
         self.dt = 1. / sampling_rate
 
         frequencies = np.fft.rfftfreq(n_samples, self.dt)
         self.n_frequencies = len(frequencies)
-        self.frequencies_flattened = np.tile(frequencies, n_antennas)
+        self.frequencies_flattened = np.tile(frequencies, n_channels)
 
         self.spectra_threshold_fraction = spectra_threshold_fraction
 
         self._results_valid = False
         self.debug = debug
 
-        logger.info("Matched Filter initialized with {} antennas, {} samples, and {} Hz sampling rate".format(n_antennas, n_samples, sampling_rate))
+        logger.info("Matched Filter initialized with {} channels, {} samples, and {} Hz sampling rate".format(n_channels, n_samples, sampling_rate))
 
         if noise_power_spectral_density is not None:
             self.set_noise_psd(noise_power_spectral_density)
@@ -85,11 +85,11 @@ class MatchedFilter:
         Parameters
         ----------
             data_traces: np.ndarray
-                Traces containing the data with shape [n_antennas, n_samples], or
-                optionally [n_samples] for one antenna
+                Traces containing the data with shape [n_channels, n_samples], or
+                optionally [n_samples] for one channel
         """
         data_traces = np.atleast_2d(data_traces)
-        assert data_traces.shape[0] == self.n_antennas, f"Data trace shape {data_traces.shape} does not match the number of antennas, {self.n_antennas}"
+        assert data_traces.shape[0] == self.n_channels, f"Data trace shape {data_traces.shape} does not match the number of channels, {self.n_channels}"
         assert data_traces.shape[1] == self.n_samples, f"Data trace shape {data_traces.shape} does not match the number of samples, {self.n_samples}"
 
         #self.data = data_traces
@@ -107,11 +107,11 @@ class MatchedFilter:
         Parameters
         ----------
             template_traces: np.ndarray
-                Traces containing the template with shape [n_antennas, n_samples], or
-                optionally [n_samples] for one antenna
+                Traces containing the template with shape [n_channels, n_samples], or
+                optionally [n_samples] for one channel
         """
         template_traces = np.atleast_2d(template_traces)
-        assert template_traces.shape[0] == self.n_antennas, f"Template trace shape {template_traces.shape} does not match the number of antennas, {self.n_antennas}"
+        assert template_traces.shape[0] == self.n_channels, f"Template trace shape {template_traces.shape} does not match the number of channels, {self.n_channels}"
         assert template_traces.shape[1] == self.n_samples, f"Template trace shape {template_traces.shape} does not match the number of samples, {self.n_samples}"
 
         #self.template = template_traces
@@ -133,12 +133,12 @@ class MatchedFilter:
         Parameters
         ----------
             noise_power_spectral_density: np.ndarray
-                Traces containing the noise power spectral density with shape [n_antennas, n_frequencies], or
-                optionally [n_frequencies] for one antenna
+                Traces containing the noise power spectral density with shape [n_channels, n_frequencies], or
+                optionally [n_frequencies] for one channel
         """
         if noise_power_spectral_density.ndim == 1:
-            self.noise_psd = np.tile(noise_power_spectral_density, self.n_antennas)
-        elif noise_power_spectral_density.shape[0] == self.n_antennas:
+            self.noise_psd = np.tile(noise_power_spectral_density, self.n_channels)
+        elif noise_power_spectral_density.shape[0] == self.n_channels:
             self.noise_psd = noise_power_spectral_density.flatten()
         else:
             raise ValueError("Noise power spectral density has wrong shape")
@@ -153,11 +153,11 @@ class MatchedFilter:
         Parameters
         ----------
             noise_traces: np.ndarray
-                Traces containing the noise with shape [n_events, n_antennas, n_samples]
+                Traces containing the noise with shape [n_events, n_channels, n_samples]
 
         """
         assert noise_traces.shape[0] > 1, f"The noise PSD should be calculated using more than one noise trace"
-        assert noise_traces.shape[1] == self.n_antennas, f"Noise trace shape {noise_traces.shape} does not match the number of antennas, {self.n_antennas}"
+        assert noise_traces.shape[1] == self.n_channels, f"Noise trace shape {noise_traces.shape} does not match the number of channels, {self.n_channels}"
         assert noise_traces.shape[2] == self.n_samples, f"Noise trace shape {noise_traces.shape} does not match the number of samples, {self.n_samples}"
 
         noise_fft = fft.time2freq(noise_traces[:,:], self.sampling_rate)
@@ -175,30 +175,30 @@ class MatchedFilter:
         Parameters
         ----------
             spectra: np.ndarray
-                Spectra or filters of the noise with shape [n_antennas, n_frequencies], or
-                optionally [n_frequencies] for one antenna
+                Spectra or filters of the noise with shape [n_channels, n_frequencies], or
+                optionally [n_frequencies] for one channel
             Vrms: float or np.ndarray, optional
                 The Vrms value(s) to which the spectra should be rescaled. If a float is given,
-                all antennas are rescaled to the same Vrms. If an array is given it should have
-                shape [n_antennas]. If None, the spectra normalizations are not changed.
+                all channels are rescaled to the same Vrms. If an array is given it should have
+                shape [n_channels]. If None, the spectra normalizations are not changed.
         """
         assert spectra.dtype != complex, "Provided spectra are complex. Please provide the magnitude of the spectra/filter(s) instead."
-        noise_psd = np.zeros([self.n_antennas, self.n_frequencies])
-        for i in range(self.n_antennas):
+        noise_psd = np.zeros([self.n_channels, self.n_frequencies])
+        for i_ch in range(self.n_channels):
             if spectra.ndim == 1:
-                spectra = np.tile(spectra, (self.n_antennas,1))
-            noise_psd[i,:] = 2 * spectra[i,:]**2 * self.df
+                spectra = np.tile(spectra, (self.n_channels,1))
+            noise_psd[i_ch,:] = 2 * spectra[i_ch,:]**2 * self.df
 
         # Scale to Vrms:
         if Vrms is not None:
 
             if len(np.atleast_1d(Vrms)) == 1:
-                Vrms = np.tile(Vrms, self.n_antennas)
+                Vrms = np.tile(Vrms, self.n_channels)
 
-            for i in range(self.n_antennas):
-                freq_domain_power = np.sum(0.5 * noise_psd[i,:])
-                time_domain_power = Vrms[i]**2 * self.n_samples * self.dt
-                noise_psd[i,:] = noise_psd[i,:] / freq_domain_power * time_domain_power
+            for i_ch in range(self.n_channels):
+                freq_domain_power = np.sum(0.5 * noise_psd[i_ch,:])
+                time_domain_power = Vrms[i_ch]**2 * self.n_samples * self.dt
+                noise_psd[i_ch,:] = noise_psd[i_ch,:] / freq_domain_power * time_domain_power
 
         self.set_noise_psd(noise_psd)
 
