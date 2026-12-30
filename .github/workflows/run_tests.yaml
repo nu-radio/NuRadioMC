@@ -304,6 +304,11 @@ jobs:
       run: |
         python NuRadioReco/test/framework/test_trigger_io.py
 
+    - name: "Test event browser plots without a usable detector"
+      if: always()
+      run: |
+        python NuRadioReco/test/eventbrowser/test_plots_without_detector.py
+
     - name: "Test trace utilities"
       if: always()
       run: |

@@ -19,6 +19,48 @@ except ImportError as e:
     )
     _readRNOGData_eventbrowser = None # if we don't define this we'll raise more errors later
 
+
+def get_detector(nurio, station):
+    """
+    Get the detector description stored in a file, if it can be used for a station
+
+    Not every file has one: it is optional in `.nur` files, and `.root` files have none. The description of an RNO-G
+    detector (`NuRadioReco.detector.RNO_G.rnog_detector.Detector`) is written to `.nur` files, but the detector
+    created from it on reading does not find its stations.
+
+    Parameters
+    ----------
+    nurio: NuRadioRecoio
+        The file handler (see `DataProvider.get_file_handler`)
+    station: Station
+        The station to be plotted; the detector is updated to its time
+
+    Returns
+    -------
+    det: detector or None
+        None if there is no usable description
+    note: str or None
+        If ``det`` is None, the reason, to be shown in the plot
+    """
+    det = nurio.get_detector()
+    if det is None:
+        note = "No detector description in this file"
+    else:
+        det.update(station.get_station_time())
+        if det.has_station(station.get_id()):
+            return det, None
+        note = f"The detector description in this file can not be used (station {station.get_id()} not found)"
+
+    logger.warning(f"{note}. Plotting without the detector.")
+    return None, note
+
+
+def add_note(figure, text):
+    """ Show a text in the upper left corner of a figure """
+    figure.add_annotation(
+        text=text, x=0, y=1, xref='paper', yref='paper', xanchor='left', yanchor='top', showarrow=False)
+
+
 class DataProvider(metaclass=NuRadioReco.utilities.metaclasses.Singleton):
     __lock = threading.Lock()
 
