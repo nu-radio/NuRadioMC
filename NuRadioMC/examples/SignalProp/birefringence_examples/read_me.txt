@@ -13,9 +13,6 @@ Example scripts for simulations including birefringence.
 03_ARA_SPice.py :
     Using pulses measured for the SPice drop, this example propagates pulses from different emitter depths and compares their amplitude to measured data from ARA.
 
-04_ARIANNA_SPice.py :
-    Using pulses measured for the SPice drop, this example propagates pulses from different emitter depths and compares their polarization to measured data from ARIANNA.
-
 05_RNOG_DISC.py:
     Calculate the approximate time delay at RNOG stations compared to the DISC hole for different ice models and directions of the ice flow.
 
@@ -25,7 +22,7 @@ Example scripts for simulations including birefringence.
 
 extra_files:
 
-    SPice_pulses.npy (Used in example 03, 04, 05, 06, 07):    
+    SPice_pulses.npy (Used in example 03, 05, 06, 07):    
             Data measured for the SPice emitter in an annecoic chamber (corrected for a refractive index of 1.78).
             The data was taken from https://github.com/ggaswint/ARIANNAanalysis/tree/master/data/AnechoicChamberData/EFieldData
             The measurements were made for various launch angles (careful, different definition as in NuRadioMC).
@@ -41,7 +38,4 @@ extra_files:
 
     ARA_data.npy (Used in example 03):
             Amplitude from the ARA collaboration for a SPice drop. Published here: https://iopscience.iop.org/article/10.1088/1475-7516/2020/12/009/pdf
-
-    ARIANNA_data.npy & ARIANNA_systematics.npy (Used in example 04):
-            Amplitude from the ARIANNA collaboration for a SPice drop. Published here: https://iopscience.iop.org/article/10.1088/1748-0221/15/09/P09039/pdf
 

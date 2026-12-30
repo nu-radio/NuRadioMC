@@ -23,9 +23,6 @@ rm 02_path_info_plot.png
 python3 03_ARA_SPice.py
 rm 03_ARA_simple_plot.png
 
-python3 04_ARIANNA_SPice.py
-rm 04_ARIANNA_simple_plot.png
-
 python3 05_RNOG_DISC.py
 rm DISC_greenland.png
 

@@ -36,7 +36,7 @@ Command line input:
     python FullReconstruction.py station_id input_file detector_file
 
 station_id: int
-            station id to be used, default 32
+            station id to be used, default 11 (RNO-G surface LPDA station of ``RNO_G/RNO_cr_array.json``)
 input_file: str
             CoREAS simulation file, default example data
 detector_file: str
@@ -48,25 +48,25 @@ try:
     input_file = sys.argv[2]  # file with coreas simulations
 except:
     print("Usage: python SimpleMCReconstruction.py station_id input_file detector")
-    station_id = 32
+    station_id = 11
     input_file = "example_data/example_event.h5"
-    print("Using default station {}".format(32))
+    print("Using default station {}".format(station_id))
 
-if(station_id == 32):
-    triggered_channels = [0, 1, 2, 3]
-    used_channels_efield = [0, 1, 2, 3]
-    used_channels_fit = [0, 1, 2, 3]
-    channel_pairs = ((0, 2), (1, 3))
+if station_id == 11:
+    # three upward facing LPDAs, rotated by 120 deg against each other
+    triggered_channels = [0, 1, 2]
+    used_channels_efield = [0, 1, 2]
+    used_channels_fit = [0, 1, 2]
 
 else:
-    print("Default channels not defined for station_id != 32")
+    print("Default channels not defined for station_id != 11")
 
 try:
     detector_file = sys.argv[3]
     print("Using {0} as detector".format(detector_file))
 except:
     print("Using default file for detector")
-    detector_file = 'example_data/arianna_station_32.json'
+    detector_file = 'RNO_G/RNO_cr_array.json'
 
 det = detector.Detector(json_filename=detector_file)  # detector file
 det.update(datetime.datetime(2018, 10, 1))
@@ -114,9 +114,11 @@ output_filename = "MC_example_station_{}.nur".format(station_id)
 eventWriter.begin(output_filename)
 
 # Loop over all events in file as initialized in readCoRREAS and perform analysis
-# Generate random core positions in a 20x10 rectangle around the origin
+# Generate random core positions in a 40x20 m rectangle around the station
+station_x, station_y = det.get_absolute_position(station_id)[:2]
 for iE, evt in enumerate(readCoREASDetector.run(
-        det, NuRadioReco.modules.io.coreas.readCoREASDetector.get_random_core_positions(-20, 20, -10, 10, 10),
+        det, NuRadioReco.modules.io.coreas.readCoREASDetector.get_random_core_positions(
+            station_x - 20, station_x + 20, station_y - 10, station_y + 10, 10),
         selected_station_channel_ids={station_id: None})
     ):
 

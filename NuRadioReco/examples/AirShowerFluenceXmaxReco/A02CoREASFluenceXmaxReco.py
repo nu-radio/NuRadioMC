@@ -34,7 +34,6 @@ import NuRadioReco.modules.io.coreas.readCoREASDetector
 import NuRadioReco.modules.io.coreas.simulationSelector
 import NuRadioReco.modules.io.coreas.coreasInterpolator
 import NuRadioReco.modules.efieldToVoltageConverter
-import NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator
 import NuRadioReco.modules.channelGenericNoiseAdder
 import NuRadioReco.modules.trigger.simpleThreshold
 import NuRadioReco.modules.channelBandPassFilter
@@ -80,7 +79,6 @@ simulationSelector = NuRadioReco.modules.io.coreas.simulationSelector.simulation
 simulationSelector.begin()
 efieldToVoltageConverter = NuRadioReco.modules.efieldToVoltageConverter.efieldToVoltageConverter(log_level=logging.INFO)
 efieldToVoltageConverter.begin(debug=False, pre_pulse_time=0, post_pulse_time=0)
-hardwareResponseIncorporator = NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator.hardwareResponseIncorporator()
 channelGenericNoiseAdder = NuRadioReco.modules.channelGenericNoiseAdder.channelGenericNoiseAdder()
 triggerSimulator = NuRadioReco.modules.trigger.simpleThreshold.triggerSimulator()
 triggerSimulator.begin()

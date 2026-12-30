@@ -1,7 +1,6 @@
 """
 Tests the generic ``hardwareResponseIncorporator`` (amplifier and cable response from the detector description)
-against the ARIANNA ``hardwareResponseIncorporator``, which it replaces for amplifiers of the ARIANNA
-type with LMR_400 / LMR_240 cables.
+against the product of the amplifier and cable response.
 """
 import numpy as np
 import pytest
@@ -9,9 +8,9 @@ import pytest
 import NuRadioReco.framework.channel
 import NuRadioReco.framework.event
 import NuRadioReco.framework.station
-import NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator
 import NuRadioReco.modules.hardwareResponseIncorporator
-from NuRadioReco.detector import detector, detector_base
+from NuRadioReco.detector import cable, detector, detector_base
+from NuRadioReco.detector.ARIANNA import analog_components
 from NuRadioReco.utilities import fft, units
 
 STATION_ID = 1
@@ -26,7 +25,7 @@ CHANNELS = {
     3: ("100", "LMR_400", 5., 20.),
 }
 CHANNEL_NO_CABLE = 9
-CHANNEL_AMP_MEASUREMENT = 10  # per-channel amp measurement, only supported by the ARIANNA module
+CHANNEL_AMP_MEASUREMENT = 10  # per-channel amp measurement, not supported
 CHANNEL_LIMITED_AMP = 11  # custom amp (linear format) that is 0 outside 50-500 MHz
 LIMITED_AMP = "test_limited_amp"
 
@@ -45,10 +44,10 @@ def make_detector():
         channels[str(channel_id)] = {**channel_template, "channel_id": channel_id, "amp_type": amp_type,
                                      "cab_type": cab_type, "cab_length": cab_length, "cab_time_delay": cab_delay}
     channels[str(CHANNEL_NO_CABLE)] = {**channel_template, "channel_id": CHANNEL_NO_CABLE, "amp_type": "300"}
-    cable = {"cab_type": "LMR_400", "cab_length": 5., "cab_time_delay": 20.}
-    channels[str(CHANNEL_AMP_MEASUREMENT)] = {**channel_template, **cable, "channel_id": CHANNEL_AMP_MEASUREMENT,
+    cable_description = {"cab_type": "LMR_400", "cab_length": 5., "cab_time_delay": 20.}
+    channels[str(CHANNEL_AMP_MEASUREMENT)] = {**channel_template, **cable_description, "channel_id": CHANNEL_AMP_MEASUREMENT,
                                               "amp_type": "300", "amp_reference_measurement": "300-03-00"}
-    channels[str(CHANNEL_LIMITED_AMP)] = {**channel_template, **cable, "channel_id": CHANNEL_LIMITED_AMP,
+    channels[str(CHANNEL_LIMITED_AMP)] = {**channel_template, **cable_description, "channel_id": CHANNEL_LIMITED_AMP,
                                           "amp_type": LIMITED_AMP}
     description = {
         "stations": {"1": {"station_id": STATION_ID, "pos_easting": 0., "pos_northing": 0., "pos_altitude": 0.,
@@ -71,37 +70,49 @@ def make_event(channel_ids, seed=1234):
     return event, station
 
 
+def expected_response(frequencies, channel_id, kwargs):
+    """ Amplifier times cable response, calculated without the detector and the module """
+    amp_type, cab_type, cab_length, _ = CHANNELS[channel_id]
+    amp_response = analog_components.get_amplifier_response(frequencies, amp_type)
+    gain = np.abs(amp_response)
+    if "min_gain_fraction" in kwargs:
+        gain = np.maximum(gain, kwargs["min_gain_fraction"] * np.max(gain))
+    if kwargs.get("mode") == "relative":
+        gain = gain / np.max(gain)
+    return gain * np.exp(1j * np.angle(amp_response)) * cable.get_cable_response(
+        frequencies, cab_type, cab_length * units.m)
+
+
 @pytest.mark.parametrize("sim_to_data", [True, False])
 @pytest.mark.parametrize("kwargs", [{}, {"mode": "relative"}, {"min_gain_fraction": 0.01}])
-def test_same_as_arianna_module(sim_to_data, kwargs):
+def test_run(sim_to_data, kwargs):
     det = make_detector()
-    # the ARIANNA module calls `min_gain_fraction` `mingainlin`
-    arianna_kwargs = {("mingainlin" if key == "min_gain_fraction" else key): value for key, value in kwargs.items()}
-    results = []
-    for module, module_kwargs in [
-            (NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator(), kwargs),
-            (NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator.hardwareResponseIncorporator(), arianna_kwargs)]:
-        event, station = make_event(CHANNELS.keys())
-        module.run(event, station, det, sim_to_data=sim_to_data, **module_kwargs)
-        results.append({channel.get_id(): (channel.get_trace(), channel.get_trace_start_time())
-                        for channel in station.iter_channels()})
+    module = NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator()
+    _, original = make_event(CHANNELS.keys())
+    event, station = make_event(CHANNELS.keys())
+    module.run(event, station, det, sim_to_data=sim_to_data, **kwargs)
 
-    for channel_id in CHANNELS:
-        # the amplifier responses agree to ~1e-12 (rounding), compare relative to the trace amplitude
-        trace, reference = results[0][channel_id][0], results[1][channel_id][0]
-        np.testing.assert_allclose(trace, reference, rtol=0, atol=1e-12 * np.max(np.abs(reference)))
-        assert results[0][channel_id][1] == results[1][channel_id][1]
+    for channel_id, (_, _, _, cable_delay) in CHANNELS.items():
+        channel = station.get_channel(channel_id)
+        spectrum = original.get_channel(channel_id).get_frequency_spectrum()
+        response = expected_response(channel.get_frequencies(), channel_id, kwargs)
+        expected = spectrum * response if sim_to_data else spectrum / response
+        expected[0] = 0
+        expected = fft.freq2time(expected, SAMPLING_RATE)
+        np.testing.assert_allclose(channel.get_trace(), expected, rtol=0, atol=1e-9 * np.max(np.abs(expected)))
+
+        # the cable delay is only removed, adding it is the job of the efieldToVoltageConverter
+        start_time = 100 * units.ns - (0 if sim_to_data else cable_delay * units.ns)
+        assert channel.get_trace_start_time() == pytest.approx(start_time)
 
 
-def test_get_filter_same_as_arianna_module():
-    det = make_detector()
+@pytest.mark.parametrize("channel_id", CHANNELS)
+def test_get_filter(channel_id):
     frequencies = fft.freqs(N_SAMPLES, SAMPLING_RATE)
-    generic = NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator()
-    arianna = NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator.hardwareResponseIncorporator()
-    for channel_id in CHANNELS:
-        np.testing.assert_allclose(
-            generic.get_filter(frequencies, STATION_ID, channel_id, det, sim_to_data=True),
-            arianna.get_filter(frequencies, STATION_ID, channel_id, det, sim_to_data=True), rtol=1e-12, atol=0)
+    module = NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator()
+    np.testing.assert_allclose(
+        module.get_filter(frequencies, STATION_ID, channel_id, make_detector(), sim_to_data=True),
+        expected_response(frequencies, channel_id, {}), rtol=1e-9, atol=0)
 
 
 def test_cable_response():
@@ -126,10 +137,10 @@ def test_missing_cable_type_raises():
 def test_amp_reference_measurement_raises():
     det = make_detector()
     module = NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator()
-    with pytest.raises(ValueError, match="ARIANNA"):
+    with pytest.raises(ValueError, match="amplifier measurement"):
         module.get_filter(fft.freqs(N_SAMPLES, SAMPLING_RATE), STATION_ID, CHANNEL_AMP_MEASUREMENT, det)
     event, station = make_event([CHANNEL_AMP_MEASUREMENT])
-    with pytest.raises(ValueError, match="ARIANNA"):
+    with pytest.raises(ValueError, match="amplifier measurement"):
         module.run(event, station, det, sim_to_data=True)
 
 
