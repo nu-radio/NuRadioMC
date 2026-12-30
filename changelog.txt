@@ -33,7 +33,9 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   response from the detector description. Same results as the ARIANNA `hardwareResponseIncorporator`, except: a
   per-channel `amp_reference_measurement` is not supported (raises an error), `phase_only` applies exp(1j * angle),
   an unknown `mode` raises an error, and frequencies with zero response give 0 when removing the response.
-- Added the generic amplifier type `amp_60dB_110_450MHz` for simulations that do not model a specific detector.
+- Added the generic amplifier type `amp_60dB_110_450MHz` for simulations that do not model a specific detector. The generic
+  detector descriptions in `NuRadioMC` and the examples use it instead of the ARIANNA types 100 and 300. This changes results
+  only where the amplifier response is applied, e.g. with the `hardwareResponseIncorporator`.
 - Custom amplifier names are the file name without the `.csv` suffix (before, e.g. `vcs_amp.csv` became `_amp`).
 - Likelihood-based reconstruction modules, including minimization and matched filter classes. Specialized reconstruction modules for electric fields and
   in-ice neutrino showers are implemeted. See https://arxiv.org/abs/2510.21925 and documentation for details.
