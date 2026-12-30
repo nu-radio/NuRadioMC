@@ -14,7 +14,7 @@ Philosophy and Basic Structure
 __________________________________
 NuRadioReco comes with its own input and output format, called *.nur*. With
 the obvious exception of reading in data from other file formats, like
-*CoREAS* or the *SnowShovel* format of the *ARIANNA* experiment, every
+*CoREAS*, every
 processing step in an event reconstruction is done in this format. The big
 advantage this provides, is that at any point the process can be interrupted
 and the current state of the event data can be saved. This makes it easy to
