@@ -23,5 +23,5 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Cache CI data
-      uses: ./.github/actions/cache-ci-data
+    - name: Restore CI data
+      uses: ./.github/actions/restore-ci-data

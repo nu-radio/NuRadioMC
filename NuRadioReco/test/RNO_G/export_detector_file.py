@@ -3,7 +3,7 @@ Export the description of one RNO-G station from the hardware database to a file
 
 Does nothing if the file already exists. The CI caches the files, so that tests which only need some
 detector description do not depend on the connection to the database. To get the current description from
-the database into the CI, change the filename in the test.
+the database into the CI, change the filename in the test and in .github/ci_data.py.
 """
 import argparse
 import datetime
