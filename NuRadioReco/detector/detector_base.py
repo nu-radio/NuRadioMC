@@ -5,6 +5,7 @@ import scipy.interpolate
 from NuRadioReco.utilities import units
 import NuRadioReco.detector.RNO_G.analog_components
 import NuRadioReco.detector.ARIANNA.analog_components
+import NuRadioReco.detector.cable
 from radiotools import helper as hp
 import os
 import logging
@@ -921,6 +922,41 @@ class DetectorBase(metaclass=NuRadioReco.utilities.metaclasses.Singleton):
         amp_phase = amp_response_functions['phase'](frequencies)
         return amp_gain * amp_phase
 
+    def get_cable_response(self, station_id, channel_id, frequencies):
+        """
+        Returns the cable response (attenuation only, no phase) of a given channel
+
+        Uses the parametrisation of the cable attenuation for the cable type (``cab_type``)
+        and length (``cab_length``) of the channel. Implemented cable types: "LMR_400", "LMR_240".
+
+        Parameters
+        ----------
+        station_id: int
+            The ID of the station
+        channel_id: int
+            The ID of the channel
+        frequencies: array of floats
+            The frequency array for which the cable response shall be returned
+
+        Returns
+        -------
+        array of floats
+            The (linear) amplitude response of the cable
+
+        Raises
+        ------
+        ValueError
+            If the cable type or length of the channel is not set in the detector description
+        NotImplementedError
+            If the cable type is not implemented
+        """
+        res = self.__get_channel(station_id, channel_id)
+        if res.get('cab_type') is None or res.get('cab_length') is None:
+            raise ValueError(
+                f'Cable type or length for station {station_id}, channel {channel_id} not in detector description.')
+        cable_type, cable_length = self.get_cable_type_and_length(station_id, channel_id)
+        return NuRadioReco.detector.cable.get_cable_response(frequencies, cable_type, cable_length)
+
     def get_sampling_frequency(self, station_id, channel_id):
         """
         returns the sampling frequency
@@ -1123,29 +1159,41 @@ class DetectorBase(metaclass=NuRadioReco.utilities.metaclasses.Singleton):
         return res['noiseless']
 
 
+# amplifier responses shipped with NuRadioReco, and the folder for the users' own (custom) amplifiers
+_SHIPPED_AMP_DIRECTORY = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'detector', 'amplifiers')
+_CUSTOM_AMP_DIRECTORY = os.path.join(os.path.dirname(__file__), 'amps', 'custom')
+
+
 @lru_cache(maxsize=128)
-def _load_custom_amp(amp_type, directory=os.path.join(os.path.dirname(__file__), 'amps', 'custom')):
+def _load_custom_amp(amp_type, directory=None):
     """
-    List custom amplifiers (in CSV format) available under ``directory``.
+    Load the amplifier ``{amp_type}.csv`` from ``directory``, by default from the shipped amplifiers
+    (``NuRadioReco/data/detector/amplifiers``) and the custom ones (``NuRadioReco/detector/amps/custom``).
+    Returns None if there is no such file; raises a ValueError if both default folders contain it.
 
     Note that this expects the amplifier response to be in a fixed format:
-    3 columns (frequency in Hz, S21 magnitude, S21 phase in radians)
-
+    3 whitespace-separated columns (frequency in Hz, S21 magnitude, S21 phase in radians).
+    See ``amps/custom/README.md``.
     """
-    custom_amp_files = glob.glob(os.path.join(directory, '*.csv'))
-    custom_amps = {os.path.basename(f).strip('.csv') : f for f in custom_amp_files}
-    if amp_type not in custom_amps:
+    directories = [_SHIPPED_AMP_DIRECTORY, _CUSTOM_AMP_DIRECTORY] if directory is None else [directory]
+    amp_files = [f for d in directories for f in glob.glob(os.path.join(d, '*.csv'))
+                 if os.path.splitext(os.path.basename(f))[0] == amp_type]
+    if not amp_files:
         return None
+    if len(amp_files) > 1:
+        raise ValueError(f'Custom amplifier type {amp_type} is already in use ({", ".join(amp_files)}). '
+                         'Please rename your custom amplifier.')
+    amp_file = amp_files[0]
 
-    amp_csv = np.loadtxt(custom_amps[amp_type])
+    amp_csv = np.loadtxt(amp_file)
     assert amp_csv.shape[1] == 3, "Custom amplifier response does not have expected format (frequency in Hz, S21 mag, S21 phase in rad)"
 
     def interp_amp(freqs):
-        return np.interp(freqs, amp_csv[:,0] * units.Hz, amp_csv[:,1], left=0, right=0)
+        return np.interp(freqs, amp_csv[:, 0] * units.Hz, amp_csv[:, 1], left=0, right=0)
 
     # for some reason 'phase' in response_functions is actually the magnitude-normalized complex response
     def interp_phase(freqs):
-        return np.exp(1j * np.interp(freqs, amp_csv[:,0] * units.Hz, amp_csv[:,2], left=0, right=0))
+        return np.exp(1j * np.interp(freqs, amp_csv[:, 0] * units.Hz, amp_csv[:, 2], left=0, right=0))
 
     response_functions = dict(
         gain = interp_amp,
@@ -1153,3 +1201,34 @@ def _load_custom_amp(amp_type, directory=os.path.join(os.path.dirname(__file__),
     )
 
     return response_functions
+
+
+def get_custom_amp_response(frequencies, amp_type):
+    """
+    Returns the complex response of an amplifier from a CSV file (``{amp_type}.csv`` in
+    ``NuRadioReco/data/detector/amplifiers`` or ``NuRadioReco/detector/amps/custom``)
+
+    This is the response that `DetectorBase.get_amplifier_response` returns for a channel with this ``amp_type``,
+    for use without a detector description. The file format is described in ``amps/custom/README.md``.
+
+    Parameters
+    ----------
+    frequencies: array of floats
+        The frequencies for which the response is returned
+    amp_type: str
+        The amplifier type, i.e. the file name without the ``.csv`` suffix
+
+    Returns
+    -------
+    array of complex floats
+        The complex amplifier response (S21)
+
+    Raises
+    ------
+    ValueError
+        If there is no amplifier file of this type, or one in each of the two folders
+    """
+    response_functions = _load_custom_amp(amp_type)
+    if response_functions is None:
+        raise ValueError(f'Custom amplifier of type {amp_type} not found')
+    return response_functions['gain'](frequencies) * response_functions['phase'](frequencies)
