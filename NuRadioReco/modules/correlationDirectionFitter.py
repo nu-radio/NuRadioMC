@@ -2,14 +2,45 @@ from __future__ import absolute_import, division, print_function, unicode_litera
 from NuRadioReco.modules.base.module import register_run
 from scipy import signal, fftpack
 import matplotlib.pyplot as plt
+import copy
 import numpy as np
 from NuRadioReco.utilities import geometryUtilities as geo_utl
 from NuRadioReco.utilities import units
+from NuRadioMC.utilities import medium
 from NuRadioReco.framework.parameters import stationParameters as stnp
 from NuRadioReco.framework.parameters import electricFieldParameters as efp
 import scipy.optimize as opt
 from radiotools import helper as hp
 import logging
+
+
+def _get_plane_wave_tracers(ice_model, n_air, positions_pairs):
+    """
+    Ray tracers set up for the plane-wave time delays of each channel pair (second minus first channel).
+
+    `ray_tracing.get_time_difference_plane_wave` needs a multilayer model with an air layer: single-layer models
+    are converted with an air layer of the station's air value. Returns None for other models.
+    """
+    from NuRadioMC.SignalProp import analyticraytracing  # only needed for this default (heavy import)
+    from NuRadioMC.utilities import medium_base
+
+    if isinstance(ice_model, medium_base.IceModelExpLayers):
+        if not medium._has_air_layer(ice_model):
+            return None
+    elif not isinstance(ice_model, medium_base.IceModelSimple):
+        return None
+    else:
+        ice_model = copy.copy(ice_model)  # do not change the (possibly shared) model
+        ice_model.reflection = None  # not supported by from_IceModel, irrelevant for rays from the surface
+        ice_model = medium_base.IceModelExpLayers.from_IceModel(ice_model, n_air_surface=n_air)
+
+    tracers = []
+    for pos_first, pos_second in positions_pairs:
+        tracer = analyticraytracing.ray_tracing(ice_model)
+        # without the swap (deeper point first), the result is t(x1) - t(x2)
+        tracer.set_start_and_end_point(pos_second, pos_first, autoswap=False)
+        tracers.append(tracer)
+    return tracers
 
 
 class correlationDirectionFitter:
@@ -24,11 +55,50 @@ class correlationDirectionFitter:
         self.__delta_azimuth = []
         self.logger = logging.getLogger('NuRadioReco.correlationDirectionFitter')
         self.__debug = None
+        self.__ice_model = None
+        self.__plane_wave_cache = {}
         self.begin()
 
-    def begin(self, debug=False, log_level=logging.NOTSET):
+    def begin(self, debug=False, log_level=logging.NOTSET, ice_model=None):
+        """
+        Parameters
+        ----------
+        debug: bool (default: False)
+            If True, plots the correlations
+        log_level: int (default: logging.NOTSET)
+            Log level of the module logger
+        ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+            Ice model for the default ``n_index`` of `run`. Default: from the detector or the site
+            (see `NuRadioMC.utilities.medium.get_station_ice_model`)
+        """
         self.logger.setLevel(log_level)
         self.__debug = debug
+        self.__ice_model = ice_model
+        self.__plane_wave_cache = {}
+
+    def __get_plane_wave_tracers(self, det, station_id, channel_pairs, positions_pairs):
+        """
+        Cached plane-wave ray tracers for the channel pairs (see `_get_plane_wave_tracers`), or None if the
+        station has no ice model (air site, or a site without a default) or one the plane wave does not support.
+        """
+        try:
+            ice_model = medium.get_station_ice_model(det, station_id, self.__ice_model)
+        except ValueError:
+            ice_model = None
+        if ice_model is None:
+            return None
+        n_air = medium.get_station_n_air(det, station_id, ice_model)
+        key = (station_id, tuple(map(tuple, channel_pairs)), n_air, tuple(np.ravel(positions_pairs)))
+        cached = self.__plane_wave_cache.get(key)
+        if cached is None or cached[0] is not ice_model:
+            tracers = _get_plane_wave_tracers(ice_model, n_air, positions_pairs)
+            if tracers is None:
+                self.logger.warning(
+                    f"Ice model {type(ice_model).__name__} has no air layer (or is no exponential model): "
+                    "using straight signal paths with the air value as default n_index.")
+            cached = (ice_model, tracers)
+            self.__plane_wave_cache[key] = cached
+        return cached[1]
 
     @register_run()
     def run(self, evt, station, det, n_index=None, ZenLim=None,
@@ -46,8 +116,13 @@ class correlationDirectionFitter:
             The station to run the module on
         det: Detector
             The detector description
-        n_index: float
-            the index of refraction
+        n_index: float, optional
+            The index of refraction for a straight signal path between the antennas. Default (None): from the
+            station's ice model (see `begin`). If ``ZenLim`` lies above the horizon and all channels are in the
+            ice, the time delays of a plane wave refracted at the surface (zenith in air; see
+            `NuRadioMC.SignalProp.analyticraytracing.ray_tracing.get_time_difference_plane_wave`), if the ice
+            model supports it (single-layer, or multilayer with an air layer); else straight paths with the air
+            value (``ZenLim`` above the horizon) or the refractive index at the mean depth of the channels.
         ZenLim: 2-dim array/list of floats (default: [0 * units.deg, 90 * units.deg])
             the zenith angle limits for the fit
         AziLim: 2-dim array/list of floats (default: [0 * units.deg, 360 * units.deg])
@@ -72,15 +147,11 @@ class correlationDirectionFitter:
 
             zenith = angles[0]
             azimuth = angles[1]
-            times = []
-
-            for pos in positions:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index),
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)]
-                times.append(tmp)
-
-            delta_t_02 = times[0][1] - times[0][0]
-            delta_t_13 = times[1][1] - times[1][0]
+            if plane_wave_tracers is not None and not 0 <= zenith <= 0.5 * np.pi:
+                return np.inf  # refracted plane waves only from above (fmin may step outside ZenLim)
+            delta_t_02, delta_t_13 = get_pair_delays(zenith, azimuth, positions)
+            if not np.isfinite(delta_t_02) or not np.isfinite(delta_t_13):
+                return np.inf
             # take different trace start times into account
             delta_t_02 -= (trace_start_times[0][1] - trace_start_times[0][0])
             delta_t_13 -= (trace_start_times[1][1] - trace_start_times[1][0])
@@ -112,15 +183,14 @@ class correlationDirectionFitter:
 
             zenith = angles[0]
             azimuth = angles[1]
-            times = []
+            if plane_wave_tracers is not None and not 0 <= zenith <= 0.5 * np.pi:
+                return np.inf  # refracted plane waves only from above (fmin may step outside ZenLim)
+            delays = get_pair_delays(zenith, azimuth, positions)
+            if not np.all(np.isfinite(delays)):
+                return np.inf
 
-            for pos in positions:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index) * sampling_rate,
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index) * sampling_rate]
-                times.append(tmp)
-
-            delta_t_02 = (times[0][1] + trace_start_times[0][1] * sampling_rate) - (times[0][0] + trace_start_times[0][0] * sampling_rate)
-            delta_t_13 = (times[1][1] + trace_start_times[1][1] * sampling_rate) - (times[1][0] + trace_start_times[1][0] * sampling_rate)
+            delta_t_02 = (delays[0] + trace_start_times[0][1] - trace_start_times[0][0]) * sampling_rate
+            delta_t_13 = (delays[1] + trace_start_times[1][1] - trace_start_times[1][0]) * sampling_rate
 
             if delta_t_02 < 0:
                 pos_02 = int(delta_t_02 + corr_02_fft.shape[0])
@@ -135,12 +205,30 @@ class correlationDirectionFitter:
             weight_02 = np.sum(np.abs(corr_02_fft))  # Normalize crosscorrelation
             weight_13 = np.sum(np.abs(corr_13_fft))
 
-            likelihood = -1 * (np.abs(corr_02_fft[pos_02]) ** 2 / weight_02 + np.abs(corr_13[pos_13]) ** 2 / weight_13)
+            likelihood = -1 * (np.abs(corr_02_fft[pos_02]) ** 2 / weight_02 + np.abs(corr_13_fft[pos_13]) ** 2 / weight_13)
             return likelihood
 
         station_id = station.get_id()
         positions_pairs = [[det.get_relative_position(station_id, channel_pairs[0][0]), det.get_relative_position(station_id, channel_pairs[0][1])],
                            [det.get_relative_position(station_id, channel_pairs[1][0]), det.get_relative_position(station_id, channel_pairs[1][1])]]
+        plane_wave_tracers = None
+        if n_index is None:
+            z_channels = [position[2] for pair in positions_pairs for position in pair]
+            if ZenLim[1] > 90 * units.deg:
+                n_index = medium.get_station_refractive_index(det, station_id, np.mean(z_channels), self.__ice_model)
+            else:
+                if max(z_channels) <= 0:
+                    plane_wave_tracers = self.__get_plane_wave_tracers(det, station_id, channel_pairs, positions_pairs)
+                if plane_wave_tracers is None:
+                    n_index = medium.get_station_n_air(det, station_id, self.__ice_model)
+
+        def get_pair_delays(zenith, azimuth, positions):
+            # arrival time of the second minus the first channel of each pair (signal from zenith, azimuth)
+            if plane_wave_tracers is not None:
+                return [tracer.get_time_difference_plane_wave(zenith, azimuth) for tracer in plane_wave_tracers]
+            return [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)
+                    - geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index) for pos in positions]
+
         sampling_rate = station.get_channel(channel_pairs[0][0]).get_sampling_rate()  # assume that channels have the same sampling rate
         trace_start_time_pairs = [[station.get_channel(channel_pairs[0][0]).get_trace_start_time(), station.get_channel(channel_pairs[0][1]).get_trace_start_time()],
                                   [station.get_channel(channel_pairs[1][0]).get_trace_start_time(), station.get_channel(channel_pairs[1][1]).get_trace_start_time()]]
@@ -188,15 +276,7 @@ class correlationDirectionFitter:
             import peakutils
             zenith = ll[0][0]
             azimuth = ll[0][1]
-            times = []
-
-            for pos in positions_pairs:
-                tmp = [geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[0], n=n_index),
-                       geo_utl.get_time_delay_from_direction(zenith, azimuth, pos[1], n=n_index)]
-                times.append(tmp)
-
-            delta_t_02 = times[0][1] - times[0][0]
-            delta_t_13 = times[1][1] - times[1][0]
+            delta_t_02, delta_t_13 = get_pair_delays(zenith, azimuth, positions_pairs)
             # take different trace start times into account
             delta_t_02 -= (trace_start_time_pairs[0][1] - trace_start_time_pairs[0][0])
             delta_t_13 -= (trace_start_time_pairs[1][1] - trace_start_time_pairs[1][0])
@@ -322,20 +402,22 @@ class correlationDirectionFitter:
             from scipy import constants
             c = constants.c * units.m / units.s
             dx = -6 * units.m
+            # cones of straight paths; with refracted plane waves (n_index None), drawn with the air value
+            n_cone = n_index if n_index is not None else medium.get_station_n_air(det, station_id, self.__ice_model)
 
             def get_deltat13(dt, phi):
-                t = -1. * dt * c / (dx * np.cos(phi) * n_index)
+                t = -1. * dt * c / (dx * np.cos(phi) * n_cone)
                 t[t < 0] = np.nan
                 return np.arcsin(t)
 
             def get_deltat02(dt, phi):
-                t = -1 * dt * c / (dx * np.sin(phi) * n_index)
+                t = -1 * dt * c / (dx * np.sin(phi) * n_cone)
                 t[t < 0] = np.nan
                 return np.arcsin(t)
 
             def getDeltaTCone(r, dt):
                 dist = np.linalg.norm(r)
-                t0 = -dist * n_index / c
+                t0 = -dist * n_cone / c
                 Phic = np.arccos(dt / t0)  # cone angle for allowable solutions
                 self.logger.debug('dist = {}, dt = {}, t0 = {}, phic = {}'.format(dist, dt, t0, Phic))
                 nr = r / dist  # normalize

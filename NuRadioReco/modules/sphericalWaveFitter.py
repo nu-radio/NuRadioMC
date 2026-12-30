@@ -10,6 +10,7 @@ import scipy.signal
 from scipy import constants
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from NuRadioReco.modules.base.module import register_run
+from NuRadioMC.utilities import medium
 
 
 class sphericalWaveFitter:
@@ -19,8 +20,18 @@ class sphericalWaveFitter:
         pass
 
 
-    def begin(self, channel_ids = [0, 3, 9, 10]):
+    def begin(self, channel_ids = [0, 3, 9, 10], ice_model=None):
+        """
+        Parameters
+        ----------
+        channel_ids: list of int (default: [0, 3, 9, 10])
+            Channels used for the fit
+        ice_model: str or `NuRadioMC.utilities.medium_base.IceModel`, optional
+            Ice model for the default ``n_index`` of `run` (the station's refractive index at the mean depth
+            of the channels). Default: from the detector or the site (see `NuRadioMC.utilities.medium.get_station_ice_model`)
+        """
         self.__channel_ids = channel_ids
+        self.__ice_model = ice_model
         pass
 
     @register_run()
@@ -42,6 +53,9 @@ class sphericalWaveFitter:
         self.__channel_pairs = []
         self.__relative_positions = []
         station_id = station.get_id()
+        if n_index is None:
+            z_mean = np.mean([det.get_relative_position(station_id, channel_id)[2] for channel_id in self.__channel_ids])
+            n_index = medium.get_station_refractive_index(det, station_id, z_mean, self.__ice_model)
         for i in range(len(self.__channel_ids) - 1):
             for j in range(i + 1, len(self.__channel_ids)):
                 relative_positions = det.get_relative_position(station_id, self.__channel_ids[i]) - det.get_relative_position(station_id, self.__channel_ids[j])
