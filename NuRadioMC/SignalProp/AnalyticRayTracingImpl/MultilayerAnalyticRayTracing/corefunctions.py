@@ -136,15 +136,16 @@ def get_layer_index(z, z_min, z_max):
     int
         Index of the layer containing the given depth.
 
-    Notes
-    -----
-    Returns ``-1`` if the depth lies outside the defined layer ranges.
+    Raises
+    ------
+    ValueError
+        If the depth lies outside all defined layers.
     """
 
     for i in range(len(z_min)):
         if z_min[i] <= z <= z_max[i]:
             return i
-    return -1
+    raise ValueError("Depth lies outside the layers of the medium")
 
 
 # Notation of `analytic_F` (Eq. C.17, see the module docstring) with beta = 1 / c0: c = n_ice^2 - beta^2,

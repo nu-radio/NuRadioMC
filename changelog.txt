@@ -67,6 +67,8 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
   Manual time delays added with `ModDetector` are now stored as `time_delays` signal-chain components and may be signed.
 
 bugfixes:
+- The multilayer ray tracer raises a ValueError for depths outside all model layers. Previously these
+  depths silently used the last layer's parameters, which could give incorrect refractive indices and ray paths.
 - Fixing several trigger bugs: `.nur` files with an `EnvelopePhasedTrigger` (type 'analog_envelope_phased') could not be read;
   `powerIntegration` stored its channels, coincidence window and number of coincidences in the wrong trigger attributes;
   `digitalBeamformedEnvelopeTrigger` failed with a TypeError when creating its trigger object and, for triggered events,
