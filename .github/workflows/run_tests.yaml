@@ -40,19 +40,10 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
-    - name: Store current OS version in env
-      id: os
-      shell: bash
-      run: |
-        source /etc/os-release
-        echo "os_version=$VERSION_ID" >> "$GITHUB_OUTPUT"
-        echo "OS version is $VERSION_ID"
-
     - name: Set up Python and install dependencies
       uses: ./.github/actions/setup-python-env
       with:
         python-version: ${{ env.PYTHON_VERSION }}
-        cache-key: ${{ runner.os }}-${{ steps.os.outputs.os_version }}-env-${{ env.PYTHON_VERSION }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
         restore-only: false
 
     - name: Lint with flake8 (important)

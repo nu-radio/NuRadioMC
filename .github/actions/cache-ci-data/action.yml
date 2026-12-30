@@ -7,11 +7,6 @@ description: 'Cache the data files and PROPOSAL tables which the tests download 
 # Other branches only restore: their entries would not be visible to each other and would push those of develop out of
 # the 10 GB which GitHub grants a repository.
 
-inputs:
-  os-version:
-    description: 'Version of the runner OS, part of the key of the PROPOSAL tables'
-    required: true
-
 runs:
   using: 'composite'
   steps:
@@ -19,10 +14,11 @@ runs:
       id: names
       shell: bash
       run: |
+        # OS_VERSION is set by setup-python-env
         echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
         # PROPOSAL only uses tables made by the same version, and NuRadioProposal downloads none if it finds any
         version=$(python -c "import proposal; print(proposal.__version__)")
-        echo "tables=proposal-tables-${{ github.job }}-${{ runner.os }}-${{ inputs.os-version }}-v$version" >> "$GITHUB_OUTPUT"
+        echo "tables=proposal-tables-${{ github.job }}-${{ runner.os }}-${{ env.OS_VERSION }}-v$version" >> "$GITHUB_OUTPUT"
 
     # An entry is only found if "path" is the same (incl. the order) as when it was saved.
     # The last restore key matches the entries from before the week was added
