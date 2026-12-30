@@ -2,7 +2,7 @@
 import NuRadioReco.detector.detector
 import NuRadioReco.modules.io.eventReader
 import NuRadioReco.modules.io.eventWriter
-import NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator
+import NuRadioReco.modules.hardwareResponseIncorporator
 import NuRadioReco.modules.trigger.highLowThreshold
 import NuRadioReco.modules.trigger.multiHighLowThreshold
 import NuRadioReco.modules.trigger.simpleThreshold
@@ -26,7 +26,7 @@ simple_threshold_trigger = NuRadioReco.modules.trigger.simpleThreshold.triggerSi
 phased_array_trigger = NuRadioReco.modules.phasedarray.beamformedPowerIntegrationTrigger.BeamformedPowerIntegrationTrigger()
 efield_to_voltage_converter = NuRadioReco.modules.efieldToVoltageConverter.efieldToVoltageConverter()
 efield_to_voltage_converter.begin()
-hardware_response_incorporator = NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator.hardwareResponseIncorporator()
+hardware_response_incorporator = NuRadioReco.modules.hardwareResponseIncorporator.hardwareResponseIncorporator()
 
 for event in event_reader.run():
     station = event.get_station(1)
