@@ -15,7 +15,7 @@ import NuRadioReco.framework.event
 import NuRadioReco.framework.station
 import NuRadioReco.framework.channel
 import NuRadioReco.framework.trigger
-from NuRadioReco.framework.parameters import channelParameters
+from NuRadioReco.framework.parameters import channelParameters, stationParametersRNOG as stpRNOG
 
 from NuRadioReco.utilities import units
 
@@ -29,6 +29,43 @@ except ImportError as e:
         "\t pip install git+https://github.com/RNO-G/mattak"
         )
     raise(e)
+
+
+# Temporary solution, hard-coded values (RADIANT: from Cosmin). Reference voltage range and number
+# of bits of the ADC per digitizer, only used when uncalibrated data is read and convert_to_voltage
+# is True.
+_ADC_RANGE_AND_BITS = {
+    mattak.Dataset.Digitizer.RADIANT: (2.5 * units.volt, 12),
+    mattak.Dataset.Digitizer.DIDAQ: (2 * units.volt, 8),
+}
+
+# Expected pedestal (median of a trace, ADC counts, inclusive limits) per digitizer, only checked
+# when remove_pedestal is True.
+_EXPECTED_PEDESTAL = {
+    mattak.Dataset.Digitizer.RADIANT: (-1, 1),
+    mattak.Dataset.Digitizer.DIDAQ: (127, 128),
+}
+
+
+def get_adc_to_voltage(digitizer):
+    """
+    Conversion factor from ADC counts to voltage (NuRadio units).
+
+    Parameters
+    ----------
+    digitizer: mattak.Dataset.Digitizer
+        Digitizer which recorded the data (`dataset.digitizer`).
+
+    Returns
+    -------
+    factor: float
+    """
+    try:
+        voltage_range, n_bits = _ADC_RANGE_AND_BITS[digitizer]
+    except KeyError:
+        raise ValueError(f"No ADC to voltage conversion known for digitizer {digitizer!r}.")
+
+    return voltage_range / (2 ** n_bits - 1)
 
 
 def get_time_offset(trigger_type):
@@ -56,12 +93,15 @@ def get_time_offset(trigger_type):
         "FORCE": 0,
         "LT": 250 * units.ns,
         "RADIANT": 475 * units.ns,
-        "UNKNOWN": 0  # Due to a firmware issue at the beginning of data taking the trigger types were not properly set.
+        "UNKNOWN": 0,  # Due to a firmware issue at the beginning of data taking the trigger types were not properly set.
+        "DIDAQ": 0,  # TODO: Dummy value, need to be set properly
     }
 
     # Should have the same time offset ?!
     if trigger_type.startswith("RADIANT"):
         trigger_type = "RADIANT"
+    elif trigger_type.startswith("DIDAQ"):
+        trigger_type = "DIDAQ"
 
     if trigger_type in time_offsets:
         return time_offsets[trigger_type]
@@ -97,7 +137,7 @@ def _all_files_in_directory(mattak_dir):
         return False
 
     if full_run:
-        req_files = ["daqstatus.root", "headers.root", "pedestal.root"]
+        req_files = ["daqstatus.root", "headers.root"]
         for file in req_files:
             if not os.path.exists(os.path.join(mattak_dir, file)):
                 logging.error(f"File {file} could not be found in {mattak_dir}")
@@ -201,7 +241,8 @@ class readRNOGData:
             mattak_kwargs={},
             overwrite_sampling_rate=None,
             max_in_mem=256,
-            use_fallback_time=True):
+            use_fallback_time=True,
+            remove_pedestal=False):
         """
         Parameters
         ----------
@@ -278,6 +319,12 @@ class readRNOGData:
             If True and if the trigger time is infinity, the readout time will be used instead of the trigger time.
             Otherwise, the event will be skipped in the case of infinite trigger times.
             (Default=True)
+        remove_pedestal: bool
+            Only applies when non-calibrated data are read. If True, subtract the pedestal from each
+            channel trace, determined per event and channel as the median of the trace rounded to
+            integer ADC counts (e.g. 127 / 128 for DiDAQ). Applied before the conversion to voltage.
+            A warning is logged if the pedestal of an event is outside the expected range of the
+            digitizer (DiDAQ: 127 to 128, RADIANT: -1 to 1). (Default: False)
         """
         t0 = time.time()
 
@@ -298,17 +345,13 @@ class readRNOGData:
         if self._apply_baseline_correction != 'none':
             self._blockoffsetfitter = channelBlockOffsets()
 
-        # Temporary solution hard-coded values from Cosmin. Only used when uncalibrated data
-        # is read and convert_to_voltage is True.
-        self._adc_ref_voltage_range = 2.5 * units.volt
-        self._adc_n_bits = 12
-
         self._overwrite_sampling_rate = overwrite_sampling_rate
 
         # set max wavform array size that can be loaded in memory
         self._max_in_mem = max_in_mem
 
         self._use_fallback_time = use_fallback_time
+        self._remove_pedestal = remove_pedestal
 
         # Set parameter for run selection
         self.__max_trigger_rate = max_trigger_rate
@@ -336,6 +379,7 @@ class readRNOGData:
         self.__counter = 0
         self.__skipped = 0
         self.__invalid = 0
+        self.__unexpected_pedestal = 0  # events with a channel pedestal outside the expected range
 
         self._events_information = None
         self._datasets_paths = []
@@ -353,7 +397,7 @@ class readRNOGData:
         self.__n_runs = 0
 
         # Set verbose for mattak
-        self._verbose = mattak_kwargs.pop("verbose", self.logger.level <= logging.DEBUG)
+        self._verbose = mattak_kwargs.pop("verbose", self.logger.getEffectiveLevel() <= logging.DEBUG)
         self._mattak_kwargs = dict(mattak_kwargs)
 
         # Don't find and load the voltage calibration file if calibrated waveforms aren't requested
@@ -374,7 +418,8 @@ class readRNOGData:
 
             try:
                 dataset = self.__get_dataset(dir_file)
-            except (ReferenceError, KeyError) as e:
+            except (ReferenceError, KeyError, OSError) as e:
+                self.__skipped_runs += 1
                 self.logger.error(f"The following exeption was raised reading in the run: {dir_file}. Skip that run ...:\n", exc_info=e)
                 continue
 
@@ -709,7 +754,7 @@ class readRNOGData:
                     # wf stores ADC counts
                     if self._convert_to_voltage:
                         # convert adc to voltage
-                        wfs = wfs * (self._adc_ref_voltage_range / (2 ** (self._adc_n_bits) - 1))
+                        wfs = wfs * get_adc_to_voltage(dataset.digitizer)
 
                 if apply_baseline_correction == 'median':
                     wfs = _calculate_block_offsets(wfs)
@@ -762,7 +807,7 @@ class readRNOGData:
         return True
 
 
-    def _get_event(self, event_info, waveforms):
+    def _get_event(self, event_info, waveforms, digitizer):
         """ Return a NuRadioReco event
 
         Parameters
@@ -772,6 +817,10 @@ class readRNOGData:
 
         waveforms: np.array(n_channel, n_samples)
             Typically what dataset.wfs() returns (for one event!)
+
+        digitizer: mattak.Dataset.Digitizer
+            Digitizer which recorded the event (`dataset.digitizer`), sets the ADC to voltage
+            conversion.
 
         Returns
         -------
@@ -794,13 +843,23 @@ class readRNOGData:
         evt = NuRadioReco.framework.event.Event(event_info.run, event_info.eventNumber)
         station = NuRadioReco.framework.station.Station(event_info.station)
         station.set_station_time(astropy.time.Time(trigger_time, format='unix'))
+        # TODO: do we want to store a string? This enum lives in mattak ...
+        station.set_parameter(stpRNOG.digitizer, digitizer)
 
         trigger = NuRadioReco.framework.trigger.Trigger(event_info.triggerType)
         trigger.set_triggered()
         trigger.set_trigger_time(0)  # The trigger time is relative to the event/station time
         station.set_trigger(trigger)
 
+        # Only set for DiDAQ data (and with a mattak version which knows about the DiDAQ)
+        for key, attr in [(stpRNOG.trigger_beam_mask, "didaqBeamMask"),
+                          (stpRNOG.trigger_channel_mask, "didaqChannelMask")]:
+            mask = getattr(event_info, attr, None)
+            if mask is not None:
+                station.set_parameter(key, int(mask))
+
         readout_delays = event_info.readoutDelay
+        unexpected_pedestal = []
         for channel_id, wf in enumerate(waveforms):
             channel = NuRadioReco.framework.channel.Channel(channel_id)
 
@@ -808,16 +867,33 @@ class readRNOGData:
                 channel.set_trace(wf * units.V, sampling_rate * units.GHz)
             else:
                 # wf stores ADC counts
+                if self._remove_pedestal:
+                    pedestal = np.round(np.median(wf))
+                    wf = wf - pedestal
+                    limits = _EXPECTED_PEDESTAL.get(digitizer)
+                    if limits is not None and not limits[0] <= pedestal <= limits[1]:
+                        unexpected_pedestal.append((channel_id, int(pedestal)))
+
                 if self._convert_to_voltage:
                     # convert adc to voltage
-                    wf = wf * (self._adc_ref_voltage_range / (2 ** (self._adc_n_bits) - 1))
+                    wf = wf * get_adc_to_voltage(digitizer)
 
                 channel.set_trace(wf, sampling_rate * units.GHz)
 
-            time_offset = readout_delays[channel_id] - get_time_offset(event_info.triggerType)
+            time_offset = - get_time_offset(event_info.triggerType)  # the minus signe is correct
+            if readout_delays is not None:
+                time_offset += readout_delays[channel_id] * units.ns
             channel.set_trace_start_time(time_offset)  # relative to event/trigger time
 
             station.add_channel(channel)
+
+        if unexpected_pedestal:
+            if not self.__unexpected_pedestal:  # first event only
+                self.logger.warning(
+                    f"Run {event_info.run}, event {event_info.eventNumber}: pedestal (channel, ADC) "
+                    f"{unexpected_pedestal} outside the expected range {_EXPECTED_PEDESTAL[digitizer]} "
+                    f"of {digitizer.name}. Further events are only counted.")
+            self.__unexpected_pedestal += 1
 
         evt.set_station(station)
         if self._apply_baseline_correction in ['auto', 'fit', 'approximate', 'median']:
@@ -845,8 +921,7 @@ class readRNOGData:
                     calibrated=self._read_calibrated_data, selectors=self._select_events,
                     max_entries_in_mem=self._max_in_mem):
 
-                evt = self._get_event(evtinfo, wf)
-
+                evt = self._get_event(evtinfo, wf, dataset.digitizer)
                 yield evt
 
 
@@ -875,7 +950,7 @@ class readRNOGData:
         # access data
         waveforms = dataset.wfs()
 
-        evt = self._get_event(event_info, waveforms)
+        evt = self._get_event(event_info, waveforms, dataset.digitizer)
 
         self.__counter += 1
 
@@ -925,7 +1000,7 @@ class readRNOGData:
         # access data
         waveforms = dataset.wfs()
 
-        evt = self._get_event(event_info, waveforms)
+        evt = self._get_event(event_info, waveforms, dataset.digitizer)
 
         self.__counter += 1
 
@@ -941,6 +1016,11 @@ class readRNOGData:
             self.logger.warning(
                 f"\n\tRead {self.__counter} events   (skipped {self.__skipped} events, {self.__invalid} invalid events)"
                 f"\n\tTime to initialize data sets  : {self._time_begin:.2f}s")
+
+        if self.__unexpected_pedestal:
+            self.logger.warning(
+                f"{self.__unexpected_pedestal} events have a channel with a pedestal outside the "
+                "expected range (see the first warning).")
 
         if self._blockoffsetfitter is not None:
             self._blockoffsetfitter.end()
