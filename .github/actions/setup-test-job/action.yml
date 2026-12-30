@@ -32,8 +32,7 @@ runs:
         python-version: ${{ inputs.python-version }}
         cache-key: ${{ runner.os }}-${{ steps.os.outputs.os_version }}-env-${{ inputs.python-version }}-${{ hashFiles('setup.py', 'pyproject.toml') }}-v4
 
-    - name: Restore CI data
+    - name: Cache CI data
       uses: ./.github/actions/cache-ci-data
       with:
-        mode: restore
         os-version: ${{ steps.os.outputs.os_version }}

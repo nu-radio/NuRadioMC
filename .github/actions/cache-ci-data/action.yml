@@ -1,27 +1,34 @@
 name: 'Cache CI Data'
-description: 'Restore or save the data files and PROPOSAL tables which the tests download from the data servers'
+description: 'Cache the data files and PROPOSAL tables which the tests download from the data servers'
 
-# A cache entry can not be changed once it is saved. To pick up files that the tests of a job did not need before,
-# the key therefore ends in a hash of the cached files: "restore" takes the latest entry of the job, "save" (last step
-# of the job) stores a new one if the files changed. Only develop saves: its entries are visible to all branches, and
-# entries of other branches would push them out of the 10 GB which GitHub grants a repository.
+# GitHub never changes a cache entry once it is saved, so the key contains the calendar week: the first successful run
+# of a week on develop starts from the latest entry, downloads what is missing and saves it as a new entry at the end of
+# the job. To cache a new file earlier, delete the entry of this week.
+# Other branches only restore: their entries would not be visible to each other and would push those of develop out of
+# the 10 GB which GitHub grants a repository.
 
 inputs:
-  mode:
-    description: '"restore" or "save" ("save" needs an earlier "restore" in the same job)'
-    required: true
   os-version:
-    description: 'Version of the runner OS, part of the key of the PROPOSAL tables (only used by "restore")'
-    default: ''
+    description: 'Version of the runner OS, part of the key of the PROPOSAL tables'
+    required: true
 
 runs:
   using: 'composite'
   steps:
-    # GitHub only finds an entry if "path" is the same (incl. the order) when saving and restoring
-    - name: Restore CI data
-      id: data
-      if: inputs.mode == 'restore'
-      uses: actions/cache/restore@v5
+    - name: Get names of the cache entries
+      id: names
+      shell: bash
+      run: |
+        echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+        # PROPOSAL only uses tables made by the same version, and NuRadioProposal downloads none if it finds any
+        version=$(python -c "import proposal; print(proposal.__version__)")
+        echo "tables=proposal-tables-${{ github.job }}-${{ runner.os }}-${{ inputs.os-version }}-v$version" >> "$GITHUB_OUTPUT"
+
+    # An entry is only found if "path" is the same (incl. the order) as when it was saved.
+    # The last restore key matches the entries from before the week was added
+    - name: Restore CI data, save it after the job
+      if: github.ref == 'refs/heads/develop'
+      uses: actions/cache@v5
       with:
         path: |
           NuRadioReco/examples/Interactive/data
@@ -29,61 +36,14 @@ runs:
           NuRadioReco/detector/AntennaModels
           NuRadioMC/utilities/data/*.npz
           NuRadioMC/SignalGen/ARZ/shower_library
-        key: ci-data-${{ github.job }}-
-        # the second key matches the entries from before the hash was added
+        key: ci-data-${{ github.job }}-${{ steps.names.outputs.week }}
         restore-keys: |
           ci-data-${{ github.job }}-
           ci-data-${{ github.job }}
 
-    - name: Undo changes to tracked files
-      if: inputs.mode == 'restore'
-      shell: bash
-      run: |
-        # the cached directories contain tracked files (e.g. shower_lib_hash.json), possibly in an older version
-        git checkout -- .
-
-    - name: Get key of PROPOSAL tables
-      id: proposal
-      if: inputs.mode == 'restore'
-      shell: bash
-      run: |
-        # PROPOSAL only uses tables made by the same version, and NuRadioProposal downloads none if it finds any
-        version=$(python -c "from importlib.metadata import version; print(version('proposal'))")
-        echo "key=proposal-tables-${{ github.job }}-${{ runner.os }}-${{ inputs.os-version }}-v$version-" >> "$GITHUB_OUTPUT"
-
-    - name: Restore PROPOSAL tables
-      id: tables
-      if: inputs.mode == 'restore'
+    - name: Restore CI data
+      if: github.ref != 'refs/heads/develop'
       uses: actions/cache/restore@v5
-      with:
-        path: NuRadioMC/EvtGen/proposal_tables
-        key: ${{ steps.proposal.outputs.key }}
-        restore-keys: ${{ steps.proposal.outputs.key }}
-
-    - name: Remember keys for "save"
-      if: inputs.mode == 'restore'
-      shell: bash
-      run: |
-        echo "CI_DATA_RESTORED=${{ steps.data.outputs.cache-matched-key }}" >> "$GITHUB_ENV"
-        echo "PROPOSAL_TABLES_KEY=${{ steps.proposal.outputs.key }}" >> "$GITHUB_ENV"
-        echo "PROPOSAL_TABLES_RESTORED=${{ steps.tables.outputs.cache-matched-key }}" >> "$GITHUB_ENV"
-
-    - name: Hash cached files
-      id: hash
-      # without the key, "restore" did not complete and the files may be incomplete
-      if: inputs.mode == 'save' && github.ref == 'refs/heads/develop' && env.PROPOSAL_TABLES_KEY
-      shell: bash
-      env:
-        DATA: ${{ hashFiles('NuRadioReco/examples/Interactive/data/**', 'NuRadioReco/test/data/**', 'NuRadioReco/detector/AntennaModels/**', 'NuRadioMC/utilities/data/*.npz', 'NuRadioMC/SignalGen/ARZ/shower_library/**') }}
-        TABLES: ${{ hashFiles('NuRadioMC/EvtGen/proposal_tables/**/*.dat') }}
-      run: |
-        # an empty hash means that there are no files
-        echo "data=${DATA:+ci-data-${{ github.job }}-$DATA}" >> "$GITHUB_OUTPUT"
-        echo "tables=${TABLES:+$PROPOSAL_TABLES_KEY$TABLES}" >> "$GITHUB_OUTPUT"
-
-    - name: Save CI data
-      if: steps.hash.outputs.data && steps.hash.outputs.data != env.CI_DATA_RESTORED
-      uses: actions/cache/save@v5
       with:
         path: |
           NuRadioReco/examples/Interactive/data
@@ -91,11 +51,31 @@ runs:
           NuRadioReco/detector/AntennaModels
           NuRadioMC/utilities/data/*.npz
           NuRadioMC/SignalGen/ARZ/shower_library
-        key: ${{ steps.hash.outputs.data }}
+        key: ci-data-${{ github.job }}-${{ steps.names.outputs.week }}
+        restore-keys: |
+          ci-data-${{ github.job }}-
+          ci-data-${{ github.job }}
 
-    - name: Save PROPOSAL tables
-      if: steps.hash.outputs.tables && steps.hash.outputs.tables != env.PROPOSAL_TABLES_RESTORED
-      uses: actions/cache/save@v5
+    - name: Restore PROPOSAL tables, save them after the job
+      if: github.ref == 'refs/heads/develop'
+      uses: actions/cache@v5
       with:
         path: NuRadioMC/EvtGen/proposal_tables
-        key: ${{ steps.hash.outputs.tables }}
+        key: ${{ steps.names.outputs.tables }}-${{ steps.names.outputs.week }}
+        restore-keys: |
+          ${{ steps.names.outputs.tables }}-
+
+    - name: Restore PROPOSAL tables
+      if: github.ref != 'refs/heads/develop'
+      uses: actions/cache/restore@v5
+      with:
+        path: NuRadioMC/EvtGen/proposal_tables
+        key: ${{ steps.names.outputs.tables }}-${{ steps.names.outputs.week }}
+        restore-keys: |
+          ${{ steps.names.outputs.tables }}-
+
+    - name: Undo changes to tracked files
+      shell: bash
+      run: |
+        # the cached directories contain tracked files (e.g. shower_lib_hash.json), possibly in an older version
+        git checkout -- .
