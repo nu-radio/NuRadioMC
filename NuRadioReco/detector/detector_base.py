@@ -718,6 +718,8 @@ class DetectorBase(metaclass=NuRadioReco.utilities.metaclasses.Singleton):
                                 & (orientations[:, 2] == u_zen_rot) & (orientations[:, 3] == u_az_rot)
                             if np.sum(mask):
                                 parallel_antennas.append(channel_ids[mask])
+        if len({len(ids) for ids in parallel_antennas}) > 1:
+            return np.array(parallel_antennas, dtype=object)  # groups of different size
         return np.array(parallel_antennas)
 
 

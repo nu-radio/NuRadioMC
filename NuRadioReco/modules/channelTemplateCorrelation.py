@@ -37,7 +37,7 @@ class channelTemplateCorrelation:
         else:
             ref_template_resampled = ref_template
         if(resampling_factor.denominator != 1):
-            ref_template_resampled = signal.resample(ref_template_resampled, len(ref_template_resampled) / resampling_factor.denominator)
+            ref_template_resampled = signal.resample(ref_template_resampled, len(ref_template_resampled) // resampling_factor.denominator)
         return ref_template_resampled
 
     @register_run()
@@ -204,7 +204,7 @@ class channelTemplateCorrelation:
         parallel_channels = det.get_parallel_channels(station_id)
         max_xcorr_parallel = 0
         for pair in parallel_channels:
-            mask = np.in1d(pair, channels_to_use)  # we use only the specified channels to calculate the pair averages
+            mask = np.isin(pair, channels_to_use)  # we use only the specified channels to calculate the pair averages
             if(np.sum(mask)):
                 ref_mask = np.array([channel.get_id() in pair[mask] for channel in station.iter_channels()])
                 tmp = np.abs(xcorrs[ref_mask]).mean()
