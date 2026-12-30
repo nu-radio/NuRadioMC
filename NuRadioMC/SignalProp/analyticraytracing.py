@@ -100,14 +100,6 @@ class ray_tracing(ray_tracing_base):
         self.__logger = logging.getLogger('NuRadioMC.ray_tracing')
         self.__logger.setLevel(log_level)
 
-        if not isinstance(medium, (IceModelSimple, IceModelExpLayers)):
-            self.__logger.error(
-                "The analytic raytracer can only handle ice models of the type 'IceModelSimple' "
-                "(single layer) or 'IceModelExpLayers' (multilayer) (see NuRadioMC.utilities.medium)!")
-            raise TypeError(
-                "The analytic raytracer can only handle ice models of the type 'IceModelSimple' "
-                "(single layer) or 'IceModelExpLayers' (multilayer)")
-
         super().__init__(
             medium=medium,
             attenuation_model=attenuation_model,
@@ -117,61 +109,122 @@ class ray_tracing(ray_tracing_base):
             config=config,
             detector=detector)
 
+        self._r2d = None
+        self._log_level = log_level
+        self._ray_tracing_2D_kwargs = ray_tracing_2D_kwards
+        self._use_cpp = use_cpp
+        self._compile_numba = compile_numba
+        self._apply_medium(medium)
+
         self.set_config(config=config)
-
-        # `ray_tracing_2D`/`multi_layer_ray_tracing_2D` already resolve use_cpp/compile_numba
-        # (from None defaults and availability) and log the outcome; we just mirror the result
-        # here rather than resolving (and logging) it a second time.
-        if isinstance(medium, IceModelSimple):
-            self.__logger.status("IceModelSimple was provided: using the single layer analytic ray tracer as the 2D raytracing module.")
-            self._r2d = ray_tracing_2D(
-                self._medium, self._attenuation_model, log_level=log_level,
-                n_frequencies_integration=self._n_frequencies_integration,
-                **ray_tracing_2D_kwards, use_cpp=use_cpp, compile_numba=compile_numba)
-
-        else:
-            self.__logger.status("IceModelExpLayers was provided: using the multilayer analytic ray tracer as the 2D raytracing module.")
-            self._r2d = multi_layer_ray_tracing_2D(
-                self._medium, self._attenuation_model, log_level=log_level,
-                n_frequencies_integration=self._n_frequencies_integration,
-                **ray_tracing_2D_kwards, use_cpp=use_cpp, compile_numba=compile_numba)
-
-        self.use_cpp = self._r2d.use_cpp
-        self.compile_numba = self._r2d.compile_numba
-
-        # As long as we use horizontal-translational invariant raytracing/ice models (2d)
-        # this should be fine. _n(0) is also used in _get_delta_y for air-ice raytracing
-        #self.n_at_surface = _n(0, self._medium.n_ice, self._medium.delta_n, self._medium.z_0)
-        self.n_at_surface = self._medium.get_index_of_refraction(np.array([0,0,0]))
-
-        # Some consitency checks...
-
-        # Check that `self.n_at_surface` is reasonably large to avoid a bug where the index of air
-        # is returned
-        if self.n_at_surface < 1.1:
-            raise ValueError(f"Calculated index of refraction for ice at the ice-air boundary is {self.n_at_surface} which is to small.")
-
-        # `z_air_boundary`/`z_shift` describe the single, flat ice-air interface `IceModelSimple`
-        # assumes; `IceModelExpLayers` has no such single interface (its `z_air_boundary`/`z_shift`
-        # properties are only kept for backwards compatibility and don't carry the same meaning)
-
-        if hasattr(self._medium, "z_air_boundary") and self._medium.z_air_boundary != 0:
-            raise ValueError(f"The configured ice model has `z_air_boundary != 0`. This is not supported by this raytracer!")
-
-        if hasattr(self._medium, "z_shift") and self._medium.z_shift != 0:
-            raise ValueError(f"The configured ice model has `z_shift != 0`. This is not supported by this raytracer!")
 
         self._swap = None
         self._dPhi = None
         self._R = None
         self._x1 = None
         self._x2 = None
+
         # caches for the attenuation and focusing factors. They are only valid for the current
         # geometry and are invalidated whenever the solutions are reset. This avoids recalculating
         # these (expensive) quantities if several showers/emitters are simulated at the same position
         self._cache_attenuation = {}
         self._cache_focusing = {}
 
+    def _apply_medium(self, medium):
+        """
+        Validate a medium and install all quantities derived from it.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile, must be of type
+            `NuRadioMC.utilities.medium_base.IceModelSimple` (single layer) or
+            `NuRadioMC.utilities.medium_base.IceModelExpLayers` (multilayer)
+        """
+
+        if not isinstance(medium, (IceModelSimple, IceModelExpLayers)):
+            self.__logger.error(
+                "The analytic raytracer can only handle ice models of the type 'IceModelSimple' "
+                "(single layer) or 'IceModelExpLayers' (multilayer) (see NuRadioMC.utilities.medium)!")
+            raise TypeError(
+                "The analytic raytracer can only handle ice models of the type 'IceModelSimple' "
+                "(single layer) or 'IceModelExpLayers' (multilayer)")
+
+        # As long as we use horizontal-translational invariant raytracing/ice models (2d)
+        # this should be fine. _n(0) is also used in _get_delta_y for air-ice raytracing
+        #n_at_surface = _n(0, medium.n_ice, medium.delta_n, medium.z_0)
+        n_at_surface = medium.get_index_of_refraction(np.array([0,0,0]))
+
+        # Some consitency checks...
+
+        # Check that `n_at_surface` is reasonably large to avoid a bug where the index of air
+        # is returned
+        if n_at_surface < 1.1:
+            raise ValueError(f"Calculated index of refraction for ice at the ice-air boundary is {n_at_surface} which is to small.")
+
+        # `z_air_boundary`/`z_shift` describe the single, flat ice-air interface `IceModelSimple`
+        # assumes; `IceModelExpLayers` has no such single interface (its `z_air_boundary`/`z_shift`
+        # properties are only kept for backwards compatibility and don't carry the same meaning)
+
+        if hasattr(medium, "z_air_boundary") and medium.z_air_boundary != 0:
+            raise ValueError(f"The configured ice model has `z_air_boundary != 0`. This is not supported by this raytracer!")
+
+        if hasattr(medium, "z_shift") and medium.z_shift != 0:
+            raise ValueError(f"The configured ice model has `z_shift != 0`. This is not supported by this raytracer!")
+
+        # `ray_tracing_2D`/`multi_layer_ray_tracing_2D` already resolve use_cpp/compile_numba
+        # (from None defaults and availability) and log the outcome; we just mirror the result
+        # here rather than resolving (and logging) it a second time.
+        if isinstance(medium, IceModelSimple):
+            if isinstance(self._r2d, ray_tracing_2D):
+                self._r2d.set_medium(medium)  # we stay in the same medium class, simply update
+            else:
+                self.__logger.status("IceModelSimple was provided: using the single layer analytic ray tracer as the 2D raytracing module.")
+                self._r2d = ray_tracing_2D(
+                    medium, self._attenuation_model, log_level=self._log_level,
+                    n_frequencies_integration=self._n_frequencies_integration,
+                    **self._ray_tracing_2D_kwargs, use_cpp=self._use_cpp, compile_numba=self._compile_numba)
+
+        else:
+            if isinstance(self._r2d, multi_layer_ray_tracing_2D):
+                self._r2d.set_medium(medium)  # we stay in the same medium class, simply update
+            else:
+                self.__logger.status("IceModelExpLayers was provided: using the multilayer analytic ray tracer as the 2D raytracing module.")
+                self._r2d = multi_layer_ray_tracing_2D(
+                    medium, self._attenuation_model, log_level=self._log_level,
+                    n_frequencies_integration=self._n_frequencies_integration,
+                    **self._ray_tracing_2D_kwargs, use_cpp=self._use_cpp, compile_numba=self._compile_numba)
+
+        self.use_cpp = self._r2d.use_cpp
+        self.compile_numba = self._r2d.compile_numba
+
+        # if all checks above pass, set medium
+        self._medium = medium
+        self.n_at_surface = n_at_surface
+
+    def set_medium(self, medium):
+        """
+        Update the medium in which rays are propagated.
+
+        Existing ray tracing solutions are invalidated (since they are only valid for the
+        medium they were originally calculated in); call `set_start_and_end_point` and
+        `find_solutions` again afterwards. Passing the same medium object as the
+        current one does not change (nor invalidate) anything.
+
+        Parameters
+        ----------
+        medium: medium class
+            class describing the index-of-refraction profile, must be of type
+            `NuRadioMC.utilities.medium_base.IceModelSimple` (single layer) or
+            `NuRadioMC.utilities.medium_base.IceModelExpLayers` (multilayer)
+        """
+        if medium is self._medium:
+            self.__logger.debug("medium unchanged, do not reset existing solutions")
+            return
+
+        self._apply_medium(medium)
+        self._update_n_reflections()
+        self.reset_solutions()
 
     def reset_solutions(self):
         """
@@ -187,6 +240,10 @@ class ray_tracing(ray_tracing_base):
         self._R = None
         self._cache_attenuation = {}
         self._cache_focusing = {}
+
+        # remove the internal raytracer used for calculation of the focusing factor
+        if hasattr(self, "_r1"):
+            del self._r1
 
     def set_start_and_end_point(self, x1, x2, autoswap=True):
         """
@@ -226,12 +283,12 @@ class ray_tracing(ray_tracing_base):
         self._R = np.array(((c, -s, 0), (s, c, 0), (0, 0, 1)))
         X1r = self._X1
         X2r = np.dot(self._R, self._X2 - self._X1) + self._X1
-        self.__logger.debug("X1 = {}, X2 = {}".format(self._X1, self._X2))
-        self.__logger.debug('dphi = {:.1f}'.format(self._dPhi / units.deg))
-        self.__logger.debug("X2 - X1 = {}, X1r = {}, X2r = {}".format(self._X2 - self._X1, X1r, X2r))
+        self.__logger.debug("X1 = %s, X2 = %s", self._X1, self._X2)
+        self.__logger.debug("dphi = %.1f", self._dPhi / units.deg)
+        self.__logger.debug("X2 - X1 = %s, X1r = %s, X2r = %s", dX, X1r, X2r)
         self._x1 = np.array([X1r[0], X1r[2]])
         self._x2 = np.array([X2r[0], X2r[2]])
-        self.__logger.debug("2D points {} {}".format(self._x1, self._x2))
+        self.__logger.debug("2D points %s %s", self._x1, self._x2)
 
     def set_start_and_end_point_no_swap(self, x1, x2):
         """
@@ -1031,7 +1088,7 @@ class ray_tracing(ray_tracing_base):
         if self._config['propagation']['focusing']:
             focusing = self.get_focusing(i_solution, limit=float(self._config['propagation']['focusing_limit']))
         else:
-            focusing = 1
+            focusing = 1.
 
         output_dict = {
             'ray_tracing_C0': self.get_results()[i_solution]['C0'],
@@ -1083,8 +1140,9 @@ class ray_tracing(ray_tracing_base):
         # Multiple relfections are possible if a reflective bottom layer exists.
         for fresnel_coefficients in self.get_fresnel_coefficients(i_solution):
             if fresnel_coefficients['case'] == 'reflection':
-                efield[efp.reflection_coefficient_theta] = fresnel_coefficients['theta']
-                efield[efp.reflection_coefficient_phi] = fresnel_coefficients['phi']
+                # real below the critical angle, complex above: stored as complex
+                efield[efp.reflection_coefficient_theta] = complex(fresnel_coefficients['theta'])
+                efield[efp.reflection_coefficient_phi] = complex(fresnel_coefficients['phi'])
 
             spec[1] *= fresnel_coefficients['theta']
             spec[2] *= fresnel_coefficients['phi']
@@ -1152,7 +1210,7 @@ class ray_tracing(ray_tracing_base):
         Parameters
         ----------
         src_zenith : float
-            Zenith angle of the incoming plane wave in air, in radians.
+            Zenith angle of the incoming plane wave in air at the surface, in radians.
             The angle is measured with respect to the surface normal and must
             be between 0 and pi/2 (incoming signals from above).
 
@@ -1170,12 +1228,15 @@ class ray_tracing(ray_tracing_base):
         NotImplementedError
             If the underlying 2D ray tracer does not implement the analytic
             plane-wave time difference calculation.
+        ValueError
+            If a receiver is above the surface (z > 0).
 
         Notes
         -----
         The calculation is only supported for incoming signals
         propagating from air into ice, corresponding to zenith angles between
-        0 and pi/2. In air we assume n=1.0, which is needed in order for the geometric projection approach to work. 
+        0 and pi/2. The ray parameter is p = n_air * sin(src_zenith), with n_air the index of the
+        model's air layer at the surface.
         It is only implemented with the multilayerraytracer currently, so a IceModelExpLayers type medium has to be provided.
         """
 
@@ -1191,6 +1252,11 @@ class ray_tracing(ray_tracing_base):
         if src_zenith > np.pi/2:
             self.__logger.warning(f"Source zenith angle: {src_zenith:3f} ({src_zenith/units.deg:2f} deg) is above pi/2 (90 deg)! Returning nan. The plane wave time difference calculation only works for signals traversing from air to ice, aka coming from above, aka having theta between 0 and 90 degrees. Make sure to catch this!")
             return np.nan
+
+        if self._X1[2] > 0 or self._X2[2] > 0:
+            raise ValueError(
+                f"Plane-wave time differences need both receivers in the ice (z <= 0); got z = "
+                f"{self._X1[2] / units.m:.2f} m and {self._X2[2] / units.m:.2f} m.")
 
         dt = self._r2d.get_time_difference_plane_wave_analytic(self._X1, self._X2, src_zenith, src_azimuth)
         return dt
