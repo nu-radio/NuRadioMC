@@ -40,8 +40,9 @@ channelGenericNoiseAdder = channelGenericNoiseAdder()
 channelGenericNoiseAdder.begin(seed=2)
 channelBandPassFilter = NuRadioReco.modules.channelBandPassFilter.channelBandPassFilter()
 
-det_nominal_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/calib_nuradio.json.xz"
-det_unc_path = "/cephfs/users/pwindi/tmp/nuradio_unc_test/"
+det_nominal_path = "/cvmfs/rnog.opensciencegrid.org/support_files/calibration/v0.0/station_11/2023-01-01/station_11_20230101_calibrated.json.xz"
+det_unc_path = "/cvmfs/rnog.opensciencegrid.org/support_files/calibration/v0.0/station_11/2023-01-01/station_11_20230101_uncertainties/"
+prefix = "station_11_20230101"
 
 parser = argparse.ArgumentParser(description="Process and plot RNO-G calibration data")
 parser.add_argument("--n_nuis", type=int, default = -1, help="The number of nuisance parameters to include in the fit, starting with the most important one. If -1, all available nuisance parameters will be used.")
@@ -58,7 +59,7 @@ det_nominal.update(detector_time)
 
 # Load uncertainty-aware detector
 import NuRadioReco.detector.RNO_G.rnog_detector_unc as rnog_detector_unc
-det_unc = rnog_detector_unc.UncertaintyAwareDetector(detector_folder = det_unc_path)
+det_unc = rnog_detector_unc.UncertaintyAwareDetector(detector_folder = det_unc_path, prefix = prefix)
 det_unc.setup(detector_time)
 
 reconstruct_with_uncertainties = True
