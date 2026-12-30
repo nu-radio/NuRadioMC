@@ -1,7 +1,7 @@
 Changelog - to keep track of all relevant changes
 
-please add an entry before a pull request merge only if it adds a major feature (e.g. a new module), deprecates or removes
-something, or changes science results (a fixed crash or a fixed NaN does not count)!
+please add an entry before a pull request merge if users need to know about the change: major features (e.g. a new module),
+deprecations, removals, changed science results (a fixed crash or a fixed NaN does not count)!
 
 version 3.2.0-dev
 new features:
