@@ -267,6 +267,11 @@ jobs:
       run: |
         python NuRadioReco/detector/test/test_antennapattern.py
 
+    - name: "detector custom amplifiers"
+      if: always()
+      run: |
+        python NuRadioReco/detector/test/test_custom_amps.py
+
     - name: "Test unfolding with voltageToEfieldConverter"
       if: always()
       run: |
@@ -346,6 +351,11 @@ jobs:
       if: always()
       run: |
         python NuRadioReco/test/utilities/test_fresnel_factors.py
+
+    - name: "Test generic hardwareResponseIncorporator"
+      if: always()
+      run: |
+        python NuRadioReco/test/hardwareResponseIncorporator/test_hardware_response_incorporator.py
 
     - name: "Test light utilities import without heavy dependencies"
       if: always()

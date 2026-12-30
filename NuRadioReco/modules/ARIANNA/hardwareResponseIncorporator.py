@@ -1,5 +1,6 @@
 from NuRadioReco.modules.base.module import register_run
 from NuRadioReco.detector.ARIANNA import analog_components
+from NuRadioReco.detector import cable
 from NuRadioReco.modules.channelAddCableDelay import add_cable_delay
 from NuRadioReco.utilities import units, fft
 
@@ -76,7 +77,7 @@ class hardwareResponseIncorporator:
             iamp_gain_low = np.where(np.abs(amp_response) < (mingainlin * ampmax))
             amp_response[iamp_gain_low] = (mingainlin * ampmax) * np.exp(1j * np.angle(amp_response[iamp_gain_low]))
 
-        cable_response = analog_components.get_cable_response_parametrized(frequencies, * det.get_cable_type_and_length(station_id, channel_id))
+        cable_response = cable.get_cable_response(frequencies, *det.get_cable_type_and_length(station_id, channel_id))
         if(mode == 'phase_only'):
             cable_response = np.ones_like(cable_response) * np.exp(1j * np.angle(cable_response))
             amp_response = np.ones_like(amp_response) * np.angle(amp_response)

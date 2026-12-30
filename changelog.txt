@@ -29,6 +29,12 @@ from the NOAA ETOPO1 dataset via www.opentopodata.org.
 - Improved simulation of galactic noise with the channelGalacticNoiseAdder for deep in-ice antennas: I) take into account attenuation (small effect),
   II) more realistic treatment of refraction, calculate refraction through the firn layer and not only on the ice-air boundary (changes effective angle
   at the antenna and thus has, depending on the antenna model a noticeable effect on signal strength in antenna)
+- Added the generic module `NuRadioReco.modules.hardwareResponseIncorporator`, which applies the amplifier and cable
+  response from the detector description. Same results as the ARIANNA `hardwareResponseIncorporator`, except: a
+  per-channel `amp_reference_measurement` is not supported (raises an error), `phase_only` applies exp(1j * angle),
+  an unknown `mode` raises an error, and frequencies with zero response give 0 when removing the response.
+- Added the generic amplifier type `amp_60dB_110_450MHz` for simulations that do not model a specific detector.
+- Custom amplifier names are the file name without the `.csv` suffix (before, e.g. `vcs_amp.csv` became `_amp`).
 - Likelihood-based reconstruction modules, including minimization and matched filter classes. Specialized reconstruction modules for electric fields and
   in-ice neutrino showers are implemeted. See https://arxiv.org/abs/2510.21925 and documentation for details.
 - Improve time_logger functionality - yielding significant reduction in simulation time (25-40%). Smaller improvements to logging.
@@ -155,6 +161,8 @@ bugfixes:
 deprecations:
 - Remove default values for `use_channels` and `bandpass` in voltageToAnalyticEfieldConverter.py and voltageToEfieldConverter.py which were suitable for ARIANNA.
   Now, the arguments are required and an error is raised when they are not set.
+- `NuRadioReco.detector.ARIANNA.analog_components.get_cable_response_parametrized` is deprecated: use
+  `NuRadioReco.detector.cable.get_cable_response`.
 - Replaced the readCoREASShower module with the readCoREAS module. readCoREAS returns a single station (id 0) holding all
   CoREAS observers as electric fields; use an event_builder helper (see the examples) to organize the observers into
   per-observer stations. The examples read_full_CoREAS_shower.py and RIT_sim_air_shower_reconstruction.py were updated accordingly.

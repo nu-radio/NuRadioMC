@@ -1,8 +1,9 @@
 import numpy as np
 from scipy.interpolate import interp1d
 import os
-from radiotools import helper as hp
 from NuRadioReco.utilities import units, io_utilities
+from NuRadioReco.utilities.logging import deprecated
+from NuRadioReco.detector import cable
 import logging
 
 logger = logging.getLogger('NuRadioReco.analog_components')
@@ -110,28 +111,10 @@ def get_amplifier_response(ff, amp_type, amp_measurement=None):
         return None
 
 
+@deprecated("`NuRadioReco.detector.ARIANNA.analog_components.get_cable_response_parametrized` is deprecated and will "
+            "be removed in a future release. Use `NuRadioReco.detector.cable.get_cable_response` instead.")
 def get_cable_response_parametrized(frequencies, cable_type, cable_length):
-    if cable_type == "LMR_400":
-
-        def attn_db_per_100ft(f):  # from LMR-400 spec sheet
-            return 0.122290 * (f / units.MHz) ** 0.5 + 0.000260 * f / units.MHz  # https://www.timesmicrowave.com/DataSheets/CableProducts/LMR-400.pdf
-
-        logger.debug("{} {} {}".format(cable_type, cable_length, type(cable_length)))
-        attn = attn_db_per_100ft(frequencies) / (100 * units.feet) * cable_length
-        attn += 0.01  # dB connector loss
-        return 1. / hp.dB_to_linear(attn) ** 0.5
-    elif cable_type == "LMR_240":
-
-        def attn_db_per_100ft(f):  # from LMR-400 spec sheet
-            return 0.242080 * (f / units.MHz) ** 0.5 + 0.000330 * f / units.MHz  # https://www.timesmicrowave.com/DataSheets/CableProducts/LMR-240.pdf
-
-        logger.debug("{} {} {}".format(cable_type, cable_length, type(cable_length)))
-        attn = attn_db_per_100ft(frequencies) / (100 * units.feet) * cable_length
-        attn += 0.01  # dB connector loss
-        return 1. / hp.dB_to_linear(attn) ** 0.5
-    else:
-        logger.error("cable type {} not defined".format(cable_type))
-        raise NotImplementedError
+    return cable.get_cable_response(frequencies, cable_type, cable_length)
 
 
 def get_cable_response(frequencies, path=os.path.dirname(os.path.realpath(__file__))):
