@@ -183,7 +183,12 @@ class readRNOGData:
                 elif os.path.isdir(run_table_path) or run_table_path.endswith('.root'):
                     raise ValueError(user_passed_root_file_msg)
 
-                import pandas
+                try:
+                    import pandas
+                except ImportError as e:
+                    raise ImportError(
+                        "Reading a run table from `run_table_path` requires pandas. "
+                        "Install it with `pip install pandas`.") from e
                 self.__run_table = pandas.read_csv(run_table_path)
 
 
