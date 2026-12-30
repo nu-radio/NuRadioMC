@@ -4,7 +4,7 @@ from NuRadioMC.SignalProp.propagation import solution_types, solution_types_reve
 
 from NuRadioReco.utilities import units, constants
 
-from NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions import compute_offsets, evaluate_y, get_n_1D
+from NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.corefunctions import compute_offsets, evaluate_y
 from NuRadioMC.SignalProp.AnalyticRayTracingImpl.MultilayerAnalyticRayTracing.getrayparameters import get_travel_time_analytic
 
 from NuRadioMC.SignalProp.AnalyticRayTracingImpl._maybenumba import njit
@@ -43,7 +43,7 @@ def get_vertical_travel_time(z, layers):
 
 
 @njit(cache=True)
-def get_inice_quantities(pos, theta_air, layers):
+def get_inice_quantities(pos, theta_air, layers, n_air):
     """
     Compute the in-ice propagation quantities for a ray entering the surface
     at a given air incidence angle.
@@ -68,6 +68,9 @@ def get_inice_quantities(pos, theta_air, layers):
         Layered refractive-index model as returned by
         layers_to_arrays().
 
+    n_air : float
+        Refractive index of the air at the surface (see `get_time_difference_plane_wave_analytic`).
+
     Returns
     -------
     horizontal_offset : float
@@ -85,8 +88,6 @@ def get_inice_quantities(pos, theta_air, layers):
     and the analytic multilayer ray tracing formalism is used to evaluate
     the corresponding trajectory and travel time.
     """
-
-    n_air = get_n_1D(0.0001, layers)
 
     p = n_air * np.sin(theta_air)
     if p == 0.0:
@@ -106,7 +107,7 @@ def get_inice_quantities(pos, theta_air, layers):
     return horizontal_offset, travel_time
 
 @njit(cache=True)
-def get_time_difference_plane_wave_analytic(pos1, pos2, theta_air, phi_air, layers):
+def get_time_difference_plane_wave_analytic(pos1, pos2, theta_air, phi_air, layers, n_air):
     """
     Compute the relative arrival time of a plane wave between two receivers.
 
@@ -122,7 +123,9 @@ def get_time_difference_plane_wave_analytic(pos1, pos2, theta_air, phi_air, laye
     ray tracer. The nuradio angle convention is used: 0deg east, 90deg north, 180 deg west, 270deg south
 
     The zenith angle is the direction of the wave at the surface, where the air has the index
-    n_air of the model's air layer: the ray parameter is p = n_air * sin(theta_air). A wave
+    n_air: the ray parameter is p = n_air * sin(theta_air). The air enters only through n_air at the
+    surface (the wavefront moves along the surface with c / p), so the result is the same for any air
+    profile above the surface with this value, e.g. an exponential air layer or a constant n_air. A wave
     from far above (n = 1) has p <= 1, i.e. sin(theta_air) <= 1 / n_air; larger zenith angles
     belong to waves that are refracted within the air (p > 1 is still computed).
 
@@ -144,6 +147,10 @@ def get_time_difference_plane_wave_analytic(pos1, pos2, theta_air, phi_air, laye
     layers : tuple of np.ndarray
         Layered refractive-index model as returned by
         layers_to_arrays().
+
+    n_air : float
+        Refractive index of the air at the surface (`IceModel.n_air`: the value of the model's air layer
+        at the surface, or the constant air of models without an air layer).
     azimuth_convention : string
         Which azimuth convention to use ('nuradio' or 'astropy')
         'nuradio': 0deg east, 90deg north, 180 deg west, 270deg south, 'astropy': 0deg north, 90deg east, 180 deg south, 270deg west,
@@ -176,14 +183,12 @@ def get_time_difference_plane_wave_analytic(pos1, pos2, theta_air, phi_air, laye
         np.sin(phi_air)
     ])
 
-    n_air = get_n_1D(0.0001, layers)
-
     # in-ice raytracing solution for given surface angle and antenna depth
     # r: radial distance the ray covers on the way from the surface to the antenna depth
     # t: travel time along this path in ice
 
-    r1, t1 = get_inice_quantities(pos1, theta_air, layers)
-    r2, t2 = get_inice_quantities(pos2, theta_air, layers)
+    r1, t1 = get_inice_quantities(pos1, theta_air, layers, n_air)
+    r2, t2 = get_inice_quantities(pos2, theta_air, layers, n_air)
 
     # receiver positions projected onto surface ()
     R1 = np.array([pos1[0], pos1[1]])
