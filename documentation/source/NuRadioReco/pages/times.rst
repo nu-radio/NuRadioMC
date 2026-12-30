@@ -80,7 +80,7 @@ We list all relevant modules that are used for a MC simulation and reconstructio
   Note that the very similar `NuRadioReco.modules.efieldToVoltageConverterPerEfield` (which creates one
   `SimChannel <NuRadioReco.framework.sim_channel.SimChannel>` per electric field instead of combining the induced voltage traces in a single channel) does **not** include the cable delays!
 
-* `NuRadioReco.modules.hardwareResponseIncorporator`, `NuRadioReco.modules.RNO_G.hardwareResponseIncorporator`, `NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator`, `NuRadioReco.modules.ARA.hardwareResponseIncorporator`:
+* `NuRadioReco.modules.hardwareResponseIncorporator`, `NuRadioReco.modules.RNO_G.hardwareResponseIncorporator`, `NuRadioReco.modules.ARA.hardwareResponseIncorporator`:
 
   If ``sim to data=True``:
 

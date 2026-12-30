@@ -168,11 +168,12 @@ deprecations:
   per-observer stations. The examples read_full_CoREAS_shower.py and RIT_sim_air_shower_reconstruction.py were updated accordingly.
 - Removed `NuRadioMC.examples.Sensitivities.E2_fluxes3` (importing it raises an ImportError naming its replacements) and the
   broken, outdated examples `E1_fluxes.py`, `E2_Gen2_Long_whitepaper.py`, `Multimessenger_Figure.py` and `makeMyLimitPlot.py`.
+- Removed `NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator`: use `NuRadioReco.modules.hardwareResponseIncorporator`
+  (the argument `mingainlin` is now called `min_gain_fraction`; `amp_reference_measurement` is not supported).
 - Removed the ARIANNA modules `io.snowshovel.readARIANNAData`, `io.snowshovel.readARIANNADataCalib` and
   `measured_noise.ARIANNA.noiseImporterROOT` (they need the ARIANNA software snowShovel).
 - Removed the ARIANNA examples `05_pulser_calibration_measurement/SPICE_ARIANNA`,
-  `SPICE_birefringence/01_SPice_simulation_ARIANNA`, `birefringence_examples/04_ARIANNA_SPice.py` and
-  `neutrinoDirectionReconstructor`, the broken script `NuRadioMC/simulation/scripts/E04RunStrawmenSim2.py` and the unused
+  `SPICE_birefringence/01_SPice_simulation_ARIANNA` and `birefringence_examples/04_ARIANNA_SPice.py`, the broken script `NuRadioMC/simulation/scripts/E04RunStrawmenSim2.py` and the unused
   detector description `NuRadioReco/detector/ARIANNA/arianna_detector_200.json`.
 
 version 3.1.1

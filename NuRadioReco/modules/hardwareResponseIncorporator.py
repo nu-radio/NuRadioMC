@@ -27,13 +27,8 @@ class hardwareResponseIncorporator:
     Works with `NuRadioReco.detector.detector_base.DetectorBase` and
     `NuRadioReco.detector.generic_detector.GenericDetector`.
 
-    Gives the same results as `NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator`, except that:
-
-    * a per-channel amplifier measurement (``amp_reference_measurement``) is not supported (raises a ValueError)
-    * ``phase_only`` applies ``exp(1j * angle)`` of the amplifier and cable response
-    * an unknown ``mode`` raises a NotImplementedError
-    * when removing the response (``sim_to_data=False``), frequencies where the response is 0 are set to 0
-    * ``mingainlin`` is called ``min_gain_fraction`` (``mingainlin`` is a deprecated alias)
+    A per-channel amplifier measurement (``amp_reference_measurement``) is not supported (raises a ValueError).
+    When removing the response (``sim_to_data=False``), frequencies where the response is 0 are set to 0.
     """
 
     def __init__(self):
@@ -101,8 +96,7 @@ class hardwareResponseIncorporator:
         if amp_measurement is not None:
             raise ValueError(
                 f"Channel {channel_id} of station {station_id} has an amplifier measurement "
-                f"(`amp_reference_measurement` = {amp_measurement}), which this module does not support. "
-                "Use `NuRadioReco.modules.ARIANNA.hardwareResponseIncorporator` instead.")
+                f"(`amp_reference_measurement` = {amp_measurement}), which this module does not support.")
 
         amp_response = det.get_amplifier_response(station_id, channel_id, frequencies)
 
