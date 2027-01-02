@@ -12,7 +12,7 @@ import NuRadioMC
 from NuRadioMC.utilities import inelasticities
 from NuRadioMC.simulation.time_logger import pretty_time_delta
 from NuRadioReco.utilities import units, version, particle_names
-
+import NuRadioMC.EvtGen.final_state_radiation
 from NuRadioReco.utilities.constants import c as cspeed
 
 logger = logging.getLogger("NuRadioMC.EvtGen")
@@ -1019,6 +1019,137 @@ def generate_surface_muons(filename, n_events, Emin, Emax,
     logger.status(f"finished in {pretty_time_delta(time.time() - t_start)}")
     return None
 
+def proposal_simulation(
+    data_sets,
+    data_sets_fiducial,
+    attributes,
+    proposal_config,
+    tables_path
+):
+    from NuRadioMC.EvtGen.NuRadioProposal import ProposalFunctions
+    proposal_functions = ProposalFunctions(config_file=proposal_config, tables_path=tables_path)
+
+    logger.debug("starting proposal simulation")
+    init_time = time.time()
+    # Initialising data_sets_fiducial with empty values
+    for key, value in iteritems(data_sets):
+        if(key not in data_sets_fiducial):
+            data_sets_fiducial[key] = []
+
+    # we need to be careful to not double cound events. electron CC interactions apear twice in the event list
+    # because of the two distinct showers that get created. Because second interactions are only calculated
+    # for mu and tau cc interactions, this is not a problem.
+    mask_tau_cc = np.logical_and(data_sets["interaction_type"] == 'cc', np.abs(data_sets["flavors"]) == 16)
+    mask_mu_cc = np.logical_and(data_sets["interaction_type"] == 'cc', np.abs(data_sets["flavors"]) == 14)
+    mask_tracks = mask_tau_cc | mask_mu_cc
+
+    E_all_leptons = (1 - data_sets["inelasticity"]) * data_sets["energies"]
+    lepton_codes = copy.copy(data_sets["flavors"])
+
+    # convert neutrino flavors (makes only sense for cc interaction which is ensured with "mask_leptons")
+    lepton_codes = lepton_codes - 1 * np.sign(lepton_codes)
+
+    if "fiducial_rmax" in attributes:
+        mask_phi = mask_arrival_azimuth(data_sets, attributes['fiducial_rmax'])
+        mask_tracks = mask_tracks & mask_phi
+        # TODO: combine with `get_intersection_volume_neutrino` function
+
+    lepton_positions = np.array([data_sets["xx"], data_sets["yy"], data_sets["zz"]]).T
+    lepton_directions = np.array([
+        [-np.sin(theta) * np.cos(phi), -np.sin(theta) * np.sin(phi), -np.cos(theta)]
+            for theta, phi in zip(data_sets["zeniths"], data_sets["azimuths"])])
+
+    for iE, event_id in enumerate(data_sets["event_group_ids"]):
+        first_inserted = False
+
+        x_nu = data_sets['xx'][iE]
+        y_nu = data_sets['yy'][iE]
+        z_nu = data_sets['zz'][iE]
+
+        # Appending event if it interacts within the fiducial volume
+        if is_in_fiducial_volume(attributes, np.array([x_nu, y_nu, z_nu])):
+            for key in iterkeys(data_sets):
+                data_sets_fiducial[key].append(data_sets[key][iE])
+
+            first_inserted = True
+
+        if mask_tracks[iE]:
+            geometry_selection = get_intersection_volume_neutrino(
+                attributes, [x_nu, y_nu, z_nu], lepton_directions[iE])
+
+            if geometry_selection:
+                products_array = proposal_functions.get_secondaries_array(
+                    np.array([E_all_leptons[iE]]), np.array([lepton_codes[iE]]),
+                    np.array([lepton_positions[iE]]), np.array([lepton_directions[iE]]),
+                                                                            **proposal_kwargs)
+
+                products = products_array[0]
+                n_interaction = 2
+                for product in products:
+
+                    x, y, z, vertex_time = get_product_position_time(data_sets, product, iE)
+                    if is_in_fiducial_volume(attributes, np.array([x, y, z])):
+
+                        # the energy loss or particle is in our fiducial volume
+                        # If the energy loss or particle is in the fiducial volume but the parent
+                        # neutrino does not interact there, we add it to know its properties.
+                        if not first_inserted:
+                            copies = 2
+                            first_inserted = True
+                        else:
+                            copies = 1
+
+                        for icopy in range(copies):
+                            for key in iterkeys(data_sets):
+                                data_sets_fiducial[key].append(data_sets[key][iE])
+
+                        data_sets_fiducial['n_interaction'][-1] = n_interaction  # specify that new event is a secondary interaction
+                        n_interaction += 1
+
+                        # store energy of parent lepton before producing the shower
+                        data_sets_fiducial['energies'][-1] = product.parent_energy
+                        data_sets_fiducial['shower_energies'][-1] = product.energy
+                        data_sets_fiducial['inelasticity'][-1] = np.nan
+
+                        # For neutrino interactions 'interaction_type' contains 'cc' or 'nc'
+                        # For energy losses of leptons use name of produced particle
+                        data_sets_fiducial['interaction_type'][-1] = particle_names.particle_name(product.code)
+                        data_sets_fiducial['shower_type'][-1] = product.shower_type
+
+                        data_sets_fiducial['xx'][-1] = x
+                        data_sets_fiducial['yy'][-1] = y
+                        data_sets_fiducial['zz'][-1] = z
+
+                        # Calculating vertex interaction time with respect to the primary neutrino
+                        data_sets_fiducial['vertex_times'][-1] = vertex_time
+
+                        # Store flavor/particle code of parent particle
+                        data_sets_fiducial['flavors'][-1] = lepton_codes[iE]
+
+    time_proposal = time.time() - init_time
+
+def insert_em_showers(
+    data_sets,
+    n_events_batch
+):
+    logger.debug("adding EM showers")
+    # now add EM showers if appropriate
+    em_shower_mask = (data_sets["interaction_type"] == "cc") & (np.abs(data_sets['flavors']) == 12)
+
+    # transform datatype to list so that inserting elements is faster
+    for key in data_sets:
+        data_sets[key] = list(data_sets[key])
+
+    # loop over all events where an EM shower needs to be inserted
+    # Create a shower for each CC electron interaction. The primary of this shower is still the neutrino
+    for n_inserted, orig_idx in enumerate(np.arange(n_events_batch, dtype=int)[em_shower_mask]):
+        idx_to_copy = orig_idx + n_inserted  # orig idx in array with already inserted entries
+        idx_to_insert = idx_to_copy + 1
+        for key in data_sets:
+            data_sets[key].insert(idx_to_insert, data_sets[key][idx_to_copy])  # copy event
+        data_sets['shower_energies'][idx_to_insert] = \
+            (1 - data_sets['inelasticity'][idx_to_copy]) * data_sets['energies'][idx_to_copy]
+        data_sets['shower_type'][idx_to_insert] = 'em'
 
 def generate_eventlist_cylinder(filename, n_events, Emin, Emax,
                                 volume,
@@ -1039,7 +1170,9 @@ def generate_eventlist_cylinder(filename, n_events, Emin, Emax,
                                 write_events=True,
                                 seed=None,
                                 interaction_type="ccnc",
-                                cross_sections_model="hedis_bgr18"):
+                                cross_sections_model="hedis_bgr18",
+                                fsr=False
+                                ):
     """
     Event generator
 
@@ -1164,9 +1297,6 @@ def generate_eventlist_cylinder(filename, n_events, Emin, Emax,
     if log_level is not None:
         logger.setLevel(log_level)
 
-    if proposal:
-        from NuRadioMC.EvtGen.NuRadioProposal import ProposalFunctions
-        proposal_functions = ProposalFunctions(config_file=proposal_config, tables_path=proposal_tables_path)
     max_n_events_batch = int(max_n_events_batch)
     attributes = {}
     n_events = int(n_events)
@@ -1240,144 +1370,56 @@ def generate_eventlist_cylinder(filename, n_events, Emin, Emax,
 
         # generate inelasticity
         logger.debug("generating inelasticities")
-        data_sets["inelasticity"] = inelasticities.get_neutrino_inelasticity(
-            n_events_batch, rnd=rnd, model=cross_sections_model,  nu_energies=data_sets["energies"],
-            flavors=data_sets["flavors"], ncccs=data_sets["interaction_type"])
+        if fsr:
+            fsr_generator = NuRadioMC.EvtGen.final_state_radiation.FinalStateRadiation(
+             '/home/welling/RadioNeutrino/data/FSR'
+            )
+            fsr_energies = fsr_generator.generate_interactions(
+                data_sets["energies"],
+                data_sets["flavors"],
+                data_sets["interaction_type"]
+            )
+            data_sets["inelasticity"] = fsr_energies[1]
+            data_sets["shower_energies"] = fsr_energies[0]
+            data_sets["shower_type"] = ["had"] * n_events_batch
+            fsr_generator.insert_em_showers(
+                data_sets,
+                fsr_energies
+            )
+        else:
+            data_sets["inelasticity"] = inelasticities.get_neutrino_inelasticity(
+                n_events_batch, rnd=rnd, model=cross_sections_model,  nu_energies=data_sets["energies"],
+                flavors=data_sets["flavors"], ncccs=data_sets["interaction_type"])
 
-        if deposited:
-            data_sets["energies"] = [primary_energy_from_deposited(Edep, ccnc, flavor, inelasticity) \
-                                    for Edep, ccnc, flavor, inelasticity in \
-                                    zip(data_sets["energies"], data_sets["interaction_type"], \
-                                    data_sets["flavors"], data_sets["inelasticity"])]
-            data_sets["energies"] = np.array(data_sets["energies"])
+            if deposited:
+                data_sets["energies"] = [primary_energy_from_deposited(Edep, ccnc, flavor, inelasticity) \
+                                        for Edep, ccnc, flavor, inelasticity in \
+                                        zip(data_sets["energies"], data_sets["interaction_type"], \
+                                        data_sets["flavors"], data_sets["inelasticity"])]
+                data_sets["energies"] = np.array(data_sets["energies"])
 
-        # all interactions will produce a hadronic shower, add this information to the input file
-        data_sets['shower_energies'] = data_sets['energies'] * data_sets['inelasticity']
-        data_sets['shower_type'] = ['had'] * n_events_batch
+            # all interactions will produce a hadronic shower, add this information to the input file
+            data_sets['shower_energies'] = data_sets['energies'] * data_sets['inelasticity']
+            print(data_sets['shower_energies'])
+            data_sets['shower_type'] = ['had'] * n_events_batch
 
-        logger.debug("adding EM showers")
-        # now add EM showers if appropriate
-        em_shower_mask = (data_sets["interaction_type"] == "cc") & (np.abs(data_sets['flavors']) == 12)
-
-        # transform datatype to list so that inserting elements is faster
-        for key in data_sets:
-            data_sets[key] = list(data_sets[key])
-
-        # loop over all events where an EM shower needs to be inserted
-        # Create a shower for each CC electron interaction. The primary of this shower is still the neutrino
-        for n_inserted, orig_idx in enumerate(np.arange(n_events_batch, dtype=int)[em_shower_mask]):
-            idx_to_copy = orig_idx + n_inserted  # orig idx in array with already inserted entries
-            idx_to_insert = idx_to_copy + 1
-            for key in data_sets:
-                data_sets[key].insert(idx_to_insert, data_sets[key][idx_to_copy])  # copy event
-            data_sets['shower_energies'][idx_to_insert] = \
-                (1 - data_sets['inelasticity'][idx_to_copy]) * data_sets['energies'][idx_to_copy]
-            data_sets['shower_type'][idx_to_insert] = 'em'
-
+            insert_em_showers(
+                data_sets,
+                n_events_batch
+                )
         logger.debug("converting to numpy arrays")
         # make all arrays numpy arrays
         for key in data_sets:
             data_sets[key] = np.array(data_sets[key])
 
         if proposal:
-            logger.debug("starting proposal simulation")
-            init_time = time.time()
-            # Initialising data_sets_fiducial with empty values
-            for key, value in iteritems(data_sets):
-                if(key not in data_sets_fiducial):
-                    data_sets_fiducial[key] = []
-
-            # we need to be careful to not double cound events. electron CC interactions apear twice in the event list
-            # because of the two distinct showers that get created. Because second interactions are only calculated
-            # for mu and tau cc interactions, this is not a problem.
-            mask_tau_cc = np.logical_and(data_sets["interaction_type"] == 'cc', np.abs(data_sets["flavors"]) == 16)
-            mask_mu_cc = np.logical_and(data_sets["interaction_type"] == 'cc', np.abs(data_sets["flavors"]) == 14)
-            mask_tracks = mask_tau_cc | mask_mu_cc
-
-            E_all_leptons = (1 - data_sets["inelasticity"]) * data_sets["energies"]
-            lepton_codes = copy.copy(data_sets["flavors"])
-
-            # convert neutrino flavors (makes only sense for cc interaction which is ensured with "mask_leptons")
-            lepton_codes = lepton_codes - 1 * np.sign(lepton_codes)
-
-            if "fiducial_rmax" in attributes:
-                mask_phi = mask_arrival_azimuth(data_sets, attributes['fiducial_rmax'])
-                mask_tracks = mask_tracks & mask_phi
-                # TODO: combine with `get_intersection_volume_neutrino` function
-
-            lepton_positions = np.array([data_sets["xx"], data_sets["yy"], data_sets["zz"]]).T
-            lepton_directions = np.array([
-                [-np.sin(theta) * np.cos(phi), -np.sin(theta) * np.sin(phi), -np.cos(theta)]
-                    for theta, phi in zip(data_sets["zeniths"], data_sets["azimuths"])])
-
-            for iE, event_id in enumerate(data_sets["event_group_ids"]):
-                first_inserted = False
-
-                x_nu = data_sets['xx'][iE]
-                y_nu = data_sets['yy'][iE]
-                z_nu = data_sets['zz'][iE]
-
-                # Appending event if it interacts within the fiducial volume
-                if is_in_fiducial_volume(attributes, np.array([x_nu, y_nu, z_nu])):
-                    for key in iterkeys(data_sets):
-                        data_sets_fiducial[key].append(data_sets[key][iE])
-
-                    first_inserted = True
-
-                if mask_tracks[iE]:
-                    geometry_selection = get_intersection_volume_neutrino(
-                        attributes, [x_nu, y_nu, z_nu], lepton_directions[iE])
-
-                    if geometry_selection:
-                        products_array = proposal_functions.get_secondaries_array(
-                            np.array([E_all_leptons[iE]]), np.array([lepton_codes[iE]]),
-                            np.array([lepton_positions[iE]]), np.array([lepton_directions[iE]]),
-                                                                                   **proposal_kwargs)
-
-                        products = products_array[0]
-                        n_interaction = 2
-                        for product in products:
-
-                            x, y, z, vertex_time = get_product_position_time(data_sets, product, iE)
-                            if is_in_fiducial_volume(attributes, np.array([x, y, z])):
-
-                                # the energy loss or particle is in our fiducial volume
-                                # If the energy loss or particle is in the fiducial volume but the parent
-                                # neutrino does not interact there, we add it to know its properties.
-                                if not first_inserted:
-                                    copies = 2
-                                    first_inserted = True
-                                else:
-                                    copies = 1
-
-                                for icopy in range(copies):
-                                    for key in iterkeys(data_sets):
-                                        data_sets_fiducial[key].append(data_sets[key][iE])
-
-                                data_sets_fiducial['n_interaction'][-1] = n_interaction  # specify that new event is a secondary interaction
-                                n_interaction += 1
-
-                                # store energy of parent lepton before producing the shower
-                                data_sets_fiducial['energies'][-1] = product.parent_energy
-                                data_sets_fiducial['shower_energies'][-1] = product.energy
-                                data_sets_fiducial['inelasticity'][-1] = np.nan
-
-                                # For neutrino interactions 'interaction_type' contains 'cc' or 'nc'
-                                # For energy losses of leptons use name of produced particle
-                                data_sets_fiducial['interaction_type'][-1] = particle_names.particle_name(product.code)
-                                data_sets_fiducial['shower_type'][-1] = product.shower_type
-
-                                data_sets_fiducial['xx'][-1] = x
-                                data_sets_fiducial['yy'][-1] = y
-                                data_sets_fiducial['zz'][-1] = z
-
-                                # Calculating vertex interaction time with respect to the primary neutrino
-                                data_sets_fiducial['vertex_times'][-1] = vertex_time
-
-                                # Store flavor/particle code of parent particle
-                                data_sets_fiducial['flavors'][-1] = lepton_codes[iE]
-
-            time_proposal = time.time() - init_time
+            proposal_simulation(
+                data_sets,
+                data_sets_fiducial,
+                attributes,
+                proposal_config,
+                proposal_tables_path
+            )
         else:
             if(n_batches == 1):
                 data_sets_fiducial = data_sets

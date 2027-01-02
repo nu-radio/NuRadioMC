@@ -104,7 +104,61 @@ class FinalStateRadiation:
             flavor, 
             n_events
         )
-        energy_lepton = (1. - y1_values) * energy
-        energy_had = energy * (1. - (1. - y1_values) / z_values)
-        energy_gamma = energy / z_values * (1. - z_values) * (1. - y1_values)
+        energy_lepton = (1. - y1_values)
+        energy_had = (1. - (1. - y1_values) / z_values)
+        energy_gamma = 1. / z_values * (1. - z_values) * (1. - y1_values)
         return energy_had, energy_lepton, energy_gamma
+
+    def generate_interactions(
+            self,
+            energies,
+            flavors,
+            interaction_types
+    ):
+            flavor_ids = [-14, -16, 14, 16]
+            shower_energies = np.zeros((3, energies.shape[0]))
+            for log_energy in np.unique(np.round(np.log10(energies), decimals=2)):
+                for flavor in flavor_ids:
+                    flavor_mask = (flavors == flavor) & (interaction_types=='cc') & (np.round(np.log10(energies), decimals=2) == log_energy)
+                    if not np.any(flavor_mask):
+                        continue
+                    e_had, e_l, e_g = self.generate_interaction_energies(
+                        np.power(10., log_energy),
+                        flavor,
+                        len(flavors[flavor_mask])
+                    )
+                    shower_energies[0][flavor_mask] = e_had * energies[flavor_mask]
+                    shower_energies[1][flavor_mask] = e_l * energies[flavor_mask]
+                    shower_energies[2][flavor_mask] = e_g * energies[flavor_mask]
+            return shower_energies
+
+    def insert_em_showers(
+            self,
+            dataset,
+            shower_energies,
+            min_energy=1.e14
+    ):
+        for key in dataset:
+            dataset[key] = list(dataset[key])
+        n_inserted = 0
+        for orig_idx in range(shower_energies.shape[1]):
+            idx_to_copy = orig_idx + n_inserted
+            idx_to_insert = idx_to_copy + 1
+            if shower_energies[2, orig_idx] * dataset["energies"][idx_to_copy] >= min_energy:
+                for key in dataset:
+                    dataset[key].insert(idx_to_insert, dataset[key][idx_to_copy])
+                dataset["shower_energies"][idx_to_insert] = shower_energies[2, orig_idx]
+                dataset["shower_type"][idx_to_insert] = "em"
+                n_inserted += 1
+            idx_to_copy = orig_idx + n_inserted
+            idx_to_insert = idx_to_copy + 1
+            if dataset["interaction_type"][idx_to_copy] == "cc" and abs(dataset["flavors"][idx_to_copy])==12:
+                if shower_energies[1, orig_idx] * dataset["energies"][idx_to_copy] >= min_energy:
+                    for key in dataset:
+                        dataset[key].insert(idx_to_insert, dataset[key][idx_to_copy])
+                    dataset["shower_energies"][idx_to_insert] = shower_energies[1, orig_idx]
+                    dataset["shower_type"][idx_to_insert] = "em"
+                    n_inserted += 1
+        return
+
+
