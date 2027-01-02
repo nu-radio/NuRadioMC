@@ -31,7 +31,8 @@ class FinalStateRadiation:
     def read_fsr_table(
             self,
             energy,
-            flavor
+            flavor,
+            interaction_type
         ):
         """Return integrated bin weights, NOT point densities. Arrays are [y1,z].
 
@@ -43,14 +44,20 @@ class FinalStateRadiation:
             neutrino_type = 'neu'
         else:
             neutrino_type = 'ant'
-        if abs(flavor) == 14:
+        if abs(flavor) == 12:
+            flavor_string = 'e'
+        elif abs(flavor) == 14:
             flavor_string = 'mu'
         elif abs(flavor) == 16:
             flavor_string = 'tau'
         else:
             raise NotImplementedError("Final State Radiation calculation received unknown flavor code {flavor}")
+        if interaction_type == 'nc':
+            interaction_string = 'NC_'
+        else:
+            interaction_string = ''
         def load(e):
-            with np.load(pathlib.Path(self.__directory)/'data'/f'diffxsec_yexp_z_{neutrino_type}_{flavor_string}_Enu_{e:.0E}.npz') as data:
+            with np.load(pathlib.Path(self.__directory)/'data'/f'diffxsec_yexp_z_{neutrino_type}_{flavor_string}_{interaction_string}Enu_{e:.0E}.npz') as data:
                 return {key: data[key].copy() for key in data.files}
         result = load(lo)
         if hi != lo:
@@ -70,11 +77,13 @@ class FinalStateRadiation:
             self,
             energy,
             flavor,
+            interaction_type,
             n_events=1
     ):
         fsr_table = self.read_fsr_table(
             energy,
-            flavor
+            flavor,
+            interaction_type
         )
         y1_widths = fsr_table['y1_edges'][1:] - fsr_table['y1_edges'][:-1]
         z_widths = fsr_table['z_edges'][1:] - fsr_table['z_edges'][:-1]
@@ -91,17 +100,20 @@ class FinalStateRadiation:
         )
         y1_values = y1_centers_0[rnd_indices[0]]
         z_values = z_centers_0[rnd_indices[1]]
+        z_values[rnd_indices[1]==len(z_centers_0)-1] = 1
         return y1_values, z_values
 
     def generate_interaction_energies(
             self, 
             energy, 
             flavor,
+            interaction_type,
             n_events=1
     ):
         y1_values, z_values = self.generate_y1_z(
             energy,
             flavor, 
+            interaction_type,
             n_events
         )
         energy_lepton = (1. - y1_values)
@@ -115,28 +127,31 @@ class FinalStateRadiation:
             flavors,
             interaction_types
     ):
-            flavor_ids = [-14, -16, 14, 16]
+            flavor_ids = [-12, -14, -16, 12, 14, 16]
+            interaction_ids = ['cc', 'nc']
             shower_energies = np.zeros((3, energies.shape[0]))
             for log_energy in np.unique(np.round(np.log10(energies), decimals=2)):
-                for flavor in flavor_ids:
-                    flavor_mask = (flavors == flavor) & (interaction_types=='cc') & (np.round(np.log10(energies), decimals=2) == log_energy)
-                    if not np.any(flavor_mask):
-                        continue
-                    e_had, e_l, e_g = self.generate_interaction_energies(
-                        np.power(10., log_energy),
-                        flavor,
-                        len(flavors[flavor_mask])
-                    )
-                    shower_energies[0][flavor_mask] = e_had * energies[flavor_mask]
-                    shower_energies[1][flavor_mask] = e_l * energies[flavor_mask]
-                    shower_energies[2][flavor_mask] = e_g * energies[flavor_mask]
+                for interaction_id in interaction_ids:
+                    for flavor in flavor_ids:
+                        flavor_mask = (flavors == flavor) & (interaction_types==interaction_id) & (np.round(np.log10(energies), decimals=2) == log_energy)
+                        if not np.any(flavor_mask):
+                            continue
+                        e_had, e_l, e_g = self.generate_interaction_energies(
+                            np.power(10., log_energy),
+                            flavor,
+                            interaction_id,
+                            len(flavors[flavor_mask])
+                        )
+                        shower_energies[0][flavor_mask] = e_had * energies[flavor_mask]
+                        shower_energies[1][flavor_mask] = e_l * energies[flavor_mask]
+                        shower_energies[2][flavor_mask] = e_g * energies[flavor_mask]
             return shower_energies
 
     def insert_em_showers(
             self,
             dataset,
             shower_energies,
-            min_energy=1.e14
+            min_energy=1.e15
     ):
         for key in dataset:
             dataset[key] = list(dataset[key])
@@ -145,6 +160,7 @@ class FinalStateRadiation:
             idx_to_copy = orig_idx + n_inserted
             idx_to_insert = idx_to_copy + 1
             if shower_energies[2, orig_idx] * dataset["energies"][idx_to_copy] >= min_energy:
+
                 for key in dataset:
                     dataset[key].insert(idx_to_insert, dataset[key][idx_to_copy])
                 dataset["shower_energies"][idx_to_insert] = shower_energies[2, orig_idx]
